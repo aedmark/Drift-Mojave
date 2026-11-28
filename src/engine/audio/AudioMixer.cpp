@@ -409,7 +409,8 @@ void AudioMixer::readClipAudio(QVector<float> &out, const drift::Clip &clip, qui
     // For a reversed clip this is already the source position of the first sample in playback
     // order, which is exactly what the retimer's cursor means; it walks backwards from there.
     block.sourceStartUs = toSource(playStartUs);
-    block.tempo = tempo;
+    // Varispeed needs the magnitude of a reversed curve; the pull handles direction.
+    block.tempo = clip.lockPitchToStretch && clip.reverse && clip.hasSpeedCurve() ? std::abs(tempo) : tempo;
     block.pitchSemitones = clip.pitchSemitones;
     block.lockPitchToStretch = clip.lockPitchToStretch;
     block.reverse = clip.reverse;

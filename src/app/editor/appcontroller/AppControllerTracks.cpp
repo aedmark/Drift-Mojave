@@ -4060,6 +4060,7 @@ QByteArray AppController::audioLayoutFingerprint() const
                 if (!plain(next) || next.assetId != clip.assetId
                     || next.timelineStart != clip.timelineStart + runDuration
                     || next.srcIn != runSrcOut || next.speed != clip.speed
+                    || next.lockPitchToStretch != clip.lockPitchToStretch
                     || next.suppressEmbeddedAudio != clip.suppressEmbeddedAudio
                     || next.audioEffects.size() != clip.audioEffects.size() || next.pan != clip.pan) {
                     break;
@@ -4080,6 +4081,8 @@ QByteArray AppController::audioLayoutFingerprint() const
                                     .arg(clip.audioEffects.size())
                                     .arg(clip.pan);
             hash.addData(row.toUtf8());
+            if (clip.lockPitchToStretch)
+                hash.addData("|varispeed");
             // Tangents shape the volume ramp, so they belong in the digest alongside the values.
             for (const auto &kv : clip.volume.keyframes().asKeyValueRange()) {
                 hash.addData(QStringLiteral("v%1:%2:%3:%4:%5:%6:%7")

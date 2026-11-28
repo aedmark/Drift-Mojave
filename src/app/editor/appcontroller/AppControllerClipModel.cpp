@@ -1059,6 +1059,10 @@ QVariantMap AppController::clipToMap(const drift::Clip &clip, const drift::Clip 
         {QStringLiteral("shapeStyle"), shapeStyleToMap(clip.shapeStyle, clip.timelineStart)},
         {QStringLiteral("blendMode"), drift::blendModeToString(clip.blendMode)},
         {QStringLiteral("speed"), clip.speed},
+        {QStringLiteral("preservePitch"), !clip.lockPitchToStretch},
+        {QStringLiteral("hasEmbeddedAudio"),
+         clip.type == drift::ClipType::Video && !clip.suppressEmbeddedAudio
+             && (!sourceAsset || !sourceAsset->hasAudioKnown || sourceAsset->hasAudio)},
         {QStringLiteral("hasSpeedCurve"), clip.hasSpeedCurve()},
         {QStringLiteral("hasVelocityEnvelope"), clip.hasVelocityEnvelope()},
         {QStringLiteral("velocityEnvelopeEnabled"), clip.velocityEnvelope.enabled()},

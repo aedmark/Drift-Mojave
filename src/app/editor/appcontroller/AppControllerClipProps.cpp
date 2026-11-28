@@ -1665,6 +1665,11 @@ void AppController::setClipBlendMode(int trackIndex, int clipIndex, const QStrin
     finishEdit(tr("Blend mode updated"));
 }
 
+void AppController::setClipPreservePitch(int trackIndex, int clipIndex, bool preservePitch)
+{
+    setClipLockPitchToStretch(trackIndex, clipIndex, !preservePitch);
+}
+
 bool AppController::setClipSpeed(int trackIndex, int clipIndex, double speed)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())

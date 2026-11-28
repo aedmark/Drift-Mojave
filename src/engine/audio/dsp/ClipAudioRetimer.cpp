@@ -81,8 +81,6 @@ void ClipAudioRetimer::Impl::prepare(int rate)
     sampleRate = rate;
     stretcher->setSampleRate(static_cast<uint>(rate));
     stretcher->setChannels(kChannels);
-    // Only tempo ever moves. Rate would resample and take the pitch with it, which is the whole
-    // thing this exists to avoid.
     stretcher->setRate(1.0);
     stretcher->setPitch(1.0);
     // Quickseek trades correlation accuracy for speed and is audible on voice. Sequence and seek
@@ -234,6 +232,7 @@ void ClipAudioRetimer::process(const ClipAudioBlock &block, const SourcePull &pu
 
     const bool continuous = m_impl->lastTimelineEndUs >= 0 && block.identity == m_impl->identity
                             && block.reverse == m_impl->reverse
+                            && block.lockPitchToStretch == m_impl->lockPitchToStretch
                             && qAbs(block.timelineStartUs - m_impl->lastTimelineEndUs) <= 2'000;
     if (!continuous) {
         m_impl->identity = block.identity;

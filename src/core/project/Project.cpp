@@ -631,6 +631,9 @@ Clip clipFromJsonV2(const QJsonObject &object, int version, int canvasW = 1920, 
     clip.pan = object.value(QStringLiteral("pan")).toDouble(0.0);
     clip.pitchSemitones = qBound(-24.0, object.value(QStringLiteral("pitchSemitones")).toDouble(0.0), 24.0);
     clip.lockPitchToStretch = object.value(QStringLiteral("lockPitchToStretch")).toBool(false);
+    // Upstream Drift saves `"preservePitch": false` instead of `"lockPitchToStretch": true`.
+    if (!object.value(QStringLiteral("preservePitch")).toBool(true))
+        clip.lockPitchToStretch = true;
     clip.invertPhase = object.value(QStringLiteral("invertPhase")).toBool(false);
     clip.audioChannelMode = audioChannelModeFromString(object.value(QStringLiteral("audioChannelMode")).toString());
     clip.normalizeGain = qBound(0.01, object.value(QStringLiteral("normalizeGain")).toDouble(1.0), 16.0);
