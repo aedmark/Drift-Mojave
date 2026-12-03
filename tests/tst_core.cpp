@@ -30,6 +30,7 @@
 #include "core/interchange/InterchangeFormats.h"
 #include "core/interchange/InterchangeReport.h"
 #include "core/interchange/premiere/MogrtReader.h"
+#include "core/base/ZipArchive.h"
 #include "core/interchange/TimelineExporter.h"
 #include "core/interchange/subtitles/SrtIO.h"
 #include "core/interchange/subtitles/VttIO.h"
@@ -301,6 +302,7 @@ private slots:
     void analyzeExportTsvDropsClips();
     void timelineExporterRoundTripsFcpxmlEdlOtioAndTsv();
     void mogrtAnalyzeReadsWithoutWritingFiles();
+    void zipRejectsEntryLargerThanFile();
     void zipTruncatedDeflateTerminates();
 };
 
@@ -2985,6 +2987,30 @@ void CoreTest::mogrtAnalyzeReadsWithoutWritingFiles()
     junk.close();
     QVERIFY(!drift::mogrt::analyzeTemplate(junk.fileName(), &tmpl, &report, &error));
     QVERIFY(!error.isEmpty());
+}
+
+void CoreTest::zipRejectsEntryLargerThanFile()
+{
+    // Fuzzer find: a 115-byte zip whose entry claims ~4 GiB compressed; read() allocated it up front.
+    const QByteArray bytes = QByteArray::fromHex(
+        "504b0304140000000000e7a2835d0bf9435606fdfffff9ffbffffa000000632e74787473746f726564504b0102"
+        "1403140000000000e7a2835d0bf943ffffffffffffff2500050000000000000000000000800100000000632e74"
+        "7874504b050600000000010001003300410029000000300000");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QFile file(dir.filePath(QStringLiteral("oversized.zip")));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(bytes), bytes.size());
+    file.close();
+
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QString error;
+    const QList<drift::zip::Entry> entries = drift::zip::readEntries(file, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(entries.size(), 1);
+    QVERIFY(qint64(entries.first().compressedSize) > file.size());
+    QByteArray out;
+    QVERIFY(!drift::zip::extractEntry(file, entries.first(), out));
 }
 
 void CoreTest::zipTruncatedDeflateTerminates()
