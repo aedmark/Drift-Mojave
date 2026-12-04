@@ -140,6 +140,12 @@ void reportFcpxmlElement(drift::interchange::InterchangeReport *report, const QD
         reportFcpxmlElement(report, c, depth + 1, name, at);
 }
 
+// Same 1-240 range VegasReader accepts; anything else counts as no rate.
+bool usableFps(double fps)
+{
+    return fps >= 1.0 && fps <= 240.0;
+}
+
 struct FcpxmlFormat
 {
     int width = 1920;
@@ -296,7 +302,7 @@ std::optional<Project> readFcpxmlData(const QByteArray &data, const QString &sou
 
                 const QString durStr = el.attribute(QStringLiteral("frameDuration"));
                 const TimeUs frameDurUs = parseFcpxmlTime(durStr);
-                if (frameDurUs > 0)
+                if (frameDurUs > 0 && usableFps(1000000.0 / static_cast<double>(frameDurUs)))
                     fmt.fps = 1000000.0 / static_cast<double>(frameDurUs);
 
                 formats.insert(id, fmt);
@@ -577,7 +583,7 @@ std::optional<Project> readDrpArchive(const QString &drpFilePath, QString *error
 
             // Frame rate
             const QDomElement fpsEl = root.elementsByTagName(QStringLiteral("TimelineFrameRate")).item(0).toElement();
-            if (!fpsEl.isNull() && fpsEl.text().toDouble() > 0.0) {
+            if (!fpsEl.isNull() && usableFps(fpsEl.text().toDouble())) {
                 fps = fpsEl.text().toDouble();
                 fpsRead = true;
                 project.setFpsFromDouble(fps);
