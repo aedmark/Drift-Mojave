@@ -2926,6 +2926,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Go to previous video keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to next video keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mark work area out</source>
         <translation>ワークエリアのアウトをマーク</translation>
     </message>
@@ -3151,6 +3159,14 @@
     </message>
     <message>
         <source>Toggle snapping</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle snap to video keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle GOP overlay</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6690,6 +6706,78 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Clip contains no embedded chapters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All embedded chapters already exist on the timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import chapters as regions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import chapters as bookmarks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %n chapter region(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %n chapter bookmark(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No chapter duration after this bookmark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work area set to chapter &apos;%1&apos;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No timeline bookmarks to convert</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All bookmark slices already exist as regions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert bookmarks to regions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Created %n chapter region(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No timeline regions to convert</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All regions already have starting bookmarks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert regions to bookmarks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Created %n bookmark(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Camera</source>
         <translation type="unfinished">カメラ</translation>
     </message>
@@ -6990,15 +7078,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No regions selected for batch render</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Could not create output folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Batch rendering %1 regions…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7006,11 +7086,39 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Batch render complete (%1 regions)</source>
+        <source>Batch render finished with %1 failures</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Batch render finished with %1 failures</source>
+        <source>regions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>chapters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch render complete (%1 %2: %3 stream-copied, %4 smart/re-encoded)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>scenes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose an output folder for batch queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No %1 available to queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Queued %1 %2 for batch export</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7230,6 +7338,166 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>YouTube / Timestamped Chapters (TXT)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Timestamped Chapters (*.txt)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clean 00:00 Title lines ready for YouTube descriptions or chapter sheets.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFmpeg Chapter Metadata (FFMETADATA)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFmpeg Metadata (*.ffmeta *.txt)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard ;FFMETADATA1 file for muxing chapters with ffmpeg -i.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Matroska Chapters XML</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Matroska Chapters XML (*.xml)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard Matroska Edition/ChapterAtom XML compatible with mkvmerge.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OGM Chapters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OGM Chapters (*.ogm *.txt)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Classic CHAPTER01= / CHAPTER01NAME= text format for MKVToolNix and MP4Box.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>CSV Table</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>CSV Spreadsheet (*.csv)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Comma-separated table with track, timestamps, duration, colour, and source file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Structured JSON</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>JSON Document (*.json)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Machine-readable JSON with project timings, microsecond bounds, and chapter/segment list.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>VEGAS Markers / Regions (TSV)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>VEGAS Markers TSV (*.txt *.tsv)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tab-separated marker and region table compatible with Sony/MAGIX VEGAS.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Metadata export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Metadata exported to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No metadata to copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied metadata to clipboard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Segment</source>
+        <translation type="unfinished">セグメント</translation>
+    </message>
+    <message>
+        <source>No In/Out work area is set</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Work Area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Timeline region not found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bookmark chapter slice is empty</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chapter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to extract</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extracted Segment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open &quot;%1&quot; as new sequence</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened &quot;%1&quot; as new sequence</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened &quot;%1&quot; in new sequence tab</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose an output .drift file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save extracted project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extracted project saved to %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Nested project file not found</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7256,6 +7524,18 @@
     <message>
         <source>Getting your video ready to share…</source>
         <translation>ビデオを共有できる状態に準備中…</translation>
+    </message>
+    <message>
+        <source>No %1 available for batch render</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch rendering %1 %2…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch render complete (%1 %2)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Nothing on this device can share that file</source>
@@ -13364,15 +13644,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Choose folder for Batch Region Render</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Batch region render started…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Batch render cancelled.</source>
+        <source>Lossless Stream Copy Export</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -13412,18 +13684,6 @@
         <translation>キャンセル</translation>
     </message>
     <message>
-        <source>Batch render all regions (%1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Batch render by regions (no regions yet)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Export one file per timeline region using the filename template below</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>+ Region from Work Area</source>
         <translation type="unfinished"></translation>
     </message>
@@ -13432,11 +13692,55 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Intro</source>
+        <source>Smart Render — copy untouched GOPs without re-encoding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stream-copy untouched interior H.264/HEVC GOPs or ProRes segments and re-encode only partial boundary GOPs and modified spans</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1% stream-copied (%2 GOP(s)) · %3% re-encoded (%4 boundary GOP(s))</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1% ProRes pass-through (%2 segment(s)) · %3% rendered</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No eligible untouched GOPs — full re-encode will be used</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Sent to the render farm</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Timeline Regions (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chapters / Bookmarks (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selected Clips (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Detected Scenes (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose folder for Batch Export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch export started…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch export cancelled.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -13470,20 +13774,32 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Batch export segments (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch export segments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export one file per region, chapter, selected clip, or detected scene using the template below</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto-fallback to Smart Render if a segment cannot stream-copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Segment</source>
+        <translation type="unfinished">セグメント</translation>
+    </message>
+    <message>
         <source>Use pre-rendered sections</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Read pre-rendered ranges instead of compositing them again</source>
         <translation>再度コンポジットする代わりに、事前レンダリング済みの範囲を読み込みます</translation>
-    </message>
-    <message>
-        <source>Smart Render (ProRes 422 pass-through — %1 eligible segment(s))</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copy unmodified Apple ProRes 422 segments without re-encoding</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Export Multi-Track &amp; Bus WAV Stems…</source>
@@ -13534,11 +13850,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add to Render Queue…</source>
+        <source>Queue Single Output…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove from queue</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Queue Render Output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Queue Batch (%1)…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose folder for Queued Batch</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -13621,6 +13949,69 @@
     </message>
 </context>
 <context>
+    <name>ExportDialogLosslessSection</name>
+    <message>
+        <source>Copies original video packets at keyframe boundaries without re-encoding — near-instant export with zero generation loss.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframe cut policy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous keyframe</source>
+        <translation type="unfinished">前のキーフレーム</translation>
+    </message>
+    <message>
+        <source>Widen In-point back to preceding keyframe so no frames in your cut are lost</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next keyframe</source>
+        <translation type="unfinished">次のキーフレーム</translation>
+    </message>
+    <message>
+        <source>Trim In-point forward to next keyframe so no earlier frames appear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strict (exact only)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refuse export unless every cut boundary already lands on a keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ready for lossless stream copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot stream-copy this timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished">なし</translation>
+    </message>
+    <message>
+        <source>%1 (stream copy)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (mixed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2×%3 • .%4 • %5 segment(s) • Audio: %6</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switch to Video Re-Encode</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ExportDialogModeBar</name>
     <message>
         <source>Video</source>
@@ -13637,6 +14028,14 @@
     <message>
         <source>GIF encoder is not available in this build</source>
         <translation>このビルドでは GIF エンコーダは利用できません</translation>
+    </message>
+    <message>
+        <source>Lossless</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stream-copy video at keyframe boundaries with zero re-encoding</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16272,6 +16671,10 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Only markers, chapters, regions, or segment metadata are written; media and effects are not exported.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>VEGAS markers (TSV)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -16280,7 +16683,31 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Clips and tracks are not written; only markers are exported.</source>
+        <source>YouTube / Plain Chapters (TXT)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFmpeg Chapters (FFMETADATA)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Matroska Chapters XML</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OGM Chapters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chapters &amp; Segments (CSV)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chapters &amp; Segments (JSON)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Media streams and effects are not written; only metadata is exported.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -17817,6 +18244,14 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Next Cut Point</source>
         <translation>次のカットポイント</translation>
+    </message>
+    <message>
+        <source>Previous Video Keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next Video Keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Go to Start of Timeline</source>
@@ -20715,6 +21150,69 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     </message>
 </context>
 <context>
+    <name>MetadataExportDialog</name>
+    <message>
+        <source>Auto (Chapters / Regions / Segments)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bookmarks / Virtual Chapters Only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Regions Only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Timeline Segments (Clips) Only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All Items Combined</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Chapters &amp; Metadata</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save…</source>
+        <translation type="unfinished">保存…</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">閉じる</translation>
+    </message>
+    <message>
+        <source>Copy to Clipboard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chapters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scope</source>
+        <translation type="unfinished">範囲</translation>
+    </message>
+    <message>
+        <source>1 entry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 entries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add bookmarks, regions, or timeline clips to preview metadata.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>MidiProtocol</name>
     <message>
         <source>Mackie Control</source>
@@ -23322,6 +23820,10 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Output path is empty</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All project media is already online</source>
         <translation type="unfinished"></translation>
     </message>
@@ -24534,6 +25036,242 @@ If playback stutters, try another.</source>
         <source>Gyro pitch</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Non-video clip &apos;%1&apos; requires rendering</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source media missing for &apos;%1&apos;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip &apos;%1&apos; uses a non-normal blend mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip &apos;%1&apos; has video effects applied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip &apos;%1&apos; uses flip, 3D, reverse, or looping</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip &apos;%1&apos; has a speed or velocity change</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip &apos;%1&apos; has video fades</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip &apos;%1&apos; is cropped or rotated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip &apos;%1&apos; has transform or opacity keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File contains no video stream: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not index GOP structure for %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio encoder rejected a frame: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to receive encoded audio packet: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to write audio packet: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lossless stream copy applies only to video exports</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Resolution scaling (%1p) requires re-encoding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Frame rate conversion requires re-encoding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to export in the selected range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Master video effects require re-encoding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overlay or adjustment clip &apos;%1&apos; requires re-encoding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track &apos;%1&apos; has video effects or motion transforms</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track transitions require re-encoding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No eligible video clips in the selected range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overlapping video clips require compositing/re-encoding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Empty gaps between clips are closed when stream-copying segments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All concatenated clips must share the same video codec, resolution, and pixel format</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip &apos;%1&apos; In-point is not aligned to a keyframe (Strict mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip &apos;%1&apos; has no keyframe before its Out-point (Next keyframe mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Segment for &apos;%1&apos; has zero length after keyframe alignment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio tracks were edited or replaced; video will stream-copy losslessly while audio is mixed and re-encoded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 cut point(s) adjusted to keyframe boundaries (max shift %2 ms)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Timeline is not eligible for lossless stream copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open source media: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read stream info: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not create output muxer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not create output video stream</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not create output audio stream</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No compatible audio encoder available</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not allocate audio encoder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open audio encoder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Out of memory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not allocate audio frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open output file: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not write output header: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio frame not writable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open &apos;%1&apos;: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read &apos;%1&apos;: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to write video packet: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation type="unfinished">キャンセルされました</translation>
+    </message>
+    <message>
+        <source>Could not write output trailer: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lossless export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not move lossless export into place</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smart Render is disabled in export settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smart Render only applies to normal video exports.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smart Render supports H.264, H.265/HEVC, and ProRes exports.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export range is empty.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Master video effects require full re-encoding.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Boundary GOPs will encode with software %1 for frame-accurate closed-GOP splicing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No unmodified %1 segments aligned cleanly to whole GOPs.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>QuickAddPopup</name>
@@ -25015,6 +25753,10 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Export chapters &amp; metadata…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Import nested project (.drift / .veg)…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -25041,6 +25783,22 @@ If playback stutters, try another.</source>
     <message>
         <source>Export .drift bundle…</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Work Area as New Sequence</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extract Work Area as .drift Project…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extract Work Area as New Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drift project (*.drift)</source>
+        <translation type="unfinished">Drift プロジェクト (*.drift)</translation>
     </message>
     <message>
         <source>Render with data…</source>
@@ -25666,12 +26424,40 @@ If playback stutters, try another.</source>
 <context>
     <name>ScenesShotRow</name>
     <message>
+        <source>Include shot in batch export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Scene %1</source>
         <translation>シーン %1</translation>
     </message>
     <message>
         <source>%1 – %2  ·  %3s</source>
         <translation>%1 – %2  ·  %3秒</translation>
+    </message>
+    <message>
+        <source>Move scene start -0.1s earlier</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move scene end +0.1s later</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In @ Playhead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set scene start boundary to current playhead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge Next</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge this shot with the next scene (remove cut)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -25711,6 +26497,22 @@ If playback stutters, try another.</source>
     <message>
         <source>Drop a timeline marker at every detected shot boundary</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch Export Scenes…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export or queue selected shots in Lossless, Smart Render, or Video mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Deselect All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation type="unfinished">すべて選択</translation>
     </message>
     <message>
         <source>Identify objects</source>
@@ -33918,6 +34720,46 @@ If playback stutters, try another.</source>
         <translation>ブックマークへ移動</translation>
     </message>
     <message>
+        <source>Export Chapter Slice…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Chapter Slice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Work Area to Chapter Slice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Chapter Slice as New Sequence</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extract Chapter Slice as .drift Project…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extract Chapter as New Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drift project (*.drift)</source>
+        <translation type="unfinished">Drift プロジェクト (*.drift)</translation>
+    </message>
+    <message>
+        <source>Convert Bookmarks to Regions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Chapters / Metadata…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch Export All Chapters…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Rename…</source>
         <translation>名前の変更…</translation>
     </message>
@@ -34323,6 +35165,34 @@ If playback stutters, try another.</source>
     <message>
         <source>Open mask timeline</source>
         <translation>マスクタイムラインを開く</translation>
+    </message>
+    <message>
+        <source>Import %1 Container Chapter(s) as Bookmarks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import %1 Container Chapter(s) as Regions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open as New Sequence</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extract as New .drift Project…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extract as New Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drift project (*.drift)</source>
+        <translation type="unfinished">Drift プロジェクト (*.drift)</translation>
+    </message>
+    <message>
+        <source>Batch Export Selected Clips…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Convert to Apple ProRes 422…</source>
@@ -34897,7 +35767,35 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Open Region as New Sequence</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extract Region as .drift Project…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extract Region as New Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drift project (*.drift)</source>
+        <translation type="unfinished">Drift プロジェクト (*.drift)</translation>
+    </message>
+    <message>
         <source>Add region from work area (Alt+Shift+R)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert Regions to Bookmarks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Regions / Metadata…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch Export All Regions…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -34964,6 +35862,34 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Snapping target options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Disable Snapping</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enable Snapping (N)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Snap to Clip Edges</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Snap to Markers &amp; Regions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Snap to Beat Grid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Snap to Video Keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Off</source>
         <translation type="unfinished">オフ</translation>
     </message>
@@ -35022,6 +35948,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Toggle keyframe strip</source>
         <translation>キーフレームストリップを切り替え</translation>
+    </message>
+    <message>
+        <source>Toggle GOP structure overlay (I/P/B frames)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Find clips, markers, regions, or tracks</source>
@@ -35477,6 +36407,40 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Slide edit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>I-frame (IDR Keyframe)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>I-frame (Open GOP)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>P-frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>B-frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Frame</source>
+        <translation type="unfinished">フレーム</translation>
+    </message>
+    <message>
+        <source>Safe lossless cut point</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mid-GOP (smart render re-encodes boundary GOP)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1
+GOP #%2 (%3 frames, %4s) • Offset +%5
+%6</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

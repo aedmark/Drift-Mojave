@@ -616,6 +616,47 @@ ThemedContextMenu {
         onTriggered: EditorState.openSequence(sequenceId)
     }
     ThemedMenuItem {
+        readonly property int chapterCount: EditorState.clipContainerChapterCount(owner.trackIndex, owner.clipIndex)
+        text: qsTr("Import %1 Container Chapter(s) as Bookmarks").arg(chapterCount)
+        icon.name: Theme.icons.bookmark
+        visible: chapterCount > 0
+        onTriggered: EditorState.importClipChapters(owner.trackIndex, owner.clipIndex, false)
+    }
+    ThemedMenuItem {
+        readonly property int chapterCount: EditorState.clipContainerChapterCount(owner.trackIndex, owner.clipIndex)
+        text: qsTr("Import %1 Container Chapter(s) as Regions").arg(chapterCount)
+        icon.name: Theme.icons.layers
+        visible: chapterCount > 0
+        onTriggered: EditorState.importClipChapters(owner.trackIndex, owner.clipIndex, true)
+    }
+    ThemedMenuItem {
+        text: qsTr("Open as New Sequence")
+        icon.name: Theme.icons.layers
+        visible: !owner.isTransformClip
+        onTriggered: EditorState.extractToNewSequence(owner.selected ? "selection" : "clip", "",
+                                                    owner.trackIndex, owner.clipIndex)
+    }
+    ThemedMenuItem {
+        text: qsTr("Extract as New .drift Project…")
+        icon.name: Theme.icons.save
+        visible: !owner.isTransformClip
+        onTriggered: {
+            const mode = owner.selected ? "selection" : "clip"
+            const name = EditorState.defaultExtractionName(mode, "", owner.trackIndex, owner.clipIndex)
+            const url = FileDialogs.saveFile(qsTr("Extract as New Project"),
+                                             [qsTr("Drift project (*.drift)")],
+                                             name, "drift")
+            if (url != "")
+                EditorState.extractToDriftProject(url, mode, "", owner.trackIndex, owner.clipIndex)
+        }
+    }
+    ThemedMenuItem {
+        text: qsTr("Batch Export Selected Clips…")
+        icon.name: Theme.icons.upload
+        visible: !owner.isTransformClip
+        onTriggered: EditorState.requestBatchExportDialog("selection")
+    }
+    ThemedMenuItem {
         text: qsTr("Convert to Apple ProRes 422…")
         icon.name: Theme.icons.rabbit
         visible: owner.mediaAssetId.length > 0 && !owner.mediaEditFriendly
@@ -1105,6 +1146,47 @@ ThemedContextMenu {
                 icon.name: Theme.icons.layers
                 visible: sequenceId !== ""
                 onTriggered: EditorState.openSequence(sequenceId)
+            }
+            ThemedMenuItem {
+                readonly property int chapterCount: EditorState.clipContainerChapterCount(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
+                text: qsTr("Import %1 Container Chapter(s) as Bookmarks").arg(chapterCount)
+                icon.name: Theme.icons.bookmark
+                visible: chapterCount > 0
+                onTriggered: EditorState.importClipChapters(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex, false)
+            }
+            ThemedMenuItem {
+                readonly property int chapterCount: EditorState.clipContainerChapterCount(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
+                text: qsTr("Import %1 Container Chapter(s) as Regions").arg(chapterCount)
+                icon.name: Theme.icons.layers
+                visible: chapterCount > 0
+                onTriggered: EditorState.importClipChapters(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex, true)
+            }
+            ThemedMenuItem {
+                text: qsTr("Open as New Sequence")
+                icon.name: Theme.icons.layers
+                visible: !clipContextMenu.owner.isTransformClip
+                onTriggered: EditorState.extractToNewSequence(clipContextMenu.owner.selected ? "selection" : "clip", "",
+                                                            clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
+            }
+            ThemedMenuItem {
+                text: qsTr("Batch Export Selected Clips…")
+                icon.name: Theme.icons.upload
+                visible: !clipContextMenu.owner.isTransformClip
+                onTriggered: EditorState.requestBatchExportDialog("selection")
+            }
+            ThemedMenuItem {
+                text: qsTr("Extract as New .drift Project…")
+                icon.name: Theme.icons.save
+                visible: !clipContextMenu.owner.isTransformClip
+                onTriggered: {
+                    const mode = clipContextMenu.owner.selected ? "selection" : "clip"
+                    const name = EditorState.defaultExtractionName(mode, "", clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
+                    const url = FileDialogs.saveFile(qsTr("Extract as New Project"),
+                                                     [qsTr("Drift project (*.drift)")],
+                                                     name, "drift")
+                    if (url != "")
+                        EditorState.extractToDriftProject(url, mode, "", clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
+                }
             }
             ThemedMenuItem {
                 text: qsTr("Convert to Apple ProRes 422…")

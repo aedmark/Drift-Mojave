@@ -239,6 +239,19 @@ public:
     // jmn8718/Drift#32: where the memory goes, and dropping what can be rebuilt.
     QJsonObject memoryStats() const;
     QJsonObject perfStats() const;
+    QJsonObject gopInfo(const QJsonObject &args) const;
+    QJsonObject listChapters(const QJsonObject &args) const;
+    QJsonObject importChapters(const QJsonObject &args);
+    QJsonObject bookmarksToRegions(const QJsonObject &args);
+    QJsonObject regionsToBookmarks();
+    QJsonObject exportMetadata(const QJsonObject &args) const;
+    QJsonObject extractSequence(const QJsonObject &args);
+    QJsonObject extractProject(const QJsonObject &args) const;
+    QJsonObject adjustScene(const QJsonObject &args);
+    QJsonObject queueBatchExport(const QJsonObject &args);
+    QJsonObject renderQueueStatus() const;
+    QJsonObject smartRenderPlan(const QJsonObject &args) const;
+    QJsonObject losslessPlan(const QJsonObject &args) const;
     QJsonObject clearCache();
     // get_performance / set_performance: the Settings › Performance knobs, preview quality and
     // decode mode, with what the automatic frame cache resolves to.

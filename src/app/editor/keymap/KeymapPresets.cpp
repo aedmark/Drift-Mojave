@@ -66,6 +66,8 @@ QHash<QString, QStringList> driftChords()
         // unmodified arrows; ApplicationShortcut would fire first and swallow them.
         {QStringLiteral("previousEdit"), {QStringLiteral("Alt+Up")}},
         {QStringLiteral("nextEdit"), {QStringLiteral("Alt+Down")}},
+        {QStringLiteral("previousKeyframe"), {QStringLiteral("Alt+Shift+Up")}},
+        {QStringLiteral("nextKeyframe"), {QStringLiteral("Alt+Shift+Down")}},
         // Timeline jog: one frame, one second, ten seconds. These used to live on
         // Shift+Left/Right as ApplicationShortcut, which never fired on several
         // Wayland compositors (notably Hyprland / Omarchy) and left the keys inert.
@@ -173,6 +175,8 @@ QHash<QString, QStringList> driftChords()
         {QStringLiteral("toggleAutoSelect"), {}},
         {QStringLiteral("toggleMixerStrip"), {}},
         {QStringLiteral("toggleKeyframeStrip"), {}},
+        {QStringLiteral("toggleGopOverlay"), {QStringLiteral("Ctrl+Shift+G")}},
+        {QStringLiteral("toggleSnapToKeyframes"), {}},
         {QStringLiteral("toggleOverview"), {}},
         {QStringLiteral("workspace.restoreWindows"), {}},
         {QStringLiteral("workspace.next"), {QStringLiteral("Ctrl+Alt+Right")}},

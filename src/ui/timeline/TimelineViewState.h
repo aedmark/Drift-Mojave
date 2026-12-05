@@ -21,6 +21,7 @@ class TimelineViewState : public QObject
     Q_PROPERTY(double viewW READ viewW WRITE setViewW NOTIFY viewChanged)
     Q_PROPERTY(double pxPerSecond READ pxPerSecond WRITE setPxPerSecond NOTIFY viewChanged)
     Q_PROPERTY(bool touchMode READ touchMode WRITE setTouchMode NOTIFY viewChanged)
+    Q_PROPERTY(bool gopOverlayVisible READ gopOverlayVisible WRITE setGopOverlayVisible NOTIFY gopOverlayChanged)
     Q_PROPERTY(bool multiSelectActive MEMBER m_multiSelectActive NOTIFY gestureChanged)
     Q_PROPERTY(double totalTracksHeight MEMBER m_totalTracksHeight NOTIFY gestureChanged)
 
@@ -138,6 +139,8 @@ public:
     void setPxPerSecond(double pps);
     bool touchMode() const { return m_touchMode; }
     void setTouchMode(bool touch);
+    bool gopOverlayVisible() const { return m_gopOverlayVisible; }
+    void setGopOverlayVisible(bool visible);
 
     QVariantMap style() const { return m_styleMap; }
     void setStyle(const QVariantMap &style);
@@ -178,6 +181,7 @@ public:
 
 signals:
     void viewChanged();
+    void gopOverlayChanged();
     void gestureChanged();
     void moveFollowChanged();
     void trimFollowChanged();
@@ -188,6 +192,7 @@ private:
     double m_viewW = 0.0;
     double m_pxPerSecond = 100.0;
     bool m_touchMode = false;
+    bool m_gopOverlayVisible = false;
     bool m_multiSelectActive = false;
     double m_totalTracksHeight = 0.0;
     bool m_moveFollowActive = false;

@@ -1,9 +1,13 @@
 #include "core/edit/CutOps.h"
 
 #include "core/project/Project.h"
+#include "core/project/Track.h"
+#include "core/project/media/MediaAsset.h"
 #include "core/edit/TimelineOps.h"
 
+#include <QHash>
 #include <QSet>
+#include <QUuid>
 
 #include <algorithm>
 #include <limits>
@@ -216,6 +220,281 @@ QList<TimelineWord> transcriptWordsOnTimeline(const Project &project, TimeUs vie
     }
     std::stable_sort(out.begin(), out.end(),
                      [](const TimelineWord &a, const TimelineWord &b) { return a.word.startUs < b.word.startUs; });
+    return out;
+}
+
+namespace {
+
+QString freshUuid()
+{
+    return QUuid::createUuid().toString(QUuid::WithoutBraces);
+}
+
+void collectSliceBookmarksAndRegions(const Project &source, TimeUs originUs, TimeUs spanEndUs,
+                                     QList<Bookmark> *outBookmarks, QList<Region> *outRegions)
+{
+    if (outBookmarks) {
+        outBookmarks->clear();
+        for (Bookmark bm : source.bookmarks()) {
+            if (bm.timeUs < originUs || bm.timeUs >= spanEndUs)
+                continue;
+            bm.timeUs -= originUs;
+            outBookmarks->append(bm);
+        }
+        std::stable_sort(outBookmarks->begin(), outBookmarks->end(),
+                         [](const Bookmark &a, const Bookmark &b) { return a.timeUs < b.timeUs; });
+    }
+    if (outRegions) {
+        outRegions->clear();
+        for (Region reg : source.regions()) {
+            const TimeUs s = qMax(reg.startUs, originUs);
+            const TimeUs e = qMin(reg.endUs, spanEndUs);
+            if (e <= s)
+                continue;
+            reg.id = freshUuid();
+            reg.startUs = s - originUs;
+            reg.endUs = e - originUs;
+            outRegions->append(reg);
+        }
+        std::stable_sort(outRegions->begin(), outRegions->end(),
+                         [](const Region &a, const Region &b) { return a.startUs < b.startUs; });
+    }
+}
+
+void finalizeExtractedTracks(const QList<Track> &sourceTracks,
+                             TrackList &outTracks,
+                             const QHash<QString, QString> &clipIdMap,
+                             const QHash<QString, int> &sourceTrackToOutIndex)
+{
+    QHash<QString, QString> trackIdMap;
+    for (Track &tr : outTracks) {
+        const QString oldId = tr.id;
+        tr.id = freshUuid();
+        if (!oldId.isEmpty())
+            trackIdMap.insert(oldId, tr.id);
+    }
+
+    for (int i = outTracks.size() - 1; i >= 0; --i) {
+        Track &tr = outTracks[i];
+        if (!tr.parentTrackId.isEmpty()) {
+            const QString mapped = trackIdMap.value(tr.parentTrackId);
+            if (mapped.isEmpty()) {
+                outTracks.removeAt(i);
+                continue;
+            }
+            tr.parentTrackId = mapped;
+        }
+        if (!tr.spanEndTrackId.isEmpty())
+            tr.spanEndTrackId = trackIdMap.value(tr.spanEndTrackId);
+        if (!tr.compositeParentTrackId.isEmpty())
+            tr.compositeParentTrackId = trackIdMap.value(tr.compositeParentTrackId);
+    }
+
+    for (Track &tr : outTracks) {
+        for (Clip &c : tr.clips) {
+            if (!c.linkedClipId.isEmpty())
+                c.linkedClipId = clipIdMap.value(c.linkedClipId);
+        }
+    }
+
+    for (const Track &srcTr : sourceTracks) {
+        const int dstIdx = sourceTrackToOutIndex.value(srcTr.id, -1);
+        if (dstIdx < 0 || dstIdx >= outTracks.size())
+            continue;
+        Track &dstTr = outTracks[dstIdx];
+        for (Transition t : srcTr.transitions) {
+            const QString newFrom = clipIdMap.value(t.fromClipId);
+            const QString newTo = clipIdMap.value(t.toClipId);
+            if (newFrom.isEmpty() || newTo.isEmpty())
+                continue;
+            t.id = freshUuid();
+            t.fromClipId = newFrom;
+            t.toClipId = newTo;
+            dstTr.transitions.append(t);
+        }
+    }
+}
+
+void collectReferencedAssetsRecursive(const Project &source, const TrackList &tracks,
+                                      QSet<QString> &visitedSeqs, QSet<QString> &assetIds,
+                                      QList<QString> &sequenceOrder)
+{
+    for (const Track &tr : tracks) {
+        for (const Clip &clip : tr.clips) {
+            if (!clip.assetId.isEmpty())
+                assetIds.insert(clip.assetId);
+            if (!clip.sequenceId.isEmpty() && source.hasSequence(clip.sequenceId)
+                && !visitedSeqs.contains(clip.sequenceId)) {
+                visitedSeqs.insert(clip.sequenceId);
+                sequenceOrder.append(clip.sequenceId);
+                collectReferencedAssetsRecursive(source, source.sequenceTracks(clip.sequenceId),
+                                                 visitedSeqs, assetIds, sequenceOrder);
+            }
+        }
+    }
+}
+
+} // namespace
+
+bool extractRangeToTracks(const Project &source, TimeUs rangeStartUs, TimeUs rangeEndUs,
+                          TrackList &outTracks, QList<Bookmark> *outBookmarks,
+                          QList<Region> *outRegions, QString *error)
+{
+    outTracks.clear();
+    if (rangeEndUs <= rangeStartUs || rangeEndUs - rangeStartUs < kCutMinEdgeUs) {
+        if (error)
+            *error = QStringLiteral("Selected range is empty");
+        return false;
+    }
+
+    QHash<QString, QString> clipIdMap;
+    QHash<QString, int> srcTrackOutIdx;
+    for (const Track &srcTrack : source.tracks()) {
+        Track dstTrack = srcTrack;
+        dstTrack.clips.clear();
+        dstTrack.transitions.clear();
+
+        for (const Clip &clip : srcTrack.clips) {
+            if (clip.timelineEnd() <= rangeStartUs || clip.timelineStart >= rangeEndUs)
+                continue;
+            Clip sliced;
+            if (!sliceClipExact(clip, rangeStartUs, rangeEndUs, sliced))
+                continue;
+            const QString oldId = clip.id;
+            sliced.id = freshUuid();
+            sliced.timelineStart -= rangeStartUs;
+            if (!oldId.isEmpty())
+                clipIdMap.insert(oldId, sliced.id);
+            dstTrack.clips.append(sliced);
+        }
+
+        if (!dstTrack.clips.isEmpty()) {
+            const int idx = outTracks.size();
+            if (!srcTrack.id.isEmpty())
+                srcTrackOutIdx.insert(srcTrack.id, idx);
+            outTracks.append(dstTrack);
+        }
+    }
+
+    if (outTracks.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("No clips intersect the chosen range");
+        return false;
+    }
+
+    finalizeExtractedTracks(source.tracks(), outTracks, clipIdMap, srcTrackOutIdx);
+    collectSliceBookmarksAndRegions(source, rangeStartUs, rangeEndUs, outBookmarks, outRegions);
+    return true;
+}
+
+bool extractSelectionToTracks(const Project &source, const QSet<QString> &selectedClipIds,
+                              TrackList &outTracks, TimeUs *outOriginUs,
+                              QList<Bookmark> *outBookmarks, QList<Region> *outRegions,
+                              QString *error)
+{
+    outTracks.clear();
+    if (selectedClipIds.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("No clips selected");
+        return false;
+    }
+
+    TimeUs minStart = std::numeric_limits<TimeUs>::max();
+    TimeUs maxEnd = 0;
+    int matchCount = 0;
+    for (const Track &srcTrack : source.tracks()) {
+        for (const Clip &clip : srcTrack.clips) {
+            if (!selectedClipIds.contains(clip.id))
+                continue;
+            minStart = qMin(minStart, clip.timelineStart);
+            maxEnd = qMax(maxEnd, clip.timelineEnd());
+            ++matchCount;
+        }
+    }
+    if (matchCount == 0 || minStart == std::numeric_limits<TimeUs>::max()) {
+        if (error)
+            *error = QStringLiteral("Selected clips were not found on the timeline");
+        return false;
+    }
+
+    QHash<QString, QString> clipIdMap;
+    QHash<QString, int> srcTrackOutIdx;
+    for (const Track &srcTrack : source.tracks()) {
+        Track dstTrack = srcTrack;
+        dstTrack.clips.clear();
+        dstTrack.transitions.clear();
+
+        for (const Clip &clip : srcTrack.clips) {
+            if (!selectedClipIds.contains(clip.id))
+                continue;
+            Clip copy = clip;
+            const QString oldId = clip.id;
+            copy.id = freshUuid();
+            copy.timelineStart = qMax<TimeUs>(0, clip.timelineStart - minStart);
+            if (!oldId.isEmpty())
+                clipIdMap.insert(oldId, copy.id);
+            dstTrack.clips.append(copy);
+        }
+
+        if (!dstTrack.clips.isEmpty()) {
+            const int idx = outTracks.size();
+            if (!srcTrack.id.isEmpty())
+                srcTrackOutIdx.insert(srcTrack.id, idx);
+            outTracks.append(dstTrack);
+        }
+    }
+
+    finalizeExtractedTracks(source.tracks(), outTracks, clipIdMap, srcTrackOutIdx);
+    collectSliceBookmarksAndRegions(source, minStart, qMax(minStart + 1, maxEnd), outBookmarks, outRegions);
+    if (outOriginUs)
+        *outOriginUs = minStart;
+    return !outTracks.isEmpty();
+}
+
+Project buildExtractedProject(const Project &source, const TrackList &extractedTracks,
+                              const QString &name, const QList<Bookmark> &bookmarks,
+                              const QList<Region> &regions)
+{
+    Project out;
+    out.setId(freshUuid());
+    out.setName(name.trimmed().isEmpty() ? QStringLiteral("Extracted Segment") : name.trimmed());
+    out.setAuthor(source.author());
+    out.setDescription(source.description());
+    out.setResolution(source.width(), source.height());
+    out.setFpsRational(source.fpsNum(), source.fpsDen());
+    out.setDropFrame(source.dropFrame());
+    out.setSampleRate(source.sampleRate());
+    out.setBackground(source.background());
+    out.setAudioBuses(source.audioBuses());
+    out.setMasterAudioEffects(source.masterAudioEffects());
+    out.setMasterVideoEffects(source.masterVideoEffects());
+    out.tracks() = extractedTracks;
+    out.ensureTrackIds();
+    out.bookmarks() = bookmarks;
+    out.regions() = regions;
+    out.clearWorkArea();
+
+    QSet<QString> visitedSeqs;
+    QSet<QString> assetIds;
+    QList<QString> sequenceOrder;
+    collectReferencedAssetsRecursive(source, out.tracks(), visitedSeqs, assetIds, sequenceOrder);
+
+    for (const QString &seqId : std::as_const(sequenceOrder))
+        out.addSequence(source.sequenceTracks(seqId), seqId);
+
+    for (const QString &assetId : source.assetOrder()) {
+        const MediaAsset *asset = source.asset(assetId);
+        if (!asset)
+            continue;
+        if (!assetIds.contains(assetId) && !visitedSeqs.contains(asset->sequenceId))
+            continue;
+        MediaAsset copy = *asset;
+        copy.folderId.clear();
+        out.addAsset(copy);
+        if (TranscriptPtr tr = source.transcript(assetId))
+            out.setTranscript(assetId, tr);
+    }
+
     return out;
 }
 

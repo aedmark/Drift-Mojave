@@ -1436,50 +1436,64 @@ void rippleBookmarks(Project &project, TimeUs fromUs, TimeUs deltaUs)
     if (deltaUs == 0)
         return;
 
-    bool changed = false;
-    for (Bookmark &bm : project.bookmarks()) {
+    auto shiftTime = [fromUs, deltaUs](TimeUs t, bool &didChange) -> TimeUs {
         if (deltaUs < 0) {
             const TimeUs gapLength = -deltaUs;
-            if (bm.timeUs >= fromUs + gapLength) {
-                bm.timeUs = qMax<TimeUs>(0, bm.timeUs + deltaUs);
-                changed = true;
-            } else if (bm.timeUs >= fromUs) {
-                bm.timeUs = fromUs;
-                changed = true;
+            if (t >= fromUs + gapLength) {
+                didChange = true;
+                return qMax<TimeUs>(0, t + deltaUs);
             }
+            if (t >= fromUs) {
+                didChange = true;
+                return fromUs;
+            }
+            return t;
+        }
+        if (t >= fromUs) {
+            didChange = true;
+            return t + deltaUs;
+        }
+        return t;
+    };
+
+    bool bookmarksChanged = false;
+    for (Bookmark &bm : project.bookmarks())
+        bm.timeUs = shiftTime(bm.timeUs, bookmarksChanged);
+
+    bool regionsChanged = false;
+    QList<Region> &regs = project.regions();
+    for (int i = int(regs.size()) - 1; i >= 0; --i) {
+        Region &r = regs[i];
+        const TimeUs newStart = shiftTime(r.startUs, regionsChanged);
+        const TimeUs newEnd = shiftTime(r.endUs, regionsChanged);
+        if (newEnd <= newStart) {
+            regs.removeAt(i);
+            regionsChanged = true;
         } else {
-            if (bm.timeUs >= fromUs) {
-                bm.timeUs += deltaUs;
-                changed = true;
-            }
+            r.startUs = newStart;
+            r.endUs = newEnd;
         }
     }
 
     if (project.hasWorkArea()) {
-        if (deltaUs < 0) {
-            const TimeUs gapLength = -deltaUs;
-            if (project.workAreaInUs() >= fromUs + gapLength)
-                project.setWorkAreaInUs(project.workAreaInUs() + deltaUs);
-            else if (project.workAreaInUs() >= fromUs)
-                project.setWorkAreaInUs(fromUs);
-
-            if (project.workAreaOutUs() >= fromUs + gapLength)
-                project.setWorkAreaOutUs(project.workAreaOutUs() + deltaUs);
-            else if (project.workAreaOutUs() >= fromUs)
-                project.setWorkAreaOutUs(fromUs);
-        } else {
-            if (project.workAreaInUs() >= fromUs)
-                project.setWorkAreaInUs(project.workAreaInUs() + deltaUs);
-            if (project.workAreaOutUs() >= fromUs)
-                project.setWorkAreaOutUs(project.workAreaOutUs() + deltaUs);
-        }
+        bool waChanged = false;
+        project.setWorkAreaInUs(shiftTime(project.workAreaInUs(), waChanged));
+        project.setWorkAreaOutUs(shiftTime(project.workAreaOutUs(), waChanged));
     }
 
-    if (changed) {
+    if (bookmarksChanged) {
         std::sort(project.bookmarks().begin(), project.bookmarks().end(),
                   [](const Bookmark &a, const Bookmark &b) {
                       return a.timeUs < b.timeUs;
                   });
+    }
+    if (regionsChanged) {
+        std::stable_sort(regs.begin(), regs.end(),
+                         [](const Region &a, const Region &b) {
+                             if (a.startUs != b.startUs)
+                                 return a.startUs < b.startUs;
+                             return a.endUs < b.endUs;
+                         });
     }
 }
 

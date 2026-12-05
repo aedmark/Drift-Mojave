@@ -193,6 +193,10 @@ public:
     Q_INVOKABLE QVariantList listProjectSnapshots(const QString &directoryOverride = QString()) const;
     Q_INVOKABLE bool deleteProjectSnapshot(const QString &snapshotPath);
     Q_INVOKABLE bool restoreProjectSnapshot(const QString &snapshotPath);
+    // Writes an arbitrary standalone Project snapshot as a `.drift` bundle (external media refs
+    // by default) without mutating the open document, dirty flag, or recent projects list.
+    bool saveStandaloneProjectBundle(const drift::Project &project, const QString &path,
+                                     bool embedSource = false, QString *error = nullptr) const;
     // Opens an already-parsed interchange import (see InterchangeController) as a new untitled, dirty
     // project through the same worker -> finishLoad path as loadProject. False if a load is pending.
     bool loadInterchangeProject(const drift::Project &project, const drift::interchange::InterchangeReport &report);

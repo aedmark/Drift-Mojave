@@ -306,6 +306,8 @@ PreferencesController::PreferencesController(QObject *parent)
         settings.value(QStringLiteral("ui/timelineOverviewVisible"), false).toBool();
     m_keyframeStripVisible =
         settings.value(QStringLiteral("ui/keyframeStripVisible"), true).toBool();
+    m_gopOverlayVisible =
+        settings.value(QStringLiteral("ui/gopOverlayVisible"), false).toBool();
     m_audioMixerVisible =
         settings.value(QStringLiteral("ui/audioMixerVisible"), false).toBool();
     m_audioMixerWidth = settings.value(QStringLiteral("ui/audioMixerWidth"), 0.0).toDouble();
@@ -434,6 +436,16 @@ void PreferencesController::setKeyframeStripVisible(bool visible)
     QSettings settings;
     settings.setValue(QStringLiteral("ui/keyframeStripVisible"), m_keyframeStripVisible);
     emit keyframeStripVisibleChanged();
+}
+
+void PreferencesController::setGopOverlayVisible(bool visible)
+{
+    if (m_gopOverlayVisible == visible)
+        return;
+    m_gopOverlayVisible = visible;
+    QSettings settings;
+    settings.setValue(QStringLiteral("ui/gopOverlayVisible"), m_gopOverlayVisible);
+    emit gopOverlayVisibleChanged();
 }
 
 void PreferencesController::setAudioMixerVisible(bool visible)

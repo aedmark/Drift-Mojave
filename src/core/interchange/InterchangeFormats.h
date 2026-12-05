@@ -36,7 +36,8 @@ std::optional<Project> readImport(const QString &formatId, const QString &path, 
                                   QString *error);
 
 // Dry-run of an export: walks the project's current timeline and reports what formatId
-// ("fcpxml", "edl", "otio" or "tsv") would not carry over. Nothing is written.
+// ("fcpxml", "edl", "otio", "tsv", "csv", "json", "ffmetadata", "matroska_xml",
+// "ogm", or "youtube_txt") would not carry over. Nothing is written.
 InterchangeReport analyzeExport(const Project &project, const QString &formatId);
 
 } // namespace drift::interchange

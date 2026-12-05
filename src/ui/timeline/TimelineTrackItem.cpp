@@ -1,6 +1,7 @@
 #include "ui/timeline/TimelineTrackItem.h"
 
 #include "ui/timeline/ClipThumbnailStore.h"
+#include "ui/timeline/GopIndexStore.h"
 #include "ui/timeline/TimelineCursors.h"
 #include "ui/timeline/TimelineViewState.h"
 #include "app/editor/AppController.h"
@@ -533,6 +534,17 @@ TimelineTrackItem::TimelineTrackItem(QQuickItem *parent)
 
     connect(&ClipThumbnailStore::instance(), &ClipThumbnailStore::imageReady, this,
             [this](const QString &) { scheduleRebuild(); });
+    connect(&GopIndexStore::instance(), &GopIndexStore::indexReady, this,
+            [this](const QString &path) {
+                if (!m_viewState || !m_viewState->gopOverlayVisible() || !m_clips)
+                    return;
+                for (const TimelineClipsModel::Row &row : m_clips->rows()) {
+                    if (row.path == path) {
+                        scheduleRebuild();
+                        return;
+                    }
+                }
+            });
 }
 
 TimelineTrackItem::~TimelineTrackItem() = default;
@@ -546,6 +558,8 @@ void TimelineTrackItem::setViewState(TimelineViewState *state)
     m_viewState = state;
     if (m_viewState) {
         connect(m_viewState, &TimelineViewState::viewChanged, this, &TimelineTrackItem::onViewChanged);
+        connect(m_viewState, &TimelineViewState::gopOverlayChanged, this,
+                &TimelineTrackItem::scheduleRebuild);
         connect(m_viewState, &TimelineViewState::gestureChanged, this,
                 &TimelineTrackItem::scheduleRebuild);
         connect(m_viewState, &TimelineViewState::moveFollowChanged, this,
@@ -1481,6 +1495,22 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
     if (keySize > 0.0)
         appendKeyframeMarkers(index, rect, keyCenterY, keySize, &visual);
 
+    if (m_viewState->gopOverlayVisible() && m_trackType == QLatin1String("video")
+        && row.kind == QLatin1String("video") && !row.path.isEmpty()
+        && rect.height() >= 28.0 && rect.width() >= 6.0) {
+        const double gopH = std::clamp(std::floor(rect.height() * 0.24), 10.0, 14.0);
+        const QRectF gopRect(rect.left(), rect.bottom() - keyStrip - gopH, rect.width(), gopH);
+        if (gopRect.height() >= 8.0) {
+            visual.gopRibbonRect = gopRect;
+            visual.gopPath = row.path;
+            visual.gopReverse = row.reverse;
+            visual.gopPasses.reserve(passes.size());
+            for (const Pass &p : std::as_const(passes))
+                visual.gopPasses.append({p.left, p.width, p.in, p.out});
+            buildGopRibbon(index, gopRect, &visual);
+        }
+    }
+
     // A clip that is off — disabled itself, or on a hidden or muted track — stays visible but
     // reads as inert.
     if (!row.enabled || m_trackDimmed) {
@@ -1558,6 +1588,221 @@ void TimelineTrackItem::appendKeyframeMarkers(int index, const QRectF &rect, dou
         visual->keys.append({hit, row.start + seconds});
         if (!s.keyframeToolTip.isEmpty())
             visual->toolTips.append({hit, s.keyframeToolTip});
+    }
+}
+
+void TimelineTrackItem::buildGopRibbon(int index, const QRectF &gopRect, ClipVisual *visual)
+{
+    const TimelineClipsModel::Row &row = m_clips->rows().at(index);
+    const double ox = m_originX;
+    const double visLeft = std::max(gopRect.left(), m_window.left);
+    const double visRight = std::min(gopRect.right(), m_window.right);
+    if (visRight <= visLeft)
+        return;
+
+    const QRectF visBackdrop(visLeft, gopRect.top(), visRight - visLeft, gopRect.height());
+    appendRect(m_over, visBackdrop, QColor(12, 14, 18, 215), ox);
+    appendRect(m_over, QRectF(visLeft, gopRect.top(), visRight - visLeft, 1.0),
+               QColor(255, 255, 255, 38), ox);
+
+    const std::shared_ptr<const drift::GopIndex> gop = GopIndexStore::instance().index(row.path);
+    if (!gop || !gop->ok || gop->frames.isEmpty()) {
+        const double midY = gopRect.center().y() - 1.0;
+        appendRect(m_over, QRectF(visLeft + 2.0, midY, std::max(0.0, visRight - visLeft - 4.0), 2.0),
+                   QColor(148, 163, 184, 110), ox);
+        return;
+    }
+
+    // TMPGEnc-inspired frame colors.
+    const QColor kColorI(QStringLiteral("#E84A5F"));
+    const QColor kColorOpenI(QStringLiteral("#F59E0B"));
+    const QColor kColorP(QStringLiteral("#3B82F6"));
+    const QColor kColorB(QStringLiteral("#22C55E"));
+    const QColor kColorUnknown(QStringLiteral("#94A3B8"));
+    const QColor kColorSafeEdge(QStringLiteral("#22C55E"));
+    const QColor kColorReencodeEdge(QStringLiteral("#F59E0B"));
+
+    const double fps = gop->avgFps > 0.1 ? gop->avgFps : 30.0;
+    const QRectF inner = gopRect.adjusted(0.0, 2.0, 0.0, -1.0);
+    if (inner.height() <= 1.0)
+        return;
+
+    const QFont labelFontObj = labelFont(m_fontFamily, std::max(7.0, inner.height() - 2.0), true);
+    const QFontMetricsF labelMetrics(labelFontObj);
+
+    for (const GopPass &pass : std::as_const(visual->gopPasses)) {
+        const double pL = std::max(pass.left, visLeft);
+        const double pR = std::min(pass.left + pass.width, visRight);
+        if (pR <= pL || pass.width <= 0.0 || pass.outSec <= pass.inSec)
+            continue;
+
+        const double spanSec = pass.outSec - pass.inSec;
+        const double pxPerFrame = pass.width / std::max(1e-6, spanSec * fps);
+        const double t0 = std::clamp((pL - pass.left) / pass.width, 0.0, 1.0);
+        const double t1 = std::clamp((pR - pass.left) / pass.width, 0.0, 1.0);
+        const double srcA = row.reverse ? (pass.outSec - t1 * spanSec) : (pass.inSec + t0 * spanSec);
+        const double srcB = row.reverse ? (pass.outSec - t0 * spanSec) : (pass.inSec + t1 * spanSec);
+        const drift::TimeUs visSrcStartUs = drift::secondsToUs(std::min(srcA, srcB));
+        const drift::TimeUs visSrcEndUs = drift::secondsToUs(std::max(srcA, srcB));
+
+        auto srcUsToX = [&](drift::TimeUs srcUs) -> double {
+            const double sec = drift::usToSeconds(srcUs);
+            const double u = row.reverse ? ((pass.outSec - sec) / spanSec)
+                                         : ((sec - pass.inSec) / spanSec);
+            return pass.left + u * pass.width;
+        };
+
+        if (pxPerFrame < 3.0) {
+            // Zoomed out: GOP bands + keyframe tick markers.
+            auto it = std::lower_bound(gop->gops.cbegin(), gop->gops.cend(), visSrcStartUs,
+                                       [](const drift::GopSpan &g, drift::TimeUs val) {
+                                           return g.endPtsUs <= val;
+                                       });
+            for (; it != gop->gops.cend() && it->startPtsUs <= visSrcEndUs; ++it) {
+                const int gopIdx = int(std::distance(gop->gops.cbegin(), it));
+                double x0 = srcUsToX(it->startPtsUs);
+                double x1 = srcUsToX(it->endPtsUs);
+                if (x0 > x1)
+                    std::swap(x0, x1);
+                x0 = std::clamp(x0, pL, pR);
+                x1 = std::clamp(x1, pL, pR);
+                if ((gopIdx & 1) == 1 && x1 - x0 >= 1.0) {
+                    appendRect(m_over, QRectF(x0, inner.top(), x1 - x0, inner.height()),
+                               QColor(255, 255, 255, 22), ox);
+                }
+                if (it->startPtsUs >= visSrcStartUs && it->startPtsUs <= visSrcEndUs) {
+                    const double tickX = std::clamp(srcUsToX(it->startPtsUs), pL, pR - 1.5);
+                    appendRect(m_over, QRectF(tickX, inner.top(), 1.5, inner.height()),
+                               it->closedGop ? kColorI : kColorOpenI, ox);
+                }
+            }
+        } else {
+            // Zoomed in: individual color-coded I/P/B frame bars.
+            auto it = std::lower_bound(gop->frames.cbegin(), gop->frames.cend(), visSrcStartUs,
+                                       [](const drift::GopFrame &f, drift::TimeUs val) {
+                                           return f.ptsUs + f.durationUs <= val;
+                                       });
+            const bool showGlyphs = pxPerFrame >= 12.0;
+            for (; it != gop->frames.cend() && it->ptsUs <= visSrcEndUs; ++it) {
+                const drift::TimeUs fEndUs = it->ptsUs + std::max<drift::TimeUs>(1, it->durationUs);
+                double x0 = srcUsToX(it->ptsUs);
+                double x1 = srcUsToX(fEndUs);
+                if (x0 > x1)
+                    std::swap(x0, x1);
+                const double rawW = x1 - x0;
+                const double gap = rawW >= 4.0 ? 1.0 : (rawW >= 2.0 ? 0.5 : 0.0);
+                const double cx0 = std::clamp(x0, pL, pR);
+                const double cx1 = std::clamp(x1 - gap, pL, pR);
+                if (cx1 <= cx0)
+                    continue;
+
+                QColor col = kColorUnknown;
+                double hFrac = 0.65;
+                QString glyph;
+                switch (it->type) {
+                case drift::GopFrameType::I:
+                    col = (it->isIdr || gop->isIntraOnly) ? kColorI : kColorOpenI;
+                    hFrac = 1.0;
+                    glyph = QStringLiteral("I");
+                    break;
+                case drift::GopFrameType::P:
+                    col = kColorP;
+                    hFrac = 0.78;
+                    glyph = QStringLiteral("P");
+                    break;
+                case drift::GopFrameType::B:
+                    col = kColorB;
+                    hFrac = 0.56;
+                    glyph = QStringLiteral("B");
+                    break;
+                default:
+                    break;
+                }
+
+                const double barH = std::max(2.0, inner.height() * hFrac);
+                const QRectF barRect(cx0, inner.bottom() - barH, cx1 - cx0, barH);
+                appendRect(m_over, barRect, col, ox);
+
+                if (showGlyphs && !glyph.isEmpty() && barRect.width() >= 10.0) {
+                    const double gw = labelMetrics.horizontalAdvance(glyph);
+                    if (gw + 2.0 <= barRect.width()) {
+                        m_labels.append({glyph,
+                                         QPointF(barRect.center().x() - gw * 0.5 - ox,
+                                                 inner.center().y() - labelMetrics.height() * 0.5),
+                                         double(labelFontObj.pixelSize()), Qt::white, true});
+                    }
+                }
+            }
+        }
+
+        // Highlight stream-copy interior GOPs (green top stripe) vs partial boundary GOPs
+        // requiring re-encoding (amber tint + stripe) for Long-GOP clips.
+        if (!gop->isIntraOnly && !gop->gops.isEmpty() && gopRect.width() >= 12.0) {
+            const drift::TimeUs passInUs = drift::secondsToUs(pass.inSec);
+            const drift::TimeUs passOutUs = drift::secondsToUs(pass.outSec);
+            const drift::TimeUs tolUs = std::max<drift::TimeUs>(2000, llround(0.5e6 / fps));
+            int firstCopyGop = -1;
+            for (int gi = 0; gi < gop->gops.size(); ++gi) {
+                const drift::GopSpan &g = gop->gops.at(gi);
+                const bool cleanStart = g.closedGop || (gi == 0 && g.startPtsUs <= tolUs);
+                if (cleanStart && g.startPtsUs >= passInUs - tolUs
+                    && g.endPtsUs <= passOutUs + tolUs) {
+                    firstCopyGop = gi;
+                    break;
+                }
+            }
+            auto paintRibbonSpan = [&](drift::TimeUs sUs, drift::TimeUs eUs, const QColor &tint,
+                                       const QColor &stripe) {
+                double a = srcUsToX(sUs);
+                double b = srcUsToX(eUs);
+                if (a > b)
+                    std::swap(a, b);
+                const double x0 = std::clamp(a, pL, pR);
+                const double x1 = std::clamp(b, pL, pR);
+                if (x1 <= x0 + 0.5)
+                    return;
+                if (tint.alpha() > 0)
+                    appendRect(m_over, QRectF(x0, inner.top(), x1 - x0, inner.height()), tint, ox);
+                if (stripe.alpha() > 0)
+                    appendRect(m_over, QRectF(x0, gopRect.top(), x1 - x0, 2.0), stripe, ox);
+            };
+
+            const QColor kBoundaryTint(245, 158, 11, 52);
+            if (firstCopyGop >= 0) {
+                const drift::TimeUs copyStartUs =
+                    std::max(passInUs, gop->gops.at(firstCopyGop).startPtsUs);
+                int lastCopyGop = firstCopyGop;
+                while (lastCopyGop + 1 < gop->gops.size()
+                       && gop->gops.at(lastCopyGop + 1).endPtsUs <= passOutUs + tolUs) {
+                    ++lastCopyGop;
+                }
+                const drift::TimeUs copyEndUs =
+                    std::min(passOutUs, gop->gops.at(lastCopyGop).endPtsUs);
+                if (copyStartUs > passInUs + tolUs)
+                    paintRibbonSpan(passInUs, copyStartUs, kBoundaryTint, kColorReencodeEdge);
+                if (copyEndUs > copyStartUs + tolUs)
+                    paintRibbonSpan(copyStartUs, copyEndUs, QColor(0, 0, 0, 0), kColorSafeEdge);
+                if (copyEndUs + tolUs < passOutUs)
+                    paintRibbonSpan(copyEndUs, passOutUs, kBoundaryTint, kColorReencodeEdge);
+            } else {
+                paintRibbonSpan(passInUs, passOutUs, kBoundaryTint, kColorReencodeEdge);
+            }
+        }
+    }
+
+    // Cut-safety endcaps at the clip's In and Out boundaries.
+    if (gopRect.width() >= 12.0) {
+        const drift::TimeUs tolUs = std::max<drift::TimeUs>(2000, llround(0.5e6 / fps));
+        const bool inSafe = gop->isKeyframeCutSafe(drift::secondsToUs(row.inPoint), tolUs);
+        const bool outSafe = gop->isKeyframeCutSafe(drift::secondsToUs(row.outPoint), tolUs);
+        if (gopRect.left() + 3.0 >= visLeft && gopRect.left() <= visRight) {
+            appendRect(m_over, QRectF(gopRect.left(), gopRect.top(), 3.0, gopRect.height()),
+                       inSafe ? kColorSafeEdge : kColorReencodeEdge, ox);
+        }
+        if (gopRect.right() >= visLeft && gopRect.right() - 3.0 <= visRight) {
+            appendRect(m_over, QRectF(gopRect.right() - 3.0, gopRect.top(), 3.0, gopRect.height()),
+                       outSafe ? kColorSafeEdge : kColorReencodeEdge, ox);
+        }
     }
 }
 
@@ -2391,6 +2636,57 @@ void TimelineTrackItem::setHovered(const QString &clipId, bool body, const QPoin
             if (entry.first.contains(point) && !entry.second.isEmpty()) {
                 tip = entry.second;
                 tipRect = entry.first;
+            }
+        }
+        if (tip.isEmpty() && visual.gopRibbonRect.contains(point) && !visual.gopPath.isEmpty()) {
+            const std::shared_ptr<const drift::GopIndex> gop = GopIndexStore::instance().peek(visual.gopPath);
+            if (gop && gop->ok && !gop->frames.isEmpty()) {
+                for (const GopPass &pass : visual.gopPasses) {
+                    if (point.x() >= pass.left && point.x() <= pass.left + pass.width && pass.width > 0.0) {
+                        const double u = std::clamp((point.x() - pass.left) / pass.width, 0.0, 1.0);
+                        const double span = pass.outSec - pass.inSec;
+                        const double srcSec = visual.gopReverse ? (pass.outSec - u * span)
+                                                                : (pass.inSec + u * span);
+                        const drift::TimeUs srcUs = drift::secondsToUs(srcSec);
+                        const auto fIdx = gop->frameIndexAtUs(srcUs);
+                        const auto gIdx = gop->gopIndexAtUs(srcUs);
+                        if (fIdx && gIdx) {
+                            const drift::GopFrame &fr = gop->frames.at(*fIdx);
+                            const drift::GopSpan &gs = gop->gops.at(*gIdx);
+                            QString typeLabel;
+                            switch (fr.type) {
+                            case drift::GopFrameType::I:
+                                typeLabel = (fr.isIdr || gop->isIntraOnly)
+                                                ? tr("I-frame (IDR Keyframe)")
+                                                : tr("I-frame (Open GOP)");
+                                break;
+                            case drift::GopFrameType::P:
+                                typeLabel = tr("P-frame");
+                                break;
+                            case drift::GopFrameType::B:
+                                typeLabel = tr("B-frame");
+                                break;
+                            default:
+                                typeLabel = tr("Frame");
+                                break;
+                            }
+                            const int offsetInGop = *fIdx - gs.startFrameIndex;
+                            const double gopDur = drift::usToSeconds(std::max<drift::TimeUs>(0, gs.endPtsUs - gs.startPtsUs));
+                            const QString safety = (fr.isIdr || gop->isIntraOnly)
+                                                       ? tr("Safe lossless cut point")
+                                                       : tr("Mid-GOP (smart render re-encodes boundary GOP)");
+                            tip = tr("%1\nGOP #%2 (%3 frames, %4s) • Offset +%5\n%6")
+                                      .arg(typeLabel)
+                                      .arg(*gIdx + 1)
+                                      .arg(gs.frameCount)
+                                      .arg(gopDur, 0, 'f', 2)
+                                      .arg(offsetInGop)
+                                      .arg(safety);
+                            tipRect = visual.gopRibbonRect;
+                        }
+                        break;
+                    }
+                }
             }
         }
     }

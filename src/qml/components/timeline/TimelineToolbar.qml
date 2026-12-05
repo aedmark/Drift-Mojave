@@ -234,14 +234,61 @@ Item {
         TimelineToolbarSeparator { }
 
         // Keep the magnetic tools next to zoom, where CapCut users expect them.
-        TimelineToolbarToolButton {
-            glyph: Theme.icons.magnet
-            tooltip: qsTr("Snapping")
-            tooltipBody: qsTr("Clips and the playhead snap to neighbouring edges so cuts line up exactly.")
-            tooltipIllustration: Component { SnappingIllustration { } }
-            tooltipActionId: "toggleSnapping"
-            active: EditorState.snapEnabled
-            onClicked: EditorState.snapEnabled = !EditorState.snapEnabled
+        Row {
+            spacing: 0
+
+            TimelineToolbarToolButton {
+                glyph: Theme.icons.magnet
+                tooltip: qsTr("Snapping")
+                tooltipBody: qsTr("Clips and the playhead snap to neighbouring edges so cuts line up exactly.")
+                tooltipIllustration: Component { SnappingIllustration { } }
+                tooltipActionId: "toggleSnapping"
+                active: EditorState.snapEnabled
+                onClicked: EditorState.snapEnabled = !EditorState.snapEnabled
+            }
+
+            IconButton {
+                id: snapChevron
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: Theme.icons.chevronDown
+                variant: "text"
+                tooltip: qsTr("Snapping target options")
+                buttonSize: Theme.iconButtonSize * 0.6
+                iconSize: Theme.iconSizeBase * 0.75
+                active: snapContextMenu.visible
+                onClicked: snapContextMenu.popup(snapChevron, 0, snapChevron.height + Theme.spacingMd)
+            }
+
+            ThemedContextMenu {
+                id: snapContextMenu
+
+                ThemedMenuItem {
+                    text: EditorState.snapEnabled ? qsTr("Disable Snapping") : qsTr("Enable Snapping (N)")
+                    onTriggered: EditorState.snapEnabled = !EditorState.snapEnabled
+                }
+
+                ThemedMenuSeparator {}
+
+                ThemedMenuItem {
+                    text: qsTr("Snap to Clip Edges") + (EditorState.snapToEvents ? "  ✓" : "")
+                    onTriggered: EditorState.snapToEvents = !EditorState.snapToEvents
+                }
+
+                ThemedMenuItem {
+                    text: qsTr("Snap to Markers & Regions") + (EditorState.snapToMarkers ? "  ✓" : "")
+                    onTriggered: EditorState.snapToMarkers = !EditorState.snapToMarkers
+                }
+
+                ThemedMenuItem {
+                    text: qsTr("Snap to Beat Grid") + (EditorState.snapToGrid ? "  ✓" : "")
+                    onTriggered: EditorState.snapToGrid = !EditorState.snapToGrid
+                }
+
+                ThemedMenuItem {
+                    text: qsTr("Snap to Video Keyframes") + (EditorState.snapToKeyframes ? "  ✓" : "")
+                    onTriggered: EditorState.snapToKeyframes = !EditorState.snapToKeyframes
+                }
+            }
         }
         Row {
             spacing: 0
@@ -354,6 +401,14 @@ Item {
             tooltipActionId: "toggleKeyframeStrip"
             active: EditorState.preferences.keyframeStripVisible
             onClicked: EditorState.preferences.keyframeStripVisible = !EditorState.preferences.keyframeStripVisible
+        }
+
+        TimelineToolbarToolButton {
+            glyph: Theme.icons.film
+            tooltip: qsTr("Toggle GOP structure overlay (I/P/B frames)")
+            tooltipActionId: "toggleGopOverlay"
+            active: EditorState.preferences.gopOverlayVisible
+            onClicked: EditorState.preferences.gopOverlayVisible = !EditorState.preferences.gopOverlayVisible
         }
 
         TimelineToolbarToolButton {

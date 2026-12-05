@@ -6,21 +6,40 @@ Rectangle {
 
     property int tileRevision: 0
     width: ListView.view ? ListView.view.width : 0
-    height: 56
+    height: 76
     radius: Theme.c.scenesShotRow.radius
     color: rowMouse.containsMouse ? Theme.c.scenesShotRow.backgroundHover : "transparent"
     border.width: Theme.c.scenesShotRow.borderWidth
     border.color: rowMouse.containsMouse ? Theme.c.scenesShotRow.borderHover : "transparent"
 
     required property var modelData
+    readonly property bool isSelected: modelData.selected !== false
+
+    MouseArea {
+        id: rowMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: {
+            Haptics.select()
+            EditorState.scenes.seekTo(root.modelData.index)
+        }
+    }
 
     Row {
         anchors.fill: parent
         anchors.margins: Theme.spacingXs
-        spacing: Theme.spacingMd
+        spacing: Theme.spacingSm
+
+        ThemedCheckBox {
+            anchors.verticalCenter: parent.verticalCenter
+            checked: root.isSelected
+            tooltip: qsTr("Include shot in batch export")
+            onToggled: EditorState.scenes.toggleSceneSelected(root.modelData.index)
+        }
 
         Rectangle {
-            width: 80
+            width: 72
             height: parent.height
             radius: Theme.c.scenesShotRow.thumbRadius
             color: Theme.c.scenesShotRow.thumbBackground
@@ -49,6 +68,7 @@ Rectangle {
 
         Column {
             anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, root.width - 170)
             spacing: 2
 
             Text {
@@ -69,14 +89,45 @@ Rectangle {
                 font.pixelSize: Theme.fontSizeXs
             }
 
+            Row {
+                spacing: Theme.spacingXs
+                visible: rowMouse.containsMouse
+
+                ThemedButton {
+                    variant: "ghost"
+                    text: "-0.1s"
+                    tooltip: qsTr("Move scene start -0.1s earlier")
+                    onClicked: EditorState.scenes.nudgeSceneBoundary(root.modelData.index, false, -0.1)
+                }
+                ThemedButton {
+                    variant: "ghost"
+                    text: "+0.1s"
+                    tooltip: qsTr("Move scene end +0.1s later")
+                    onClicked: EditorState.scenes.nudgeSceneBoundary(root.modelData.index, true, 0.1)
+                }
+                ThemedButton {
+                    variant: "ghost"
+                    text: qsTr("In @ Playhead")
+                    tooltip: qsTr("Set scene start boundary to current playhead")
+                    onClicked: EditorState.scenes.setSceneBoundaryToPlayhead(root.modelData.index, false)
+                }
+                ThemedButton {
+                    variant: "ghost"
+                    text: qsTr("Merge Next")
+                    visible: root.modelData.index + 1 < EditorState.scenes.list.length
+                    tooltip: qsTr("Merge this shot with the next scene (remove cut)")
+                    onClicked: EditorState.scenes.mergeSceneWithNext(root.modelData.index)
+                }
+            }
+
             Text {
-                visible: (root.modelData.labels || []).length > 0
+                visible: !rowMouse.containsMouse && (root.modelData.labels || []).length > 0
                 text: (root.modelData.labels || []).slice(0, 4).join(", ")
                 color: Theme.c.scenesShotRow.foregroundMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeXs
                 elide: Text.ElideRight
-                width: Math.max(0, root.width - 200)
+                width: parent.width
             }
         }
     }
@@ -108,17 +159,6 @@ Rectangle {
                     color: parent.modelData.tint
                 }
             }
-        }
-    }
-
-    MouseArea {
-        id: rowMouse
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: {
-            Haptics.select()
-            EditorState.scenes.seekTo(root.modelData.index)
         }
     }
 }

@@ -98,6 +98,8 @@ struct MediaAsset
     // asset-wide rating (-1 reject, 0 none, 1 favorite). They never touch the media or any clip.
     QList<SourceRange> ranges;
     QList<SourceMarker> markers;
+    // Container chapters probed from the media file (MKV/MP4/MOV), in microseconds.
+    QList<MediaChapter> chapters;
     int rating = 0;
     // "luma" or "alpha" when the user flagged this asset as a matte source ("Use as mask"); empty
     // otherwise. Dropping a flagged asset makes a media mask instead of a clip.

@@ -97,14 +97,16 @@ Item {
             }
         }
 
-        Row {
+        Flow {
+            width: header.width
             spacing: Theme.spacingMd
-            visible: !EditorState.scenes.detecting && root.showingSelected && EditorState.scenes.list.length > 1
+            visible: !EditorState.scenes.detecting && root.showingSelected && EditorState.scenes.list.length > 0
 
             ThemedButton {
                 text: qsTr("Split at scenes")
                 variant: "secondary"
                 glyph: Theme.icons.scissors
+                visible: EditorState.scenes.list.length > 1
                 tooltip: qsTr("Cut the selected clip at every detected shot boundary")
                 onClicked: EditorState.scenes.splitAtScenes(root.selectedTrack, root.selectedClip)
             }
@@ -113,8 +115,26 @@ Item {
                 text: qsTr("Add markers at scenes")
                 variant: "secondary"
                 glyph: Theme.icons.bookmark
+                visible: EditorState.scenes.list.length > 1
                 tooltip: qsTr("Drop a timeline marker at every detected shot boundary")
                 onClicked: EditorState.scenes.addMarkersAtScenes()
+            }
+
+            ThemedButton {
+                text: qsTr("Batch Export Scenes…")
+                variant: "secondary"
+                glyph: Theme.icons.upload
+                tooltip: qsTr("Export or queue selected shots in Lossless, Smart Render, or Video mode")
+                onClicked: EditorState.requestBatchExportDialog("scenes")
+            }
+
+            ThemedButton {
+                text: EditorState.scenes.selectedSceneCount() === EditorState.scenes.list.length
+                      ? qsTr("Deselect All")
+                      : qsTr("Select All")
+                variant: "ghost"
+                onClicked: EditorState.scenes.selectAllScenes(
+                               EditorState.scenes.selectedSceneCount() < EditorState.scenes.list.length)
             }
         }
 

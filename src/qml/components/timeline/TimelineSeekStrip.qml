@@ -189,9 +189,41 @@ Item {
                 onTriggered: EditorState.jumpToRegion(regionContextMenu.targetRegionId, true)
             }
             ThemedMenuItem {
+                text: qsTr("Open Region as New Sequence")
+                icon.name: Theme.icons.layers
+                onTriggered: EditorState.extractToNewSequence("region", regionContextMenu.targetRegionId)
+            }
+            ThemedMenuItem {
+                text: qsTr("Extract Region as .drift Project…")
+                icon.name: Theme.icons.save
+                onTriggered: {
+                    const name = EditorState.defaultExtractionName("region", regionContextMenu.targetRegionId)
+                    const url = FileDialogs.saveFile(qsTr("Extract Region as New Project"),
+                                                     [qsTr("Drift project (*.drift)")],
+                                                     name, "drift")
+                    if (url != "")
+                        EditorState.extractToDriftProject(url, "region", regionContextMenu.targetRegionId)
+                }
+            }
+            ThemedMenuItem {
                 text: qsTr("Add region from work area (Alt+Shift+R)")
                 enabled: EditorState.workAreaActive
                 onTriggered: EditorState.addRegionFromWorkArea()
+            }
+            ThemedMenuItem {
+                text: qsTr("Convert Regions to Bookmarks")
+                visible: EditorState.regions.length > 0
+                onTriggered: EditorState.convertRegionsToBookmarks()
+            }
+            ThemedMenuItem {
+                text: qsTr("Export Regions / Metadata…")
+                visible: EditorState.regions.length > 0
+                onTriggered: EditorState.requestExportMetadata("regions", "csv")
+            }
+            ThemedMenuItem {
+                text: qsTr("Batch Export All Regions…")
+                visible: EditorState.regions.length > 0
+                onTriggered: EditorState.requestBatchExportDialog("regions")
             }
             ThemedMenuItem {
                 text: qsTr("Remove region")

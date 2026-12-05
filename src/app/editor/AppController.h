@@ -265,6 +265,7 @@ class AppController : public QObject
     Q_PROPERTY(bool snapToGrid READ snapToGrid WRITE setSnapToGrid NOTIFY snapOptionsChanged)
     Q_PROPERTY(bool snapToMarkers READ snapToMarkers WRITE setSnapToMarkers NOTIFY snapOptionsChanged)
     Q_PROPERTY(bool snapToEvents READ snapToEvents WRITE setSnapToEvents NOTIFY snapOptionsChanged)
+    Q_PROPERTY(bool snapToKeyframes READ snapToKeyframes WRITE setSnapToKeyframes NOTIFY snapOptionsChanged)
     Q_PROPERTY(bool expandedEditActive READ expandedEditActive NOTIFY expandedEditChanged)
     Q_PROPERTY(int expandedEditTrack READ expandedEditTrack NOTIFY expandedEditChanged)
     Q_PROPERTY(int expandedEditLeftClip READ expandedEditLeftClip NOTIFY expandedEditChanged)
@@ -535,6 +536,8 @@ public:
     void setSnapToMarkers(bool enabled);
     bool snapToEvents() const { return m_snapToEvents; }
     void setSnapToEvents(bool enabled);
+    bool snapToKeyframes() const { return m_snapToKeyframes; }
+    void setSnapToKeyframes(bool enabled);
     bool expandedEditActive() const { return m_expandedEditActive; }
     int expandedEditTrack() const { return m_expandedEditTrack; }
     int expandedEditLeftClip() const { return m_expandedEditLeftClip; }
@@ -2217,6 +2220,8 @@ public:
     // key walks to the first or last cut and stops there.
     Q_INVOKABLE void goToNextEdit();
     Q_INVOKABLE void goToPreviousEdit();
+    Q_INVOKABLE void goToNextKeyframe();
+    Q_INVOKABLE void goToPreviousKeyframe();
     // Whether a cut point or a bookmark lies between two times (either order), exclusive of the
     // start and inclusive of the end: a scrub that moved from one to the other passed it.
     Q_INVOKABLE bool crossesEditPoint(double fromSeconds, double toSeconds) const;
@@ -2247,6 +2252,27 @@ public:
                                                    const QString &ext = QStringLiteral("mp4")) const;
     Q_INVOKABLE bool batchExportRegions(const QUrl &outputDirUrl, const QString &filenameTemplate,
                                         const QVariantList &regionIds, const QVariantMap &settings);
+    Q_INVOKABLE bool batchExportBookmarkSlices(const QUrl &outputDirUrl,
+                                               const QString &filenameTemplate,
+                                               const QVariantMap &settings);
+    Q_INVOKABLE int batchSourceCount(const QString &sourceMode) const;
+    Q_INVOKABLE QString batchDefaultLabel(const QString &sourceMode) const;
+    Q_INVOKABLE bool batchExport(const QString &sourceMode, const QUrl &outputDirUrl,
+                                 const QString &filenameTemplate, const QVariantList &itemIds,
+                                 const QVariantMap &settings);
+    Q_INVOKABLE int enqueueBatch(const QString &sourceMode, const QUrl &outputDirUrl,
+                                 const QString &filenameTemplate, const QVariantList &itemIds,
+                                 const QVariantMap &settings);
+    Q_INVOKABLE void requestBatchExportDialog(const QString &sourceMode = QStringLiteral("regions"));
+
+    // Container Chapters & Virtual Chapter Slicing (P13-04)
+    Q_INVOKABLE int clipContainerChapterCount(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE int importClipChapters(int trackIndex, int clipIndex, bool asRegions = false);
+    Q_INVOKABLE QVariantMap virtualChapterSliceAtBookmark(int bookmarkIndex) const;
+    Q_INVOKABLE void selectBookmarkSliceAsWorkArea(int bookmarkIndex);
+    Q_INVOKABLE int convertBookmarksToRegions(bool includeLeadingIntro = false);
+    Q_INVOKABLE int convertRegionsToBookmarks();
+    Q_INVOKABLE void requestExportWorkArea(double startSeconds, double endSeconds);
 
     // Batch Render Queue (Tier 7E / 8D)
     QVariantList renderQueue() const;
@@ -2444,7 +2470,35 @@ public:
                                              bool includeBuses = true, bool includeMaster = true,
                                              bool normalizeLoudness = false, double targetLufs = -14.0);
     Q_INVOKABLE QVariantList analyzeSmartRenderSegments(const QVariantMap &settings = {}) const;
+    Q_INVOKABLE QVariantMap analyzeSmartRenderPlan(const QVariantMap &settings = {}) const;
+    Q_INVOKABLE QVariantMap analyzeLosslessStreamCopy(const QVariantMap &settings = {}) const;
+    Q_INVOKABLE QVariantMap clipGopInfo(const QString &clipId = QString()) const;
     Q_INVOKABLE bool exportTimelineInterchange(const QUrl &url, const QString &format = QString());
+    Q_INVOKABLE QVariantList metadataExportFormats() const;
+    Q_INVOKABLE QString previewMetadataExport(const QString &format,
+                                              const QString &scope = QStringLiteral("auto")) const;
+    Q_INVOKABLE int metadataExportCount(const QString &format,
+                                          const QString &scope = QStringLiteral("auto")) const;
+    Q_INVOKABLE bool exportMetadataFile(const QUrl &url, const QString &format = QString(),
+                                          const QString &scope = QStringLiteral("auto"));
+    Q_INVOKABLE bool copyMetadataToClipboard(const QString &format,
+                                               const QString &scope = QStringLiteral("auto"));
+    Q_INVOKABLE void requestExportMetadata(const QString &defaultScope = QStringLiteral("auto"),
+                                             const QString &defaultFormat = QStringLiteral("youtube_txt"));
+    Q_INVOKABLE QString extractToNewSequence(const QString &sourceMode = QStringLiteral("selection"),
+                                             const QString &arg = QString(),
+                                             int trackIndex = -1, int clipIndex = -1,
+                                             double startSeconds = -1.0, double endSeconds = -1.0,
+                                             const QString &sequenceName = QString());
+    Q_INVOKABLE bool extractToDriftProject(const QUrl &url,
+                                           const QString &sourceMode = QStringLiteral("selection"),
+                                           const QString &arg = QString(),
+                                           int trackIndex = -1, int clipIndex = -1,
+                                           double startSeconds = -1.0, double endSeconds = -1.0,
+                                           const QString &projectName = QString());
+    Q_INVOKABLE QString defaultExtractionName(const QString &sourceMode = QStringLiteral("selection"),
+                                              const QString &arg = QString(),
+                                              int trackIndex = -1, int clipIndex = -1) const;
     Q_INVOKABLE QString importNestedProject(const QUrl &url, double atSeconds = -1.0);
     Q_INVOKABLE void cancelExport();
     // The main timeline as an export renders it (review tracks hidden and muted), as project JSON:
@@ -2576,6 +2630,10 @@ signals:
     void regionsChanged();
     void batchExportStatusChanged();
     void batchExportFinished(int succeeded, int total, const QStringList &outputPaths);
+    void exportRangeDialogRequested();
+    void metadataExportDialogRequested(const QString &scope, const QString &format);
+    void batchExportDialogRequested(const QString &sourceMode);
+    void extractedProjectSaved(const QString &path);
     void workAreaChanged();
     void loopWorkAreaEnabledChanged();
     void lastMessageChanged();
@@ -2967,6 +3025,25 @@ protected:
     bool deleteSelection(bool withPinnedAdjustments, std::optional<bool> ripple = std::nullopt,
                          QString *error = nullptr);
     void applyRippleShift(drift::Track &track, int fromClipIndex, drift::TimeUs delta);
+    bool projectHasNoClips(const drift::Project &project) const;
+    int appendAssetChaptersToProject(drift::Project &project, const drift::Clip &clip,
+                                     bool asRegions) const;
+    void maybeAutoImportChaptersOnEmptyTimeline(const drift::Project &before,
+                                                const drift::Clip &clip);
+    QList<drift::Region> collectBatchSlices(const QString &sourceMode,
+                                            const QVariantList &itemIds,
+                                            QString *itemNounPluralOut = nullptr) const;
+    bool runBatchSliceExport(const QList<drift::Region> &slices, const QString &itemNounPlural,
+                             const QUrl &outputDirUrl, const QString &filenameTemplate,
+                             const QVariantMap &settings);
+    bool buildExtractionPayload(const QString &sourceMode, const QString &arg,
+                                int trackIndex, int clipIndex,
+                                double startSeconds, double endSeconds,
+                                drift::TrackList *outTracks,
+                                QList<drift::Bookmark> *outBookmarks,
+                                QList<drift::Region> *outRegions,
+                                QString *defaultNameOut,
+                                QString *errorOut) const;
     void restoreFilmstripsAfterLoad();
     void normalizeSelection();
     bool isValidClipIndex(int trackIndex, int clipIndex) const;
@@ -3118,6 +3195,7 @@ protected:
     bool m_snapToGrid = true;
     bool m_snapToMarkers = true;
     bool m_snapToEvents = true;
+    bool m_snapToKeyframes = false;
     bool m_expandedEditActive = false;
     int m_expandedEditTrack = -1;
     int m_expandedEditLeftClip = -1;

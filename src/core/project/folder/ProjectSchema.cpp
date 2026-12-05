@@ -255,6 +255,7 @@ QList<KindDesc> build()
                       f("maskRole", "string", "Role of a mask asset."),
                       f("ranges", "array", "Marked source ranges.", "object"),
                       f("markers", "array", "Source markers.", "object"),
+                      f("chapters", "array", "Container chapters probed from the media file.", "object"),
                       f("generatedBy", "string", "Script that produced this asset. See clips."),
                   }});
 

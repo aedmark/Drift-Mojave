@@ -34,6 +34,8 @@ class PreferencesController : public QObject
     // On by default; hides the keyframe graph above the tracks even on a keyframes tab.
     Q_PROPERTY(bool keyframeStripVisible READ keyframeStripVisible
                    WRITE setKeyframeStripVisible NOTIFY keyframeStripVisibleChanged)
+    Q_PROPERTY(bool gopOverlayVisible READ gopOverlayVisible
+                   WRITE setGopOverlayVisible NOTIFY gopOverlayVisibleChanged)
     Q_PROPERTY(bool audioMixerVisible READ audioMixerVisible
                    WRITE setAudioMixerVisible NOTIFY audioMixerVisibleChanged)
     // Width the user dragged the mixer to; 0 means size to fit its channel strips.
@@ -205,6 +207,8 @@ public:
     void setTimelineOverviewVisible(bool visible);
     bool keyframeStripVisible() const { return m_keyframeStripVisible; }
     void setKeyframeStripVisible(bool visible);
+    bool gopOverlayVisible() const { return m_gopOverlayVisible; }
+    void setGopOverlayVisible(bool visible);
     bool audioMixerVisible() const { return m_audioMixerVisible; }
     void setAudioMixerVisible(bool visible);
     qreal audioMixerWidth() const { return m_audioMixerWidth; }
@@ -405,6 +409,7 @@ signals:
     void workspaceLayoutPreferenceChanged();
     void timelineOverviewVisibleChanged();
     void keyframeStripVisibleChanged();
+    void gopOverlayVisibleChanged();
     void audioMixerVisibleChanged();
     void audioMixerWidthChanged();
     void trackLabelsWidthChanged();
@@ -458,6 +463,7 @@ private:
     QString m_workspaceLayoutPreferred = QStringLiteral("landscape");
     bool m_timelineOverviewVisible = false;
     bool m_keyframeStripVisible = true;
+    bool m_gopOverlayVisible = false;
     bool m_audioMixerVisible = false;
     qreal m_audioMixerWidth = 0;
     qreal m_trackLabelsWidth = 170;

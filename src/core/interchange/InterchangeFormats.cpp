@@ -106,8 +106,23 @@ QList<InterchangeFormat> buildFormats()
     rows.append(makeFormat(QStringLiteral("otio"), untranslated(QT_TRANSLATE_NOOP("Interchange", "OpenTimelineIO")), {QStringLiteral("otio")}, false,
                            exportGaps));
 
+    const QStringList metadataGaps = {
+        untranslated(QT_TRANSLATE_NOOP("Interchange", "Only markers, chapters, regions, or segment metadata are written; media and effects are not exported."))};
+
     rows.append(makeFormat(QStringLiteral("tsv"), untranslated(QT_TRANSLATE_NOOP("Interchange", "VEGAS markers (TSV)")), {QStringLiteral("txt")}, false,
                            {untranslated(QT_TRANSLATE_NOOP("Interchange", "Only markers and regions are written; clips are not exported."))}));
+    rows.append(makeFormat(QStringLiteral("youtube_txt"), untranslated(QT_TRANSLATE_NOOP("Interchange", "YouTube / Plain Chapters (TXT)")),
+                           {QStringLiteral("txt")}, false, metadataGaps));
+    rows.append(makeFormat(QStringLiteral("ffmetadata"), untranslated(QT_TRANSLATE_NOOP("Interchange", "FFmpeg Chapters (FFMETADATA)")),
+                           {QStringLiteral("ffmeta"), QStringLiteral("txt")}, false, metadataGaps));
+    rows.append(makeFormat(QStringLiteral("matroska_xml"), untranslated(QT_TRANSLATE_NOOP("Interchange", "Matroska Chapters XML")),
+                           {QStringLiteral("xml")}, false, metadataGaps));
+    rows.append(makeFormat(QStringLiteral("ogm"), untranslated(QT_TRANSLATE_NOOP("Interchange", "OGM Chapters")),
+                           {QStringLiteral("ogm"), QStringLiteral("txt")}, false, metadataGaps));
+    rows.append(makeFormat(QStringLiteral("csv"), untranslated(QT_TRANSLATE_NOOP("Interchange", "Chapters & Segments (CSV)")),
+                           {QStringLiteral("csv")}, false, metadataGaps));
+    rows.append(makeFormat(QStringLiteral("json"), untranslated(QT_TRANSLATE_NOOP("Interchange", "Chapters & Segments (JSON)")),
+                           {QStringLiteral("json")}, false, metadataGaps));
 
     return rows;
 }
@@ -182,10 +197,17 @@ InterchangeReport analyzeExport(const Project &project, const QString &formatId)
         report.add(Severity::Dropped, QString::fromLatin1(category), tr(message), name, at);
     };
 
-    if (formatId == QLatin1String("tsv")) {
+    const bool metadataOnly = (formatId == QLatin1String("tsv")
+                               || formatId == QLatin1String("csv")
+                               || formatId == QLatin1String("json")
+                               || formatId == QLatin1String("ffmetadata")
+                               || formatId == QLatin1String("matroska_xml")
+                               || formatId == QLatin1String("ogm")
+                               || formatId == QLatin1String("youtube_txt"));
+    if (metadataOnly) {
         for (const Track &track : project.tracks())
             for (int i = 0; i < track.clips.size(); ++i)
-                drop("clips", QT_TRANSLATE_NOOP("Interchange", "Clips and tracks are not written; only markers are exported."));
+                drop("clips", QT_TRANSLATE_NOOP("Interchange", "Media streams and effects are not written; only metadata is exported."));
         fillSummary(project, report);
         return report;
     }

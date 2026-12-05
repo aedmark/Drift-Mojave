@@ -2,6 +2,7 @@
 #include "engine/platform/AndroidUri.h"
 #include "engine/encode/proxies/ProxyLocation.h"
 #include "ui/timeline/TimelineCursors.h"
+#include "ui/timeline/GopIndexStore.h"
 #include "core/base/CacheRoot.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
 #include "engine/render2d/pdf/PdfiumRuntime.h"
@@ -659,6 +660,10 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     m_projectFile->setAutosaveIntervalSeconds(m_preferences->autosaveIntervalSeconds());
     connect(m_preferences, &PreferencesController::autosaveIntervalSecondsChanged, this, [this] {
         m_projectFile->setAutosaveIntervalSeconds(m_preferences->autosaveIntervalSeconds());
+    });
+    connect(&GopIndexStore::instance(), &GopIndexStore::indexReady, this, [this](const QString &) {
+        if (m_snapToKeyframes)
+            invalidateExtraSnapTargets();
     });
 
     // selectedClipData reflects the current clip's live values, so it must

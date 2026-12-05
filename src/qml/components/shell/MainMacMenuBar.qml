@@ -200,6 +200,18 @@ Platform.MenuBar {
             onTriggered: menuBar.appWindow.dispatchAction("nextEdit")
         }
         Platform.MenuItem {
+            text: qsTr("Previous Video Keyframe")
+            shortcut: "Alt+Shift+Up"
+            enabled: !menuBar.appWindow.showStartScreen
+            onTriggered: menuBar.appWindow.dispatchAction("previousKeyframe")
+        }
+        Platform.MenuItem {
+            text: qsTr("Next Video Keyframe")
+            shortcut: "Alt+Shift+Down"
+            enabled: !menuBar.appWindow.showStartScreen
+            onTriggered: menuBar.appWindow.dispatchAction("nextKeyframe")
+        }
+        Platform.MenuItem {
             text: qsTr("Go to Start of Timeline")
             shortcut: "Home"
             enabled: !menuBar.appWindow.showStartScreen

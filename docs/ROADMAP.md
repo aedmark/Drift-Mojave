@@ -200,3 +200,24 @@ Status: **Shipped in `v1.10.0`**
    - Procedural golden render regression suite (`tst_golden_render` + `tests/data/golden/*.png`), RGBA8-fallback vs float FBO parity test, `.cube` tetrahedral LUT analytic check, `perf_stats` MCP tool (`McpController::perfStats()`), `PlaybackDiagnostics` decode telemetry, and `drift --headless --bench [--json]`.
 4. **Tier 11D (`P12-04`, `D-029`) — Beat-Matched Music Auto-Remix**:
    - `MusicRemixPlan` (`Clip::remix`), `AudioRemix` (`AudioOnsets` + `drift::Stft` 12-chroma/8-timbre 4-beat context beam search), 20 ms equal-power `cos`/`sin` crossfade mixing in `AudioMixer::readClipAudio`, `TimelineMusicRemixDialog.qml` + context menu, and `remix_clip`/`revert_remix` MCP tools.
+
+---
+
+## Tier 12 — Lossless Cutting, Long-GOP Smart Render, GOP Visualization & Archive Workflows (`v2.0.0`)
+
+Status: **Shipped in `v2.0.0`**
+
+1. **Tier 12A (`P13-01`, `D-030`) — GOP Packet Indexer & Timeline I/P/B Overlay**:
+   - Fast demux-only packet indexer with disk cache (`GopIndex` + `GopIndexStore`), zoom-adaptive I/P/B/GOP overlay and cut-safety indicators in `TimelineTrackItem`, `snapToKeyframes`, keyframe stepping, and `gop_info` MCP tool.
+2. **Tier 12B (`P13-02`, `D-031`) — Multi-Segment Lossless Stream Copy Export**:
+   - `LosslessExporter` remuxing original video/audio streams (H.264/HEVC/AV1/VP9/MPEG-2/ProRes in MP4/MKV/MOV) at keyframe boundaries with PTS/DTS rebasing, `previous`/`next`/`strict` cut alignment, `lossless_plan` MCP tool, and `export_video({stream_copy:true})`.
+3. **Tier 12C (`P13-03`, `D-032`) — Long-GOP Smart Rendering (H.264 / HEVC)**:
+   - Generalized `SmartRender` + `Exporter` so frame-accurate H.264/HEVC/ProRes cuts re-encode only partial boundary GOPs and edited spans while stream-copying untouched interior GOPs and audio, with `smart_render_plan` MCP tool and timeline GOP overlay integration.
+4. **Tier 12D (`P13-04`, `D-033`) — Container Chapter Import & Virtual Chapter Slicing**:
+   - Demuxes `AVFormatContext::chapters` in `MediaProbe`, imports MKV/MP4/MOV chapters as timeline `Bookmark`s or `Region`s without cutting video, supports 1-click single-chapter export, and adds `list_chapters`, `import_chapters`, `bookmarks_to_regions`, and `regions_to_bookmarks` MCP tools.
+5. **Tier 12E (`P13-05`, `D-034`) — Chapter & Segment Metadata Exporters**:
+   - `TimelineExporter` + `MetadataExportDialog.qml` + `export_metadata` MCP tool supporting CSV, JSON, `;FFMETADATA1`, Matroska XML, OGM chapters, YouTube TXT timestamps, and VEGAS TSV across bookmarks, regions, and timeline clips.
+6. **Tier 12F (`P13-06`, `D-035`) — Extract Independent `.drift` Project or Sequence Tab**:
+   - `Project::extractSelection` re-zeros extracted selections, work areas, regions, or virtual chapter slices onto a standalone pruned `.drift` project (`extract_project` MCP tool) or independent non-nested sequence tab (`extract_sequence` MCP tool).
+7. **Tier 12G (`P13-07`–`P13-08`, `D-036`–`D-037`) — Unified Batch Export Queue, Interactive Scene Boundaries & Non-Contiguous Ripple Hardening**:
+   - Unified `batchExport`/`enqueueBatch` (`regions`/`chapters`/`selection`/`scenes` with `{Project}`/`{Region}`/`{Chapter}`/`{Scene}`/`{Clip}`/`{Index}`/`{ext}`), per-item Lossless-to-Smart-Render fallback, interactive `SceneDetectController` shot boundary editing (`adjust_scene`, `queue_batch_export`, `render_queue_status`), plus verified simultaneous non-contiguous multi-track ripple delete (`drift::rippleBookmarks` region shifting + unified `deleteSelection`).

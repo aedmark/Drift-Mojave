@@ -148,7 +148,26 @@ Item {
         if (audioOnly)
             exportDialog.openAudioOnly()
         else
-            exportDialog.openDialog()
+            exportDialog.openDialog(false)
+    }
+
+    Connections {
+        target: EditorState
+        function onExportRangeDialogRequested() {
+            composer.close()
+            closeSheets()
+            exportDialog.openDialog(true)
+        }
+        function onMetadataExportDialogRequested(scope, format) {
+            composer.close()
+            closeSheets()
+            metadataExportDialog.openDialog(scope, format)
+        }
+        function onBatchExportDialogRequested(sourceMode) {
+            composer.close()
+            closeSheets()
+            exportDialog.openBatchDialog(sourceMode)
+        }
     }
 
     readonly property var projectFilter: [qsTr("Drift project (*.drift)")]
@@ -767,6 +786,10 @@ Item {
 
     ExportDialog {
         id: exportDialog
+    }
+
+    MetadataExportDialog {
+        id: metadataExportDialog
     }
 
     ExportProgressDialog {

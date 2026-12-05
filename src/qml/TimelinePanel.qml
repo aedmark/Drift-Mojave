@@ -173,6 +173,7 @@ PanelFrame {
         viewW: root.timelineViewW
         pxPerSecond: root.pxPerSecond
         touchMode: false
+        gopOverlayVisible: EditorState.preferences.gopOverlayVisible
         multiSelectActive: root.multiSelectActive === true
         totalTracksHeight: root.totalTracksHeightCached
         moveFollowActive: root.moveFollowActive

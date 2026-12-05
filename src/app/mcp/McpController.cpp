@@ -37,6 +37,7 @@
 #include "app/online/CloudProviders.h"
 #include "core/edit/CutOps.h"
 #include "core/edit/TimelineOps.h"
+#include "core/interchange/TimelineExporter.h"
 #include "engine/addons/AddonRegistry.h"
 #include "engine/encode/writers/AudioFileWriter.h"
 #include "engine/audio/analysis/AudioOnsets.h"
@@ -680,6 +681,10 @@ QJsonObject mcpDetailRow(const QVariantMap &clipMap, const QVariantMap &transfor
         m.remove(QStringLiteral("assetIndex"));
     if (m.value(QStringLiteral("sourceDuration")).toDouble() <= 0.0)
         m.remove(QStringLiteral("sourceDuration"));
+    if (!m.value(QStringLiteral("remixEnabled")).toBool()) {
+        for (const char *key : {"remixBpm", "remixTargetDuration", "remixOriginalDuration", "remixCutCount"})
+            m.remove(QLatin1String(key));
+    }
     if (m.value(QStringLiteral("fadeIn")).toDouble() == 0.0
         && m.value(QStringLiteral("fadeOut")).toDouble() == 0.0) {
         m.remove(QStringLiteral("fadeIn"));
@@ -2487,6 +2492,495 @@ QJsonObject McpController::perfStats() const
         {QStringLiteral("frame_cache"), frameCacheJson()},
         {QStringLiteral("playback"), playback},
     });
+}
+
+QJsonObject McpController::gopInfo(const QJsonObject &args) const
+{
+    using namespace drift::mcp;
+    const QString clipId = args.value(QStringLiteral("clip")).toString();
+    const QVariantMap info = m_app->clipGopInfo(clipId);
+    if (!info.value(QStringLiteral("ok")).toBool())
+        return err("not_found", info.value(QStringLiteral("error"), QStringLiteral("GOP info unavailable")).toString());
+
+    QJsonObject payload = QJsonObject::fromVariantMap(info);
+    payload.remove(QStringLiteral("ok"));
+    return ok(payload);
+}
+
+QJsonObject McpController::listChapters(const QJsonObject &args) const
+{
+    using namespace drift::mcp;
+    const QString clipId = args.value(QStringLiteral("clip")).toString().trimmed();
+    QString assetId = args.value(QStringLiteral("asset")).toString().trimmed();
+
+    if (!clipId.isEmpty()) {
+        int tr = -1;
+        int cl = -1;
+        if (!findClipById(m_app->m_project, clipId, &tr, &cl))
+            return err("not_found", QStringLiteral("Clip %1 not found").arg(clipId));
+        assetId = m_app->m_project.tracks().at(tr).clips.at(cl).assetId;
+    }
+
+    QJsonArray containerChapters;
+    if (!assetId.isEmpty()) {
+        const drift::MediaAsset *asset = m_app->m_project.asset(assetId);
+        if (!asset)
+            return err("not_found", QStringLiteral("Asset %1 not found").arg(assetId));
+        for (int i = 0; i < asset->chapters.size(); ++i) {
+            const drift::MediaChapter &ch = asset->chapters.at(i);
+            containerChapters.append(QJsonObject{
+                {QStringLiteral("index"), i},
+                {QStringLiteral("title"), ch.title},
+                {QStringLiteral("startSeconds"), drift::usToSeconds(ch.startUs)},
+                {QStringLiteral("endSeconds"), drift::usToSeconds(ch.endUs)},
+            });
+        }
+    }
+
+    QJsonArray bookmarkSlices;
+    for (int i = 0; i < m_app->m_project.bookmarks().size(); ++i) {
+        const QVariantMap slice = m_app->virtualChapterSliceAtBookmark(i);
+        if (slice.value(QStringLiteral("valid")).toBool())
+            bookmarkSlices.append(QJsonObject::fromVariantMap(slice));
+    }
+
+    QJsonArray regionsJson;
+    for (const QVariant &rv : m_app->regions())
+        regionsJson.append(QJsonObject::fromVariantMap(rv.toMap()));
+
+    QJsonObject out{
+        {QStringLiteral("container_chapters"), containerChapters},
+        {QStringLiteral("bookmark_slices"), bookmarkSlices},
+        {QStringLiteral("regions"), regionsJson},
+    };
+    if (!assetId.isEmpty())
+        out.insert(QStringLiteral("asset"), assetId);
+    if (!clipId.isEmpty())
+        out.insert(QStringLiteral("clip"), clipId);
+    return ok(out);
+}
+
+QJsonObject McpController::importChapters(const QJsonObject &args)
+{
+    using namespace drift::mcp;
+    const QString clipId = args.value(QStringLiteral("clip")).toString().trimmed();
+    int tr = m_app->selectedTrack();
+    int cl = m_app->selectedClip();
+    if (!clipId.isEmpty() && !findClipById(m_app->m_project, clipId, &tr, &cl))
+        return err("not_found", QStringLiteral("Clip %1 not found").arg(clipId));
+    if (tr < 0 || cl < 0)
+        return err("not_found", QStringLiteral("No clip selected"));
+
+    const QString mode = args.value(QStringLiteral("mode")).toString(QStringLiteral("bookmarks")).trimmed().toLower();
+    if (mode != QLatin1String("bookmarks") && mode != QLatin1String("regions"))
+        return err("bad_args", QStringLiteral("mode must be 'bookmarks' or 'regions'"));
+    const bool asRegions = (mode == QLatin1String("regions"));
+    const int imported = m_app->importClipChapters(tr, cl, asRegions);
+    return ok({
+        {QStringLiteral("imported"), imported},
+        {QStringLiteral("mode"), mode},
+        {QStringLiteral("bookmark_count"), int(m_app->m_project.bookmarks().size())},
+        {QStringLiteral("region_count"), int(m_app->m_project.regions().size())},
+    });
+}
+
+QJsonObject McpController::bookmarksToRegions(const QJsonObject &args)
+{
+    using namespace drift::mcp;
+    const bool includeIntro = args.value(QStringLiteral("include_intro")).toBool(false);
+    const int created = m_app->convertBookmarksToRegions(includeIntro);
+    return ok({
+        {QStringLiteral("created"), created},
+        {QStringLiteral("region_count"), int(m_app->m_project.regions().size())},
+    });
+}
+
+QJsonObject McpController::regionsToBookmarks()
+{
+    using namespace drift::mcp;
+    const int created = m_app->convertRegionsToBookmarks();
+    return ok({
+        {QStringLiteral("created"), created},
+        {QStringLiteral("bookmark_count"), int(m_app->m_project.bookmarks().size())},
+    });
+}
+
+QJsonObject McpController::exportMetadata(const QJsonObject &args) const
+{
+    using namespace drift::mcp;
+    QString format = args.value(QStringLiteral("format")).toString().trimmed().toLower();
+    const QString scopeStr = args.value(QStringLiteral("scope")).toString(QStringLiteral("auto")).trimmed().toLower();
+    const QString path = args.value(QStringLiteral("path")).toString().trimmed();
+
+    if (format.isEmpty() && !path.isEmpty()) {
+        const QString ext = QFileInfo(path).suffix().toLower();
+        if (ext == QLatin1String("csv"))
+            format = QStringLiteral("csv");
+        else if (ext == QLatin1String("json"))
+            format = QStringLiteral("json");
+        else if (ext == QLatin1String("ffmeta") || ext == QLatin1String("ffmetadata"))
+            format = QStringLiteral("ffmetadata");
+        else if (ext == QLatin1String("xml"))
+            format = QStringLiteral("matroska_xml");
+        else if (ext == QLatin1String("ogm"))
+            format = QStringLiteral("ogm");
+        else if (ext == QLatin1String("tsv"))
+            format = QStringLiteral("vegas_tsv");
+        else
+            format = QStringLiteral("youtube_txt");
+    } else if (format.isEmpty()) {
+        format = QStringLiteral("youtube_txt");
+    }
+
+    const auto scope = drift::interchange::metadataScopeFromString(scopeStr);
+    QString errMsg;
+    const QByteArray payload = drift::interchange::exportMetadataPayload(m_app->m_project, format, scope, &errMsg);
+    if (payload.isEmpty())
+        return err("bad_args", errMsg.isEmpty() ? QStringLiteral("Unsupported metadata format") : errMsg);
+
+    const int count = m_app->metadataExportCount(format, scopeStr);
+    const QString normScope = drift::interchange::metadataScopeToString(scope);
+    if (path.isEmpty()) {
+        return ok({
+            {QStringLiteral("format"), format},
+            {QStringLiteral("scope"), normScope},
+            {QStringLiteral("entry_count"), count},
+            {QStringLiteral("content"), QString::fromUtf8(payload)},
+        });
+    }
+
+    const QFileInfo fi(path);
+    if (!QDir().mkpath(fi.absolutePath()))
+        return err("export_failed", QStringLiteral("Could not create parent folder %1").arg(fi.absolutePath()));
+
+    if (!drift::interchange::exportProjectMetadata(m_app->m_project, path, format, scope, &errMsg))
+        return err("export_failed", errMsg.isEmpty() ? QStringLiteral("Metadata export failed") : errMsg);
+
+    return ok({
+        {QStringLiteral("format"), format},
+        {QStringLiteral("scope"), normScope},
+        {QStringLiteral("entry_count"), count},
+        {QStringLiteral("path"), fi.absoluteFilePath()},
+        {QStringLiteral("bytes"), static_cast<qint64>(payload.size())},
+    });
+}
+
+namespace {
+
+bool resolveExtractArgs(const QJsonObject &args, AppController *app,
+                        QString *sourceModeOut, QString *argOut,
+                        int *trackIndexOut, int *clipIndexOut,
+                        double *inOut, double *outOut, QString *errOut)
+{
+    QString source = args.value(QStringLiteral("source")).toString().trimmed().toLower();
+    const QString clipId = args.value(QStringLiteral("clip")).toString().trimmed();
+    const QString regionArg = args.value(QStringLiteral("region")).toString().trimmed();
+    const bool hasBm = args.contains(QStringLiteral("bookmark_index"))
+                       || args.contains(QStringLiteral("bookmark"));
+    const int bmIndex = args.contains(QStringLiteral("bookmark_index"))
+                            ? args.value(QStringLiteral("bookmark_index")).toInt(-1)
+                            : args.value(QStringLiteral("bookmark")).toInt(-1);
+    const bool hasRange = args.contains(QStringLiteral("in")) && args.contains(QStringLiteral("out"));
+    const double inSec = args.value(QStringLiteral("in")).toDouble(0.0);
+    const double outSec = args.value(QStringLiteral("out")).toDouble(-1.0);
+
+    if (source.isEmpty()) {
+        if (!clipId.isEmpty())
+            source = QStringLiteral("clip");
+        else if (!regionArg.isEmpty())
+            source = QStringLiteral("region");
+        else if (hasBm)
+            source = QStringLiteral("bookmark");
+        else if (hasRange)
+            source = QStringLiteral("range");
+        else
+            source = QStringLiteral("selection");
+    }
+
+    int tr = -1;
+    int cl = -1;
+    QString arg;
+    if (source == QLatin1String("clip")) {
+        if (!clipId.isEmpty()) {
+            if (!drift::mcpdetail::findClipById(*app->project(), clipId, &tr, &cl)) {
+                if (errOut)
+                    *errOut = QStringLiteral("Clip %1 not found").arg(clipId);
+                return false;
+            }
+        } else {
+            tr = app->selectedTrack();
+            cl = app->selectedClip();
+        }
+    } else if (source == QLatin1String("region")) {
+        arg = regionArg;
+    } else if (source == QLatin1String("bookmark")) {
+        arg = QString::number(bmIndex);
+    }
+
+    *sourceModeOut = source;
+    *argOut = arg;
+    *trackIndexOut = tr;
+    *clipIndexOut = cl;
+    *inOut = inSec;
+    *outOut = outSec;
+    return true;
+}
+
+} // namespace
+
+QJsonObject McpController::extractSequence(const QJsonObject &args)
+{
+    using namespace drift::mcp;
+    QString source, arg, resolveErr;
+    int tr = -1, cl = -1;
+    double inSec = 0.0, outSec = -1.0;
+    if (!resolveExtractArgs(args, m_app, &source, &arg, &tr, &cl, &inSec, &outSec, &resolveErr))
+        return err("not_found", resolveErr);
+
+    const QString name = args.value(QStringLiteral("name")).toString().trimmed();
+    const QString seqId = m_app->extractToNewSequence(source, arg, tr, cl, inSec, outSec, name);
+    if (seqId.isEmpty())
+        return err("bad_args", m_app->lastMessage().isEmpty() ? QStringLiteral("Extraction failed") : m_app->lastMessage());
+
+    const drift::TrackList &tracks = m_app->m_project.sequenceTracks(seqId);
+    int clipCount = 0;
+    for (const drift::Track &t : tracks)
+        clipCount += t.clips.size();
+
+    QString seqName = name;
+    for (const drift::MediaAsset &a : m_app->m_project.assets()) {
+        if (a.sequenceId == seqId) {
+            seqName = a.name;
+            break;
+        }
+    }
+
+    return ok({
+        {QStringLiteral("sequence_id"), seqId},
+        {QStringLiteral("name"), seqName},
+        {QStringLiteral("track_count"), int(tracks.size())},
+        {QStringLiteral("clip_count"), clipCount},
+        {QStringLiteral("duration"), drift::usToSeconds(m_app->m_project.sequenceDurationUs(seqId))},
+    });
+}
+
+QJsonObject McpController::extractProject(const QJsonObject &args) const
+{
+    using namespace drift::mcp;
+    QString path = args.value(QStringLiteral("path")).toString().trimmed();
+    if (path.isEmpty())
+        return err("bad_args", QStringLiteral("path is required"));
+    if (!path.endsWith(QLatin1String(".drift"), Qt::CaseInsensitive))
+        path += QStringLiteral(".drift");
+
+    QString source, arg, resolveErr;
+    int tr = -1, cl = -1;
+    double inSec = 0.0, outSec = -1.0;
+    if (!resolveExtractArgs(args, m_app, &source, &arg, &tr, &cl, &inSec, &outSec, &resolveErr))
+        return err("not_found", resolveErr);
+
+    drift::TrackList tracks;
+    QList<drift::Bookmark> bookmarks;
+    QList<drift::Region> regions;
+    QString defaultName, buildErr;
+    if (!m_app->buildExtractionPayload(source, arg, tr, cl, inSec, outSec,
+                                       &tracks, &bookmarks, &regions, &defaultName, &buildErr)) {
+        return err("bad_args", buildErr);
+    }
+
+    const QString name = args.value(QStringLiteral("name")).toString().trimmed();
+    const QString chosenName = name.isEmpty() ? QFileInfo(path).completeBaseName() : name;
+    const drift::Project standalone = drift::buildExtractedProject(
+        m_app->m_project, tracks, chosenName.isEmpty() ? defaultName : chosenName, bookmarks, regions);
+
+    if (!m_app->m_projectFile || !m_app->m_projectFile->saveStandaloneProjectBundle(standalone, path, false, &buildErr))
+        return err("export_failed", buildErr.isEmpty() ? QStringLiteral("Failed to write .drift project") : buildErr);
+
+    const QFileInfo fi(path);
+    int clipCount = 0;
+    for (const drift::Track &t : standalone.tracks())
+        clipCount += t.clips.size();
+
+    return ok({
+        {QStringLiteral("path"), fi.absoluteFilePath()},
+        {QStringLiteral("bytes"), fi.size()},
+        {QStringLiteral("name"), standalone.name()},
+        {QStringLiteral("asset_count"), int(standalone.assets().size())},
+        {QStringLiteral("track_count"), int(standalone.tracks().size())},
+        {QStringLiteral("clip_count"), clipCount},
+        {QStringLiteral("duration"), drift::usToSeconds(standalone.durationUs())},
+    });
+}
+
+QJsonObject McpController::adjustScene(const QJsonObject &args)
+{
+    using namespace drift::mcp;
+    SceneDetectController *scenes = m_app ? m_app->scenes() : nullptr;
+    if (!scenes)
+        return err("not_found", QStringLiteral("Scene detector unavailable"));
+
+    const QString action = args.value(QStringLiteral("action")).toString().trimmed().toLower();
+    const int idx = args.value(QStringLiteral("scene_index")).toInt(-1);
+    const bool adjustEnd = args.value(QStringLiteral("adjust_end")).toBool(false);
+
+    bool okRes = false;
+    if (action == QLatin1String("nudge")) {
+        const double delta = args.value(QStringLiteral("delta_seconds")).toDouble(0.0);
+        okRes = scenes->nudgeSceneBoundary(idx, adjustEnd, delta);
+    } else if (action == QLatin1String("set_playhead")) {
+        okRes = scenes->setSceneBoundaryToPlayhead(idx, adjustEnd);
+    } else if (action == QLatin1String("merge")) {
+        okRes = scenes->mergeSceneWithNext(idx);
+    } else if (action == QLatin1String("toggle")) {
+        okRes = scenes->toggleSceneSelected(idx);
+    } else if (action == QLatin1String("select_all")) {
+        scenes->selectAllScenes(args.value(QStringLiteral("selected")).toBool(true));
+        okRes = !scenes->list().isEmpty();
+    } else {
+        return err("bad_args", QStringLiteral("Unknown action '%1'").arg(action));
+    }
+
+    if (!okRes)
+        return err("bad_args", QStringLiteral("Scene index or boundary adjustment invalid"));
+
+    QJsonArray updated;
+    for (const QVariant &v : scenes->list())
+        updated.append(QJsonObject::fromVariantMap(v.toMap()));
+    return ok({
+        {QStringLiteral("scene_count"), int(scenes->list().size())},
+        {QStringLiteral("selected_count"), scenes->selectedSceneCount()},
+        {QStringLiteral("scenes"), updated},
+    });
+}
+
+QJsonObject McpController::queueBatchExport(const QJsonObject &args)
+{
+    using namespace drift::mcp;
+    const QString source = args.value(QStringLiteral("source")).toString(QStringLiteral("regions")).trimmed();
+    const QString outDir = args.value(QStringLiteral("output_dir")).toString().trimmed();
+    if (outDir.isEmpty())
+        return err("bad_args", QStringLiteral("output_dir is required"));
+    const QString tmpl = args.value(QStringLiteral("template")).toString(QStringLiteral("{Project}_{Region}_{Index}.{ext}"));
+
+    QVariantMap settings = m_app->exportDefaultSettings();
+    const QJsonObject rawSettings = args.value(QStringLiteral("settings")).toObject();
+    auto mapBool = [&](const char *snake, const char *camel) {
+        if (rawSettings.contains(QLatin1String(snake)))
+            settings.insert(QLatin1String(camel), rawSettings.value(QLatin1String(snake)).toBool());
+        else if (rawSettings.contains(QLatin1String(camel)))
+            settings.insert(QLatin1String(camel), rawSettings.value(QLatin1String(camel)).toBool());
+    };
+    auto mapStr = [&](const char *snake, const char *camel) {
+        if (rawSettings.contains(QLatin1String(snake)))
+            settings.insert(QLatin1String(camel), rawSettings.value(QLatin1String(snake)).toString());
+        else if (rawSettings.contains(QLatin1String(camel)))
+            settings.insert(QLatin1String(camel), rawSettings.value(QLatin1String(camel)).toString());
+    };
+    mapBool("stream_copy", "streamCopy");
+    mapBool("smart_render", "smartRender");
+    mapBool("lossless_fallback", "losslessFallback");
+    mapBool("audio_only", "audioOnly");
+    mapBool("gif", "gifExport");
+    mapStr("keyframe_cut_mode", "keyframeCutMode");
+    mapStr("video", "videoCodecId");
+    mapStr("audio", "audioCodecId");
+    if (rawSettings.contains(QStringLiteral("crf")))
+        settings.insert(QStringLiteral("crf"), rawSettings.value(QStringLiteral("crf")).toInt());
+
+    QVariantList ids;
+    for (const QJsonValue &v : args.value(QStringLiteral("ids")).toArray())
+        ids.append(v.toVariant());
+
+    const int beforeSize = int(m_app->renderQueue().size());
+    const int queued = m_app->enqueueBatch(source, QUrl::fromLocalFile(outDir), tmpl, ids, settings);
+    if (queued <= 0)
+        return err("bad_args", m_app->lastMessage().isEmpty() ? QStringLiteral("No items available to queue") : m_app->lastMessage());
+
+    if (args.value(QStringLiteral("run")).toBool(false))
+        m_app->startRenderQueue();
+
+    QJsonArray items;
+    const QVariantList qList = m_app->renderQueue();
+    for (int i = beforeSize; i < qList.size(); ++i)
+        items.append(QJsonObject::fromVariantMap(qList.at(i).toMap()));
+
+    return ok({
+        {QStringLiteral("queued"), queued},
+        {QStringLiteral("queue_size"), int(qList.size())},
+        {QStringLiteral("running"), m_app->renderQueueRunning()},
+        {QStringLiteral("items"), items},
+    });
+}
+
+QJsonObject McpController::renderQueueStatus() const
+{
+    using namespace drift::mcp;
+    QJsonArray jobs;
+    for (const QVariant &v : m_app->renderQueue())
+        jobs.append(QJsonObject::fromVariantMap(v.toMap()));
+    return ok({
+        {QStringLiteral("running"), m_app->renderQueueRunning()},
+        {QStringLiteral("jobs"), jobs},
+    });
+}
+
+QJsonObject McpController::smartRenderPlan(const QJsonObject &args) const
+{
+    using namespace drift::mcp;
+    QVariantMap settings = m_app->lastExportSettings();
+    settings.insert(QStringLiteral("streamCopy"), false);
+    settings.insert(QStringLiteral("audioOnly"), false);
+    settings.insert(QStringLiteral("gifExport"), false);
+    settings.insert(QStringLiteral("targetHeight"), 0);
+    settings.insert(QStringLiteral("fpsNum"), 0);
+    settings.insert(QStringLiteral("fpsDen"), 1);
+    if (!args.value(QStringLiteral("video")).toString().isEmpty())
+        settings.insert(QStringLiteral("videoCodecId"), args.value(QStringLiteral("video")).toString());
+    else if (!args.value(QStringLiteral("videoCodecId")).toString().isEmpty())
+        settings.insert(QStringLiteral("videoCodecId"), args.value(QStringLiteral("videoCodecId")).toString());
+    else if (settings.value(QStringLiteral("videoCodecId")).toString().isEmpty())
+        settings.insert(QStringLiteral("videoCodecId"), QStringLiteral("h264"));
+    settings.insert(QStringLiteral("smartRender"),
+                    args.contains(QStringLiteral("smart_render"))
+                        ? args.value(QStringLiteral("smart_render")).toBool(true)
+                        : true);
+    if (args.contains(QStringLiteral("in")) || args.contains(QStringLiteral("out"))) {
+        const double inSec = args.value(QStringLiteral("in")).toDouble(0.0);
+        const double outSec = args.value(QStringLiteral("out")).toDouble(-1.0);
+        settings.insert(QStringLiteral("startUs"), double(drift::secondsToUs(inSec)));
+        if (outSec > inSec)
+            settings.insert(QStringLiteral("endUs"), double(drift::secondsToUs(outSec)));
+    } else if (args.value(QStringLiteral("work_area")).toBool()) {
+        if (!m_app->workAreaActive())
+            return err("bad_args", QStringLiteral("No In/Out work area is set"));
+        settings.insert(QStringLiteral("startUs"), double(drift::secondsToUs(m_app->workAreaInSeconds())));
+        settings.insert(QStringLiteral("endUs"), double(drift::secondsToUs(m_app->workAreaOutSeconds())));
+    }
+    const QVariantMap plan = m_app->analyzeSmartRenderPlan(settings);
+    return ok(QJsonObject::fromVariantMap(plan));
+}
+
+QJsonObject McpController::losslessPlan(const QJsonObject &args) const
+{
+    using namespace drift::mcp;
+    QVariantMap settings;
+    const QString cutMode = args.value(QStringLiteral("keyframe_cut_mode")).toString(
+        args.value(QStringLiteral("keyframeCutMode")).toString(QStringLiteral("previous")));
+    settings.insert(QStringLiteral("keyframeCutMode"), cutMode);
+    if (args.contains(QStringLiteral("in")) || args.contains(QStringLiteral("out"))) {
+        const double inSec = args.value(QStringLiteral("in")).toDouble(0.0);
+        const double outSec = args.value(QStringLiteral("out")).toDouble(-1.0);
+        settings.insert(QStringLiteral("startUs"), double(drift::secondsToUs(inSec)));
+        if (outSec > inSec)
+            settings.insert(QStringLiteral("endUs"), double(drift::secondsToUs(outSec)));
+    } else if (args.value(QStringLiteral("work_area")).toBool()) {
+        if (!m_app->workAreaActive())
+            return err("bad_args", QStringLiteral("No In/Out work area is set"));
+        settings.insert(QStringLiteral("startUs"), double(drift::secondsToUs(m_app->workAreaInSeconds())));
+        settings.insert(QStringLiteral("endUs"), double(drift::secondsToUs(m_app->workAreaOutSeconds())));
+    }
+    const QVariantMap plan = m_app->analyzeLosslessStreamCopy(settings);
+    return ok(QJsonObject::fromVariantMap(plan));
 }
 
 QJsonObject McpController::clearCache()

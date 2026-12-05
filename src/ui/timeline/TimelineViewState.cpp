@@ -37,6 +37,14 @@ void TimelineViewState::setTouchMode(bool touch)
     emit viewChanged();
 }
 
+void TimelineViewState::setGopOverlayVisible(bool visible)
+{
+    if (m_gopOverlayVisible == visible)
+        return;
+    m_gopOverlayVisible = visible;
+    emit gopOverlayChanged();
+}
+
 void TimelineViewState::setStyle(const QVariantMap &style)
 {
     if (m_styleMap == style)

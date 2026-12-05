@@ -19,6 +19,69 @@ ThemedContextMenu {
         onTriggered: EditorState.goToBookmark(menu.bookmarkIndex)
     }
     ThemedMenuItem {
+        text: qsTr("Export Chapter Slice…")
+        icon.name: Theme.icons.film
+        onTriggered: {
+            const slice = EditorState.virtualChapterSliceAtBookmark(menu.bookmarkIndex)
+            if (!slice || !slice.valid)
+                return
+            if (slice.losslessEligible) {
+                const container = slice.container || "mp4"
+                const filters = EditorState.exportSaveFilters(container, false)
+                const suffix = EditorState.exportDefaultSuffix(container, false)
+                const url = FileDialogs.saveFile(qsTr("Export Chapter Slice"), filters,
+                                                 slice.defaultFilename || "Chapter", suffix,
+                                                 EditorState.lastExportFolder())
+                if (url != "") {
+                    EditorState.exportWithSettings(url, {
+                        "streamCopy": true,
+                        "keyframeCutMode": "previous",
+                        "startUs": slice.startUs,
+                        "endUs": slice.endUs
+                    })
+                }
+            } else {
+                EditorState.requestExportWorkArea(slice.startSeconds, slice.endSeconds)
+            }
+        }
+    }
+    ThemedMenuItem {
+        text: qsTr("Set Work Area to Chapter Slice")
+        onTriggered: EditorState.selectBookmarkSliceAsWorkArea(menu.bookmarkIndex)
+    }
+    ThemedMenuItem {
+        text: qsTr("Open Chapter Slice as New Sequence")
+        icon.name: Theme.icons.layers
+        onTriggered: EditorState.extractToNewSequence("bookmark", String(menu.bookmarkIndex))
+    }
+    ThemedMenuItem {
+        text: qsTr("Extract Chapter Slice as .drift Project…")
+        icon.name: Theme.icons.save
+        onTriggered: {
+            const name = EditorState.defaultExtractionName("bookmark", String(menu.bookmarkIndex))
+            const url = FileDialogs.saveFile(qsTr("Extract Chapter as New Project"),
+                                             [qsTr("Drift project (*.drift)")],
+                                             name, "drift")
+            if (url != "")
+                EditorState.extractToDriftProject(url, "bookmark", String(menu.bookmarkIndex))
+        }
+    }
+    ThemedMenuItem {
+        text: qsTr("Convert Bookmarks to Regions")
+        visible: EditorState.bookmarks.length > 0
+        onTriggered: EditorState.convertBookmarksToRegions()
+    }
+    ThemedMenuItem {
+        text: qsTr("Export Chapters / Metadata…")
+        visible: EditorState.bookmarks.length > 0
+        onTriggered: EditorState.requestExportMetadata("bookmarks", "youtube_txt")
+    }
+    ThemedMenuItem {
+        text: qsTr("Batch Export All Chapters…")
+        visible: EditorState.bookmarks.length > 0
+        onTriggered: EditorState.requestBatchExportDialog("bookmarks")
+    }
+    ThemedMenuItem {
         text: qsTr("Rename…")
         onTriggered: menu.renameRequested(menu.bookmarkIndex, menu.bookmarkLabel)
     }

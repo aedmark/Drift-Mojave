@@ -70,6 +70,216 @@ QString vegasTsvTimestamp(TimeUs us)
         .arg(ms, 3, 10, QLatin1Char('0'));
 }
 
+QString sanitizeSingleLine(QString text)
+{
+    text.replace(QLatin1Char('\r'), QLatin1Char(' '))
+        .replace(QLatin1Char('\n'), QLatin1Char(' '))
+        .replace(QLatin1Char('\t'), QLatin1Char(' '));
+    return text.trimmed();
+}
+
+QString csvEscape(const QString &field)
+{
+    const bool needsQuotes = field.contains(QLatin1Char(','))
+                             || field.contains(QLatin1Char('"'))
+                             || field.contains(QLatin1Char('\n'))
+                             || field.contains(QLatin1Char('\r'));
+    if (!needsQuotes)
+        return field;
+    QString quoted = field;
+    quoted.replace(QLatin1Char('"'), QStringLiteral("\"\""));
+    return QLatin1Char('"') + quoted + QLatin1Char('"');
+}
+
+QString ffmetadataEscape(QString value)
+{
+    value = sanitizeSingleLine(std::move(value));
+    QString out;
+    out.reserve(value.size() + 4);
+    for (const QChar ch : std::as_const(value)) {
+        if (ch == QLatin1Char('\\') || ch == QLatin1Char('=')
+            || ch == QLatin1Char(';') || ch == QLatin1Char('#')) {
+            out.append(QLatin1Char('\\'));
+        }
+        out.append(ch);
+    }
+    return out;
+}
+
+QString matroskaTimestamp(TimeUs us)
+{
+    const qint64 clamped = qMax<qint64>(0, us);
+    const qint64 ns = (clamped % kUsPerSecond) * 1000LL;
+    const qint64 totalSec = clamped / kUsPerSecond;
+    const qint64 s = totalSec % 60;
+    const qint64 totalMin = totalSec / 60;
+    const qint64 m = totalMin % 60;
+    const qint64 h = totalMin / 60;
+    return QStringLiteral("%1:%2:%3.%4")
+        .arg(h, 2, 10, QLatin1Char('0'))
+        .arg(m, 2, 10, QLatin1Char('0'))
+        .arg(s, 2, 10, QLatin1Char('0'))
+        .arg(ns, 9, 10, QLatin1Char('0'));
+}
+
+QString youtubeTimestamp(TimeUs us, bool forceHours)
+{
+    const qint64 totalSec = qMax<qint64>(0, us) / kUsPerSecond;
+    const qint64 s = totalSec % 60;
+    const qint64 totalMin = totalSec / 60;
+    const qint64 m = totalMin % 60;
+    const qint64 h = totalMin / 60;
+    if (forceHours || h > 0) {
+        return QStringLiteral("%1:%2:%3")
+            .arg(h)
+            .arg(m, 2, 10, QLatin1Char('0'))
+            .arg(s, 2, 10, QLatin1Char('0'));
+    }
+    return QStringLiteral("%1:%2")
+        .arg(m, 2, 10, QLatin1Char('0'))
+        .arg(s, 2, 10, QLatin1Char('0'));
+}
+
+TimeUs resolveTimelineEndUs(const Project &project)
+{
+    TimeUs endUs = qMax<TimeUs>(0, project.durationUs());
+    for (const Bookmark &bm : project.bookmarks())
+        endUs = qMax(endUs, bm.timeUs);
+    for (const Region &r : project.regions())
+        endUs = qMax(endUs, r.endUs);
+    for (const Track &t : project.tracks()) {
+        for (const Clip &c : t.clips)
+            endUs = qMax(endUs, c.timelineEnd());
+    }
+    return endUs;
+}
+
+QList<MetadataEntry> collectBookmarksAsEntries(const Project &project, TimeUs timelineEndUs)
+{
+    QList<Bookmark> sorted = project.bookmarks();
+    std::stable_sort(sorted.begin(), sorted.end(), [](const Bookmark &a, const Bookmark &b) {
+        return a.timeUs < b.timeUs;
+    });
+    QList<MetadataEntry> out;
+    out.reserve(sorted.size());
+    for (int i = 0; i < sorted.size(); ++i) {
+        const Bookmark &bm = sorted.at(i);
+        const TimeUs startUs = qMax<TimeUs>(0, bm.timeUs);
+        const TimeUs nextStart = (i + 1 < sorted.size())
+                                     ? qMax(startUs, sorted.at(i + 1).timeUs)
+                                     : qMax(startUs, timelineEndUs);
+        MetadataEntry entry;
+        entry.type = QStringLiteral("chapter");
+        entry.title = sanitizeSingleLine(bm.label);
+        if (entry.title.isEmpty())
+            entry.title = QStringLiteral("Chapter %1").arg(i + 1);
+        entry.startUs = startUs;
+        entry.endUs = qMax(startUs, nextStart);
+        entry.color = bm.color.isValid() ? bm.color.name(QColor::HexRgb) : QString();
+        out.append(entry);
+    }
+    return out;
+}
+
+QList<MetadataEntry> collectRegionsAsEntries(const Project &project)
+{
+    QList<Region> sorted = project.regions();
+    std::stable_sort(sorted.begin(), sorted.end(), [](const Region &a, const Region &b) {
+        if (a.startUs != b.startUs)
+            return a.startUs < b.startUs;
+        return a.endUs < b.endUs;
+    });
+    QList<MetadataEntry> out;
+    out.reserve(sorted.size());
+    for (int i = 0; i < sorted.size(); ++i) {
+        const Region &r = sorted.at(i);
+        MetadataEntry entry;
+        entry.type = QStringLiteral("region");
+        entry.title = sanitizeSingleLine(r.label);
+        if (entry.title.isEmpty())
+            entry.title = QStringLiteral("Region %1").arg(i + 1);
+        entry.startUs = qMax<TimeUs>(0, r.startUs);
+        entry.endUs = qMax(entry.startUs, r.endUs);
+        entry.color = r.color;
+        out.append(entry);
+    }
+    return out;
+}
+
+QList<MetadataEntry> collectClipsAsEntries(const Project &project)
+{
+    QList<MetadataEntry> out;
+    const QList<Track> &tracks = project.tracks();
+    for (int t = 0; t < tracks.size(); ++t) {
+        const Track &track = tracks.at(t);
+        if (track.hidden || track.isAdjustment())
+            continue;
+        const QString trackName = !track.name.trimmed().isEmpty()
+                                      ? sanitizeSingleLine(track.name)
+                                      : QStringLiteral("Track %1").arg(t + 1);
+        for (const Clip &c : track.clips) {
+            if (c.timelineDuration <= 0)
+                continue;
+            MetadataEntry entry;
+            entry.type = QStringLiteral("clip");
+            entry.trackName = trackName;
+            entry.title = sanitizeSingleLine(c.name);
+            if (entry.title.isEmpty())
+                entry.title = QFileInfo(c.path).completeBaseName();
+            if (entry.title.isEmpty())
+                entry.title = QStringLiteral("Segment");
+            entry.startUs = qMax<TimeUs>(0, c.timelineStart);
+            entry.endUs = qMax(entry.startUs, c.timelineEnd());
+            entry.sourcePath = c.path;
+            out.append(entry);
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const MetadataEntry &a, const MetadataEntry &b) {
+        if (a.startUs != b.startUs)
+            return a.startUs < b.startUs;
+        if (a.endUs != b.endUs)
+            return a.endUs < b.endUs;
+        return a.trackName < b.trackName;
+    });
+    return out;
+}
+
+int typeSortRank(const QString &type)
+{
+    if (type == QLatin1String("chapter"))
+        return 0;
+    if (type == QLatin1String("region"))
+        return 1;
+    return 2;
+}
+
+bool writePayloadToFile(const QString &filePath, const QByteArray &payload, QString *error)
+{
+    if (filePath.trimmed().isEmpty()) {
+        if (error)
+            *error = QStringLiteral("Output path is empty");
+        return false;
+    }
+    if (payload.isEmpty()) {
+        if (error && error->isEmpty())
+            *error = QStringLiteral("Failed to serialize timeline metadata");
+        return false;
+    }
+    QFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        if (error)
+            *error = QStringLiteral("Could not write file: %1").arg(file.errorString());
+        return false;
+    }
+    if (file.write(payload) != payload.size()) {
+        if (error)
+            *error = QStringLiteral("Incomplete write to %1").arg(filePath);
+        return false;
+    }
+    file.close();
+    return true;
+}
+
 QJsonObject otioRationalTime(TimeUs us, double fps)
 {
     const qint64 frames = llround((static_cast<double>(us) / static_cast<double>(kUsPerSecond)) * fps);
@@ -534,6 +744,305 @@ QByteArray exportToVegasMarkersTsv(const Project &project, QString *error)
     return lines.join(QLatin1Char('\n')).toUtf8() + '\n';
 }
 
+MetadataScope metadataScopeFromString(const QString &scope)
+{
+    const QString key = scope.trimmed().toLower();
+    if (key == QLatin1String("bookmarks") || key == QLatin1String("chapters"))
+        return MetadataScope::Bookmarks;
+    if (key == QLatin1String("regions"))
+        return MetadataScope::Regions;
+    if (key == QLatin1String("clips") || key == QLatin1String("segments"))
+        return MetadataScope::Clips;
+    if (key == QLatin1String("all"))
+        return MetadataScope::All;
+    return MetadataScope::Auto;
+}
+
+QString metadataScopeToString(MetadataScope scope)
+{
+    switch (scope) {
+    case MetadataScope::Bookmarks:
+        return QStringLiteral("bookmarks");
+    case MetadataScope::Regions:
+        return QStringLiteral("regions");
+    case MetadataScope::Clips:
+        return QStringLiteral("clips");
+    case MetadataScope::All:
+        return QStringLiteral("all");
+    case MetadataScope::Auto:
+        break;
+    }
+    return QStringLiteral("auto");
+}
+
+QList<MetadataEntry> collectMetadataEntries(const Project &project, MetadataScope scope, bool chapterPreferred)
+{
+    const TimeUs endUs = resolveTimelineEndUs(project);
+    auto sortMerged = [](QList<MetadataEntry> &list) {
+        std::stable_sort(list.begin(), list.end(), [](const MetadataEntry &a, const MetadataEntry &b) {
+            if (a.startUs != b.startUs)
+                return a.startUs < b.startUs;
+            const int ra = typeSortRank(a.type);
+            const int rb = typeSortRank(b.type);
+            if (ra != rb)
+                return ra < rb;
+            return a.endUs < b.endUs;
+        });
+    };
+
+    switch (scope) {
+    case MetadataScope::Bookmarks:
+        return collectBookmarksAsEntries(project, endUs);
+    case MetadataScope::Regions:
+        return collectRegionsAsEntries(project);
+    case MetadataScope::Clips:
+        return collectClipsAsEntries(project);
+    case MetadataScope::All: {
+        QList<MetadataEntry> all = collectBookmarksAsEntries(project, endUs);
+        all.append(collectRegionsAsEntries(project));
+        all.append(collectClipsAsEntries(project));
+        sortMerged(all);
+        return all;
+    }
+    case MetadataScope::Auto:
+        break;
+    }
+
+    const QList<MetadataEntry> bookmarks = collectBookmarksAsEntries(project, endUs);
+    const QList<MetadataEntry> regions = collectRegionsAsEntries(project);
+    if (chapterPreferred) {
+        if (!bookmarks.isEmpty())
+            return bookmarks;
+        if (!regions.isEmpty())
+            return regions;
+        return collectClipsAsEntries(project);
+    }
+
+    if (!bookmarks.isEmpty() || !regions.isEmpty()) {
+        QList<MetadataEntry> combined = bookmarks;
+        combined.append(regions);
+        sortMerged(combined);
+        return combined;
+    }
+    return collectClipsAsEntries(project);
+}
+
+QByteArray exportToCsv(const Project &project, MetadataScope scope, QString *error)
+{
+    Q_UNUSED(error)
+    const QList<MetadataEntry> entries = collectMetadataEntries(project, scope, false);
+    QStringList lines;
+    lines << QStringLiteral("Index,Type,Track,Title,StartTime,EndTime,Duration,StartSeconds,EndSeconds,DurationSeconds,Color,Source");
+    for (int i = 0; i < entries.size(); ++i) {
+        const MetadataEntry &e = entries.at(i);
+        const TimeUs durUs = qMax<TimeUs>(0, e.endUs - e.startUs);
+        const QStringList row = {
+            QString::number(i + 1),
+            csvEscape(e.type),
+            csvEscape(e.trackName),
+            csvEscape(e.title),
+            csvEscape(vegasTsvTimestamp(e.startUs)),
+            csvEscape(vegasTsvTimestamp(e.endUs)),
+            csvEscape(vegasTsvTimestamp(durUs)),
+            QString::number(double(e.startUs) / double(kUsPerSecond), 'f', 3),
+            QString::number(double(e.endUs) / double(kUsPerSecond), 'f', 3),
+            QString::number(double(durUs) / double(kUsPerSecond), 'f', 3),
+            csvEscape(e.color),
+            csvEscape(e.sourcePath),
+        };
+        lines << row.join(QLatin1Char(','));
+    }
+    return lines.join(QLatin1Char('\n')).toUtf8() + '\n';
+}
+
+QByteArray exportToMetadataJson(const Project &project, MetadataScope scope, QString *error)
+{
+    Q_UNUSED(error)
+    const QList<MetadataEntry> entries = collectMetadataEntries(project, scope, false);
+    const TimeUs timelineEndUs = resolveTimelineEndUs(project);
+    QJsonArray arr;
+    for (int i = 0; i < entries.size(); ++i) {
+        const MetadataEntry &e = entries.at(i);
+        const TimeUs durUs = qMax<TimeUs>(0, e.endUs - e.startUs);
+        QJsonObject item{
+            {QStringLiteral("index"), i + 1},
+            {QStringLiteral("type"), e.type},
+            {QStringLiteral("title"), e.title},
+            {QStringLiteral("startTime"), vegasTsvTimestamp(e.startUs)},
+            {QStringLiteral("endTime"), vegasTsvTimestamp(e.endUs)},
+            {QStringLiteral("duration"), vegasTsvTimestamp(durUs)},
+            {QStringLiteral("startSeconds"), double(e.startUs) / double(kUsPerSecond)},
+            {QStringLiteral("endSeconds"), double(e.endUs) / double(kUsPerSecond)},
+            {QStringLiteral("durationSeconds"), double(durUs) / double(kUsPerSecond)},
+            {QStringLiteral("startUs"), static_cast<qint64>(e.startUs)},
+            {QStringLiteral("endUs"), static_cast<qint64>(e.endUs)},
+        };
+        if (!e.trackName.isEmpty())
+            item.insert(QStringLiteral("track"), e.trackName);
+        if (!e.color.isEmpty())
+            item.insert(QStringLiteral("color"), e.color);
+        if (!e.sourcePath.isEmpty())
+            item.insert(QStringLiteral("sourcePath"), e.sourcePath);
+        arr.append(item);
+    }
+
+    const QJsonObject root{
+        {QStringLiteral("format"), QStringLiteral("drift-metadata-v1")},
+        {QStringLiteral("scope"), metadataScopeToString(scope)},
+        {QStringLiteral("project"),
+         QJsonObject{
+             {QStringLiteral("name"), project.name()},
+             {QStringLiteral("fps"), projectFpsOrDefault(project)},
+             {QStringLiteral("width"), project.width()},
+             {QStringLiteral("height"), project.height()},
+             {QStringLiteral("durationUs"), static_cast<qint64>(timelineEndUs)},
+             {QStringLiteral("durationSeconds"), double(timelineEndUs) / double(kUsPerSecond)},
+         }},
+        {QStringLiteral("count"), entries.size()},
+        {QStringLiteral("entries"), arr},
+    };
+    return QJsonDocument(root).toJson(QJsonDocument::Indented);
+}
+
+QByteArray exportToFfmetadata(const Project &project, MetadataScope scope, QString *error)
+{
+    Q_UNUSED(error)
+    const QList<MetadataEntry> entries = collectMetadataEntries(project, scope, true);
+    QStringList lines;
+    lines << QStringLiteral(";FFMETADATA1");
+    if (!project.name().trimmed().isEmpty())
+        lines << QStringLiteral("title=%1").arg(ffmetadataEscape(project.name()));
+    for (const MetadataEntry &e : entries) {
+        const qint64 startMs = qMax<qint64>(0, llround(double(e.startUs) / 1000.0));
+        const qint64 endMs = qMax<qint64>(startMs, llround(double(e.endUs) / 1000.0));
+        lines << QString();
+        lines << QStringLiteral("[CHAPTER]");
+        lines << QStringLiteral("TIMEBASE=1/1000");
+        lines << QStringLiteral("START=%1").arg(startMs);
+        lines << QStringLiteral("END=%1").arg(endMs);
+        lines << QStringLiteral("title=%1").arg(ffmetadataEscape(e.title));
+    }
+    return lines.join(QLatin1Char('\n')).toUtf8() + '\n';
+}
+
+QByteArray exportToMatroskaXml(const Project &project, MetadataScope scope, QString *error)
+{
+    Q_UNUSED(error)
+    const QList<MetadataEntry> entries = collectMetadataEntries(project, scope, true);
+    QByteArray out;
+    QXmlStreamWriter xml(&out);
+    xml.setAutoFormatting(true);
+    xml.setAutoFormattingIndent(2);
+    xml.writeStartDocument(QStringLiteral("1.0"));
+    xml.writeDTD(QStringLiteral("<!DOCTYPE Chapters SYSTEM \"matroskachapters.dtd\">"));
+    xml.writeStartElement(QStringLiteral("Chapters"));
+    xml.writeStartElement(QStringLiteral("EditionEntry"));
+    xml.writeTextElement(QStringLiteral("EditionUID"), QStringLiteral("1"));
+    xml.writeTextElement(QStringLiteral("EditionFlagHidden"), QStringLiteral("0"));
+    xml.writeTextElement(QStringLiteral("EditionFlagDefault"), QStringLiteral("1"));
+
+    for (int i = 0; i < entries.size(); ++i) {
+        const MetadataEntry &e = entries.at(i);
+        xml.writeStartElement(QStringLiteral("ChapterAtom"));
+        xml.writeTextElement(QStringLiteral("ChapterUID"), QString::number(i + 1));
+        xml.writeTextElement(QStringLiteral("ChapterTimeStart"), matroskaTimestamp(e.startUs));
+        xml.writeTextElement(QStringLiteral("ChapterTimeEnd"), matroskaTimestamp(qMax(e.startUs, e.endUs)));
+        xml.writeTextElement(QStringLiteral("ChapterFlagHidden"), QStringLiteral("0"));
+        xml.writeTextElement(QStringLiteral("ChapterFlagEnabled"), QStringLiteral("1"));
+        xml.writeStartElement(QStringLiteral("ChapterDisplay"));
+        xml.writeTextElement(QStringLiteral("ChapterString"), e.title);
+        xml.writeTextElement(QStringLiteral("ChapterLanguage"), QStringLiteral("und"));
+        xml.writeEndElement(); // ChapterDisplay
+        xml.writeEndElement(); // ChapterAtom
+    }
+
+    xml.writeEndElement(); // EditionEntry
+    xml.writeEndElement(); // Chapters
+    xml.writeEndDocument();
+    return out;
+}
+
+QByteArray exportToOgmChapters(const Project &project, MetadataScope scope, QString *error)
+{
+    Q_UNUSED(error)
+    const QList<MetadataEntry> entries = collectMetadataEntries(project, scope, true);
+    QStringList lines;
+    const int pad = entries.size() >= 100 ? 3 : 2;
+    for (int i = 0; i < entries.size(); ++i) {
+        const MetadataEntry &e = entries.at(i);
+        const QString num = QString::number(i + 1).rightJustified(pad, QLatin1Char('0'));
+        lines << QStringLiteral("CHAPTER%1=%2").arg(num, vegasTsvTimestamp(e.startUs));
+        lines << QStringLiteral("CHAPTER%1NAME=%2").arg(num, e.title);
+    }
+    return lines.isEmpty() ? QByteArray("\n") : lines.join(QLatin1Char('\n')).toUtf8() + '\n';
+}
+
+QByteArray exportToYoutubeChaptersTxt(const Project &project, MetadataScope scope, QString *error)
+{
+    Q_UNUSED(error)
+    const QList<MetadataEntry> entries = collectMetadataEntries(project, scope, true);
+    bool forceHours = false;
+    for (const MetadataEntry &e : entries) {
+        if (e.startUs >= 3600LL * kUsPerSecond) {
+            forceHours = true;
+            break;
+        }
+    }
+    QStringList lines;
+    for (const MetadataEntry &e : entries)
+        lines << QStringLiteral("%1 %2").arg(youtubeTimestamp(e.startUs, forceHours), e.title);
+    return lines.isEmpty() ? QByteArray("\n") : lines.join(QLatin1Char('\n')).toUtf8() + '\n';
+}
+
+QByteArray exportMetadataPayload(const Project &project, const QString &format,
+                                 MetadataScope scope, QString *error)
+{
+    const QString fmt = format.trimmed().toLower();
+    if (fmt == QLatin1String("csv"))
+        return exportToCsv(project, scope, error);
+    if (fmt == QLatin1String("json"))
+        return exportToMetadataJson(project, scope, error);
+    if (fmt == QLatin1String("ffmetadata") || fmt == QLatin1String("ffmeta"))
+        return exportToFfmetadata(project, scope, error);
+    if (fmt == QLatin1String("matroska_xml") || fmt == QLatin1String("mkv_xml"))
+        return exportToMatroskaXml(project, scope, error);
+    if (fmt == QLatin1String("ogm"))
+        return exportToOgmChapters(project, scope, error);
+    if (fmt == QLatin1String("youtube_txt") || fmt == QLatin1String("chapters_txt"))
+        return exportToYoutubeChaptersTxt(project, scope, error);
+    if (fmt == QLatin1String("vegas_tsv") || fmt == QLatin1String("tsv"))
+        return exportToVegasMarkersTsv(project, error);
+
+    if (error)
+        *error = QStringLiteral("Unsupported metadata export format: %1").arg(fmt);
+    return {};
+}
+
+bool exportProjectMetadata(const Project &project, const QString &filePath,
+                           const QString &format, MetadataScope scope, QString *error)
+{
+    QString fmt = format.trimmed().toLower();
+    if (fmt.isEmpty()) {
+        const QString ext = QFileInfo(filePath).suffix().toLower();
+        if (ext == QLatin1String("csv"))
+            fmt = QStringLiteral("csv");
+        else if (ext == QLatin1String("json"))
+            fmt = QStringLiteral("json");
+        else if (ext == QLatin1String("ffmeta") || ext == QLatin1String("ffmetadata"))
+            fmt = QStringLiteral("ffmetadata");
+        else if (ext == QLatin1String("xml"))
+            fmt = QStringLiteral("matroska_xml");
+        else if (ext == QLatin1String("ogm"))
+            fmt = QStringLiteral("ogm");
+        else if (ext == QLatin1String("tsv"))
+            fmt = QStringLiteral("vegas_tsv");
+        else if (ext == QLatin1String("txt"))
+            fmt = QStringLiteral("youtube_txt");
+    }
+    const QByteArray payload = exportMetadataPayload(project, fmt, scope, error);
+    return writePayloadToFile(filePath, payload, error);
+}
+
 bool exportProjectInterchange(const Project &project, const QString &filePath,
                               const QString &format, QString *error)
 {
@@ -554,6 +1063,14 @@ bool exportProjectInterchange(const Project &project, const QString &filePath,
             fmt = QStringLiteral("otio");
         else if (ext == QLatin1String("txt") || ext == QLatin1String("tsv"))
             fmt = QStringLiteral("txt");
+        else if (ext == QLatin1String("csv"))
+            fmt = QStringLiteral("csv");
+        else if (ext == QLatin1String("json"))
+            fmt = QStringLiteral("json");
+        else if (ext == QLatin1String("ffmeta") || ext == QLatin1String("ffmetadata"))
+            fmt = QStringLiteral("ffmetadata");
+        else if (ext == QLatin1String("ogm"))
+            fmt = QStringLiteral("ogm");
     }
 
     QByteArray payload;
@@ -563,33 +1080,21 @@ bool exportProjectInterchange(const Project &project, const QString &filePath,
         payload = exportToEdl(project, error);
     } else if (fmt == QLatin1String("otio")) {
         payload = exportToOtio(project, error);
-    } else if (fmt == QLatin1String("txt") || fmt == QLatin1String("vegas_tsv")) {
+    } else if (fmt == QLatin1String("txt") || fmt == QLatin1String("vegas_tsv") || fmt == QLatin1String("tsv")) {
         payload = exportToVegasMarkersTsv(project, error);
+    } else if (fmt == QLatin1String("csv") || fmt == QLatin1String("json")
+               || fmt == QLatin1String("ffmetadata") || fmt == QLatin1String("ffmeta")
+               || fmt == QLatin1String("matroska_xml") || fmt == QLatin1String("mkv_xml")
+               || fmt == QLatin1String("ogm")
+               || fmt == QLatin1String("youtube_txt") || fmt == QLatin1String("chapters_txt")) {
+        payload = exportMetadataPayload(project, fmt, MetadataScope::Auto, error);
     } else {
         if (error)
             *error = QStringLiteral("Unsupported timeline interchange format: %1").arg(fmt);
         return false;
     }
 
-    if (payload.isEmpty()) {
-        if (error && error->isEmpty())
-            *error = QStringLiteral("Failed to serialize timeline interchange data");
-        return false;
-    }
-
-    QFile file(filePath);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        if (error)
-            *error = QStringLiteral("Could not write file: %1").arg(file.errorString());
-        return false;
-    }
-    if (file.write(payload) != payload.size()) {
-        if (error)
-            *error = QStringLiteral("Incomplete write to %1").arg(filePath);
-        return false;
-    }
-    file.close();
-    return true;
+    return writePayloadToFile(filePath, payload, error);
 }
 
 } // namespace drift::interchange

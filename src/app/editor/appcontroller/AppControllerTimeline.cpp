@@ -8,6 +8,7 @@
 #include "app/editor/ProjectFileController.h"
 #include "engine/decode/readers/ClipReaderPool.h"
 #include "ui/imageproviders/slippreview/SlipPreviewImageStore.h"
+#include "ui/timeline/GopIndexStore.h"
 
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -695,6 +696,25 @@ void AppController::setSnapToEvents(bool enabled)
     emit snapOptionsChanged();
 }
 
+void AppController::setSnapToKeyframes(bool enabled)
+{
+    if (m_snapToKeyframes == enabled)
+        return;
+    m_snapToKeyframes = enabled;
+    if (m_snapToKeyframes) {
+        for (const drift::Track &track : m_project.tracks()) {
+            if (track.type != drift::TrackType::Video || track.hidden)
+                continue;
+            for (const drift::Clip &clip : track.clips) {
+                if (clip.enabled && clip.type == drift::ClipType::Video && !clip.path.isEmpty())
+                    GopIndexStore::instance().index(clip.path);
+            }
+        }
+    }
+    invalidateExtraSnapTargets();
+    emit snapOptionsChanged();
+}
+
 void AppController::setSnapRadius(double pixels, double pxPerSecond)
 {
     if (pixels <= 0.0 || pxPerSecond <= 0.0)
@@ -1023,6 +1043,7 @@ void AppController::applyRippleShift(drift::Track &track, int fromClipIndex, dri
         const drift::TimeUs bmFrom = delta < 0 ? fromUs + delta : fromUs;
         drift::rippleBookmarks(m_project, bmFrom, delta);
         emit bookmarksChanged();
+        emit regionsChanged();
     }
 }
 
@@ -1085,6 +1106,7 @@ void AppController::addClipFromAsset(int assetIndex)
     applyAssetLayout(clip, asset, m_project.width(), m_project.height());
 
     track.clips.append(clip);
+    maybeAutoImportChaptersOnEmptyTimeline(before, clip);
     // Read the index out before the edit is pushed. ProjectSnapshotCommand::redo() assigns over
     // m_project, and TrackList::operator= releases the buffer `track` points into before it
     // detaches, so the reference dangles from there on. Every add-clip path below does the same,
@@ -1167,6 +1189,10 @@ void AppController::addClipsFromAssets(const QStringList &assetIds)
     if (lastTrackIndex < 0)
         return;
 
+    if (lastTrackIndex >= 0 && lastClipIndex >= 0) {
+        const drift::Clip &placedClip = m_project.tracks().at(lastTrackIndex).clips.at(lastClipIndex);
+        maybeAutoImportChaptersOnEmptyTimeline(before, placedClip);
+    }
     pushProjectEdit(before, tr("Clips added"));
     finishEdit(tr("Clips added"));
     selectClip(lastTrackIndex, lastClipIndex);
@@ -1262,6 +1288,7 @@ void AppController::addClipFromAssetOnNewTrackAt(int assetIndex, int insertIndex
     applyAssetLayout(clip, asset, m_project.width(), m_project.height());
 
     track.clips.append(clip);
+    maybeAutoImportChaptersOnEmptyTimeline(before, clip);
     const int newClipIndex = track.clips.size() - 1;
     pushProjectEdit(before, tr("Clip added on new track"));
     finishEdit(tr("Clip added on new track"));
@@ -1316,6 +1343,7 @@ void AppController::addClipFromAssetAt(int assetIndex, int trackIndex, double at
     applyAssetLayout(clip, asset, m_project.width(), m_project.height());
 
     track.clips.append(clip);
+    maybeAutoImportChaptersOnEmptyTimeline(before, clip);
     const int newClipIndex = track.clips.size() - 1;
     pushProjectEdit(before, tr("Clip added"));
     finishEdit(tr("Clip added"));
@@ -1459,6 +1487,7 @@ AppController::InsertResult AppController::insertClipFromAsset(int assetIndex, i
     }
     // Before the snapshot, so redo does not bring back a transition whose clips no longer touch.
     syncOverlapTransitions(m_project);
+    maybeAutoImportChaptersOnEmptyTimeline(before, clip);
     pushProjectEdit(before, ripple ? tr("Clip inserted") : tr("Clip added"));
     finishEdit(ripple ? tr("Clip inserted") : tr("Clip added"));
 
@@ -1919,6 +1948,44 @@ bool AppController::deleteSelection(bool withPinnedAdjustments, std::optional<bo
             removedRanges.append({pair.first, clip.timelineStart, clip.timelineDuration});
         m_project.tracks()[pair.first].clips.removeAt(pair.second);
     }
+    auto applyRippleModeAfterClose = [&](QList<QPair<drift::TimeUs, drift::TimeUs>> list,
+                                         const QSet<int> &excludedTracks) {
+        if (list.isEmpty())
+            return;
+        std::sort(list.begin(), list.end());
+        QList<QPair<drift::TimeUs, drift::TimeUs>> merged;
+        for (const auto &r : std::as_const(list)) {
+            if (r.second <= r.first)
+                continue;
+            if (!merged.isEmpty() && r.first <= merged.last().second)
+                merged.last().second = qMax(merged.last().second, r.second);
+            else
+                merged.append(r);
+        }
+        for (int i = int(merged.size()) - 1; i >= 0; --i) {
+            const drift::TimeUs rStart = merged.at(i).first;
+            const drift::TimeUs rEnd = merged.at(i).second;
+            const drift::TimeUs rDelta = -(rEnd - rStart);
+            if (m_rippleMode == drift::RippleMode::AllTracksMarkersRegions) {
+                for (int ot = 0; ot < m_project.tracks().size(); ++ot) {
+                    if (!excludedTracks.contains(ot) && !m_project.tracks().at(ot).locked
+                        && !m_project.tracks().at(ot).isAdjustment()) {
+                        rippleTracksFrom(m_project, {ot}, rEnd, rDelta, {});
+                    }
+                }
+            }
+            if (m_rippleMode == drift::RippleMode::AffectedTracksMarkersRegions
+                || m_rippleMode == drift::RippleMode::AllTracksMarkersRegions) {
+                drift::rippleBookmarks(m_project, rStart, rDelta);
+            }
+        }
+        if (m_rippleMode == drift::RippleMode::AffectedTracksMarkersRegions
+            || m_rippleMode == drift::RippleMode::AllTracksMarkersRegions) {
+            emit bookmarksChanged();
+            emit regionsChanged();
+        }
+    };
+
     if (ripple.has_value() && error) {
         // Agent ops: linked tracks close together, each merged range once; refused (and undone)
         // rather than overlap a clip in the way or move a locked track.
@@ -1944,9 +2011,16 @@ bool AppController::deleteSelection(bool withPinnedAdjustments, std::optional<bo
         }
         if (*ripple) {
             QString blocker;
-            if (problem.isEmpty() && !drift::closeRippleRanges(m_project, ranges, &blocker, nullptr, &before))
+            if (problem.isEmpty() && !drift::closeRippleRanges(m_project, ranges, &blocker, nullptr, &before)) {
                 problem = QStringLiteral("Clip %1 is in the way of closing that space; move or delete it, or pass ripple:false")
                               .arg(blocker);
+            } else if (problem.isEmpty()) {
+                QList<QPair<drift::TimeUs, drift::TimeUs>> closedIntervals;
+                closedIntervals.reserve(ranges.size());
+                for (const drift::RippleRange &rr : std::as_const(ranges))
+                    closedIntervals.append(qMakePair(rr.start, rr.end));
+                applyRippleModeAfterClose(closedIntervals, affected);
+            }
         }
         if (!problem.isEmpty()) {
             m_project = before;
@@ -1955,12 +2029,6 @@ bool AppController::deleteSelection(bool withPinnedAdjustments, std::optional<bo
             return false;
         }
     } else if (ripple.value_or(m_rippleEnabled)) {
-        // The same ripple core as the agent ops: tracks joined by linked clips close together, each
-        // merged range once, so a linked pair's followers move once and nothing lands on a clip that
-        // stayed. Groups come from before the delete (a link held only by a deleted clip still
-        // joins its tracks). Each group closes on its own; where the agent op refuses, or a track
-        // of the group is locked, the delete stands and that group's gap stays.
-        // Adjustment lanes are never in a group; a free clip removed from one closes its lane alone.
         QList<RemovedRange> laneRanges;
         QList<QSet<int>> groups;
         QList<QList<QPair<drift::TimeUs, drift::TimeUs>>> groupRanges;
@@ -1978,13 +2046,12 @@ bool AppController::deleteSelection(bool withPinnedAdjustments, std::optional<bo
             }
             groupRanges[g].append(qMakePair(range.start, range.start + range.duration));
         }
-        QSet<int> touchedTracks;
+        QSet<int> allAffectedTracks;
+        for (const QSet<int> &grp : std::as_const(groups))
+            allAffectedTracks.unite(grp);
+
+        QList<QPair<drift::TimeUs, drift::TimeUs>> allClosedIntervals;
         for (int g = 0; g < groups.size(); ++g) {
-            touchedTracks.unite(groups.at(g));
-            // Merge, then trim each range's edges to what no clip left on the group's tracks still
-            // covers: a crossfade (an overlap) or an L-cut keeps its part, and only the rest closes,
-            // so the next clip lands against it instead of blocking the close. A clip inside what
-            // is left still blocks it.
             QList<QPair<drift::TimeUs, drift::TimeUs>> list = groupRanges.at(g);
             std::sort(list.begin(), list.end());
             QList<drift::RippleRange> ranges;
@@ -2032,31 +2099,11 @@ bool AppController::deleteSelection(bool withPinnedAdjustments, std::optional<bo
                                                 : tr("The gap stays open: \"%1\" is in the way of closing it").arg(name);
                 }
             } else {
-                for (int i = int(ranges.size()) - 1; i >= 0; --i) {
-                    const drift::TimeUs rStart = ranges.at(i).start;
-                    const drift::TimeUs rEnd = ranges.at(i).end;
-                    const drift::TimeUs rDelta = -(rEnd - rStart);
-
-                    if (m_rippleMode == drift::RippleMode::AllTracksMarkersRegions) {
-                        for (int ot = 0; ot < m_project.tracks().size(); ++ot) {
-                            if (!touchedTracks.contains(ot) && !m_project.tracks().at(ot).locked
-                                && !m_project.tracks().at(ot).isAdjustment()) {
-                                rippleTracksFrom(m_project, {ot}, rEnd, rDelta, {});
-                            }
-                        }
-                    }
-
-                    if (m_rippleMode == drift::RippleMode::AffectedTracksMarkersRegions
-                        || m_rippleMode == drift::RippleMode::AllTracksMarkersRegions) {
-                        drift::rippleBookmarks(m_project, rStart, rDelta);
-                    }
-                }
-                if (m_rippleMode == drift::RippleMode::AffectedTracksMarkersRegions
-                    || m_rippleMode == drift::RippleMode::AllTracksMarkersRegions) {
-                    emit bookmarksChanged();
-                }
+                for (const drift::RippleRange &rr : std::as_const(ranges))
+                    allClosedIntervals.append(qMakePair(rr.start, rr.end));
             }
         }
+        applyRippleModeAfterClose(allClosedIntervals, allAffectedTracks);
         // Latest first, so each range is closed while the clips before it are still in place.
         std::sort(laneRanges.begin(), laneRanges.end(),
                   [](const RemovedRange &a, const RemovedRange &b) { return a.start > b.start; });
@@ -2317,6 +2364,7 @@ void AppController::closeGap(int trackIndex, double gapStartSeconds)
         || m_rippleMode == drift::RippleMode::AllTracksMarkersRegions) {
         drift::rippleBookmarks(m_project, gapStartUs, -gapLength);
         emit bookmarksChanged();
+        emit regionsChanged();
     }
 
     pushProjectEdit(before, tr("Close gap"));
@@ -4264,6 +4312,7 @@ int AppController::applyTrim(int trackIndex, int clipIndex, const TrimComputatio
                                              : computed.rippleFrom;
             drift::rippleBookmarks(m_project, bmFrom, computed.rippleDelta);
             emit bookmarksChanged();
+            emit regionsChanged();
         }
     }
     // Each loose partner ripples its own track from its own end, which need not be this clip's.
@@ -4280,6 +4329,7 @@ int AppController::applyTrim(int trackIndex, int clipIndex, const TrimComputatio
                                                  : p.second.rippleFrom;
                 drift::rippleBookmarks(m_project, bmFrom, p.second.rippleDelta);
                 emit bookmarksChanged();
+                emit regionsChanged();
             }
         }
         if (p.first != trackIndex)

@@ -22,6 +22,7 @@ Popup {
     signal saveJsonRequested()
     signal openJsonRequested()
     signal exportInterchangeRequested()
+    signal exportMetadataRequested()
     signal importNestedRequested()
     signal openFolderRequested()
     signal saveFolderRequested()
@@ -280,6 +281,13 @@ Popup {
 
         RecentProjectsActionRow {
             popup: root
+            glyph: Theme.icons.fileText
+            text: qsTr("Export chapters & metadata…")
+            onTriggered: { root.close(); root.exportMetadataRequested() }
+        }
+
+        RecentProjectsActionRow {
+            popup: root
             glyph: Theme.icons.plus
             text: qsTr("Import nested project (.drift / .veg)…")
             onTriggered: root.importNestedRequested()
@@ -320,6 +328,26 @@ Popup {
                 ThemedMenuItem {
                     text: qsTr("Export .drift bundle…")
                     onTriggered: { root.close(); root.exportBundleRequested() }
+                }
+
+                ThemedMenuItem {
+                    text: qsTr("Open Work Area as New Sequence")
+                    enabled: EditorState.workAreaActive
+                    onTriggered: { root.close(); EditorState.extractToNewSequence("workArea") }
+                }
+
+                ThemedMenuItem {
+                    text: qsTr("Extract Work Area as .drift Project…")
+                    enabled: EditorState.workAreaActive
+                    onTriggered: {
+                        root.close()
+                        const name = EditorState.defaultExtractionName("workArea")
+                        const url = FileDialogs.saveFile(qsTr("Extract Work Area as New Project"),
+                                                         [qsTr("Drift project (*.drift)")],
+                                                         name, "drift")
+                        if (url != "")
+                            EditorState.extractToDriftProject(url, "workArea")
+                    }
                 }
 
                 ThemedMenuItem {

@@ -396,6 +396,9 @@ drift::MediaAsset buildProbedAsset(const QString &absolutePath, const QString &n
         }
     }
     fillAudioPresence(asset, info);
+    asset.chapters.reserve(info.chapters.size());
+    for (const ChapterInfo &ci : info.chapters)
+        asset.chapters.append({ci.startUs, ci.endUs, ci.title});
 
     if (generateThumbnails) {
         const QString kindString = drift::mediaKindToString(asset.kind);
@@ -1419,6 +1422,7 @@ void AssetLibrary::applyImportResult(const QString &assetId, const drift::MediaA
     asset->sourceSize = filled.sourceSize;
     asset->sourceModifiedMs = filled.sourceModifiedMs;
     asset->editFriendly = filled.editFriendly;
+    asset->chapters = filled.chapters;
 
     // Re-importing a file whose proxy survived in the cache would otherwise suggest another.
     if (suggestProxy && drift::ReverseProxyCache::previewProxiesEnabled
@@ -2099,6 +2103,7 @@ QVariantMap AssetLibrary::assetAt(int index) const
         {QStringLiteral("favoriteRangeCount"),
          static_cast<int>(std::count_if(asset->ranges.cbegin(), asset->ranges.cend(),
                                         [](const drift::SourceRange &r) { return r.rating > 0; }))},
+        {QStringLiteral("chapterCount"), static_cast<int>(asset->chapters.size())},
     };
 }
 
@@ -2454,6 +2459,12 @@ QJsonArray AssetLibrary::toJsonArray() const
             object.insert(QStringLiteral("hasAudio"), asset->hasAudio);
         if (asset->sourceFrame != QRectF(0, 0, 1, 1))
             object.insert(QStringLiteral("sourceFrame"), drift::sourceFrameToJson(asset->sourceFrame));
+        if (!asset->chapters.isEmpty()) {
+            QJsonArray chapters;
+            for (const drift::MediaChapter &ch : asset->chapters)
+                chapters.append(drift::toJson(ch));
+            object.insert(QStringLiteral("chapters"), chapters);
+        }
         assets.append(object);
     }
     return assets;
@@ -2506,6 +2517,12 @@ void AssetLibrary::loadFromJsonArray(const QJsonArray &assets)
         } else if (asset.channels > 0 || asset.sampleRate > 0) {
             asset.hasAudioKnown = true;
             asset.hasAudio = true;
+        }
+        const QJsonArray chapters = object.value(QStringLiteral("chapters")).toArray();
+        asset.chapters.reserve(chapters.size());
+        for (const QJsonValue &chVal : chapters) {
+            if (chVal.isObject())
+                asset.chapters.append(drift::mediaChapterFromJson(chVal.toObject()));
         }
         m_project->addAsset(asset);
     }

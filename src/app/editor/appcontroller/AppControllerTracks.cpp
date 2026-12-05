@@ -20,6 +20,7 @@
 #include "engine/encode/proxies/ReverseProxyCache.h"
 #include "engine/render2d/vector/VectorClipRenderer.h"
 #include "ui/timeline/ClipThumbnailStore.h"
+#include "ui/timeline/GopIndexStore.h"
 
 #include "ui/timeline/TimelineCursors.h"
 #include <QEventLoop>
@@ -1335,6 +1336,365 @@ void AppController::jumpToRegion(const QString &regionId, bool setWorkArea)
     }
 }
 
+bool AppController::projectHasNoClips(const drift::Project &project) const
+{
+    for (const drift::Track &t : project.tracks()) {
+        if (!t.clips.isEmpty())
+            return false;
+    }
+    return true;
+}
+
+int AppController::appendAssetChaptersToProject(drift::Project &project, const drift::Clip &clip,
+                                                bool asRegions) const
+{
+    const drift::MediaAsset *asset = project.asset(clip.assetId);
+    if (!asset || asset->chapters.isEmpty() || clip.timelineDuration <= 0)
+        return 0;
+
+    const drift::TimeUs clipEndUs = clip.timelineEnd();
+    const drift::TimeUs clipSrcSpanEnd = std::max(clip.srcOut, clip.srcIn + clip.timelineDuration);
+    const double speed = (clip.speed > 0.0 && std::isfinite(clip.speed)) ? clip.speed : 1.0;
+
+    auto mapSrcToTimelineUs = [&](drift::TimeUs srcUs) -> drift::TimeUs {
+        const drift::TimeUs clamped = std::clamp(srcUs, clip.srcIn, clipSrcSpanEnd);
+        const drift::TimeUs offsetUs = static_cast<drift::TimeUs>(
+            std::llround(double(clamped - clip.srcIn) / speed));
+        return std::clamp(clip.timelineStart + offsetUs, clip.timelineStart, clipEndUs);
+    };
+
+    int added = 0;
+    if (asRegions) {
+        QList<drift::Region> &regions = project.regions();
+        for (int i = 0; i < asset->chapters.size(); ++i) {
+            const drift::MediaChapter &ch = asset->chapters.at(i);
+            const drift::TimeUs chEndSrc =
+                (ch.endUs > ch.startUs)
+                    ? ch.endUs
+                    : ((i + 1 < asset->chapters.size() && asset->chapters.at(i + 1).startUs > ch.startUs)
+                           ? asset->chapters.at(i + 1).startUs
+                           : clipSrcSpanEnd);
+            if (chEndSrc <= clip.srcIn || ch.startUs >= clipSrcSpanEnd)
+                continue;
+            const drift::TimeUs tlStart = mapSrcToTimelineUs(ch.startUs);
+            const drift::TimeUs tlEnd = mapSrcToTimelineUs(chEndSrc);
+            if (tlEnd <= tlStart + 1000)
+                continue;
+            const bool dup = std::any_of(regions.cbegin(), regions.cend(), [&](const drift::Region &r) {
+                return qAbs(r.startUs - tlStart) <= 1000 && qAbs(r.endUs - tlEnd) <= 1000;
+            });
+            if (dup)
+                continue;
+            drift::Region r;
+            r.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            r.startUs = tlStart;
+            r.endUs = tlEnd;
+            r.label = ch.title.trimmed().isEmpty() ? tr("Chapter %1").arg(i + 1) : ch.title.trimmed();
+            regions.append(r);
+            ++added;
+        }
+        std::stable_sort(regions.begin(), regions.end(),
+                         [](const drift::Region &a, const drift::Region &b) {
+                             return a.startUs < b.startUs;
+                         });
+        return added;
+    }
+
+    QList<drift::Bookmark> &marks = project.bookmarks();
+    for (int i = 0; i < asset->chapters.size(); ++i) {
+        const drift::MediaChapter &ch = asset->chapters.at(i);
+        if (ch.startUs < clip.srcIn - 1000 || ch.startUs >= clipSrcSpanEnd - 1000)
+            continue;
+        const drift::TimeUs tlTime = mapSrcToTimelineUs(ch.startUs);
+        if (tlTime >= clipEndUs - 1000)
+            continue;
+        const bool dup = std::any_of(marks.cbegin(), marks.cend(), [&](const drift::Bookmark &b) {
+            return qAbs(b.timeUs - tlTime) <= 1000;
+        });
+        if (dup)
+            continue;
+        drift::Bookmark bm;
+        bm.timeUs = tlTime;
+        bm.label = ch.title.trimmed().isEmpty() ? tr("Chapter %1").arg(i + 1) : ch.title.trimmed();
+        marks.append(bm);
+        ++added;
+    }
+    std::stable_sort(marks.begin(), marks.end(),
+                     [](const drift::Bookmark &a, const drift::Bookmark &b) {
+                         return a.timeUs < b.timeUs;
+                     });
+    return added;
+}
+
+void AppController::maybeAutoImportChaptersOnEmptyTimeline(const drift::Project &before,
+                                                          const drift::Clip &clip)
+{
+    if (!projectHasNoClips(before) || !before.bookmarks().isEmpty())
+        return;
+    const int imported = appendAssetChaptersToProject(m_project, clip, false);
+    if (imported > 0) {
+        invalidateExtraSnapTargets();
+        emit bookmarksChanged();
+    }
+}
+
+int AppController::clipContainerChapterCount(int trackIndex, int clipIndex) const
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return 0;
+    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    const drift::MediaAsset *asset = m_project.asset(clip.assetId);
+    return asset ? int(asset->chapters.size()) : 0;
+}
+
+int AppController::importClipChapters(int trackIndex, int clipIndex, bool asRegions)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return 0;
+    const drift::Clip clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    const drift::MediaAsset *asset = m_project.asset(clip.assetId);
+    if (!asset || asset->chapters.isEmpty()) {
+        setLastMessage(tr("Clip contains no embedded chapters"), QStringLiteral("info"));
+        return 0;
+    }
+
+    const drift::Project before = m_project;
+    const int added = appendAssetChaptersToProject(m_project, clip, asRegions);
+    if (added <= 0) {
+        setLastMessage(tr("All embedded chapters already exist on the timeline"), QStringLiteral("info"));
+        return 0;
+    }
+    invalidateExtraSnapTargets();
+    pushProjectEdit(before, asRegions ? tr("Import chapters as regions")
+                                      : tr("Import chapters as bookmarks"));
+    finishEdit(asRegions ? tr("Imported %n chapter region(s)", "", added)
+                         : tr("Imported %n chapter bookmark(s)", "", added));
+    if (asRegions)
+        emit regionsChanged();
+    else
+        emit bookmarksChanged();
+    return added;
+}
+
+QVariantMap AppController::virtualChapterSliceAtBookmark(int bookmarkIndex) const
+{
+    QVariantMap out{
+        {QStringLiteral("valid"), false},
+        {QStringLiteral("bookmarkIndex"), bookmarkIndex},
+        {QStringLiteral("losslessEligible"), false},
+    };
+    const QList<drift::Bookmark> &marks = m_project.bookmarks();
+    if (bookmarkIndex < 0 || bookmarkIndex >= marks.size())
+        return out;
+
+    struct IndexedMark {
+        int index = -1;
+        drift::TimeUs timeUs = 0;
+        QString label;
+    };
+    QList<IndexedMark> sorted;
+    sorted.reserve(marks.size());
+    for (int i = 0; i < marks.size(); ++i)
+        sorted.append({i, marks.at(i).timeUs, marks.at(i).label});
+    std::stable_sort(sorted.begin(), sorted.end(), [](const IndexedMark &a, const IndexedMark &b) {
+        if (a.timeUs != b.timeUs)
+            return a.timeUs < b.timeUs;
+        return a.index < b.index;
+    });
+
+    int pos = -1;
+    for (int i = 0; i < sorted.size(); ++i) {
+        if (sorted.at(i).index == bookmarkIndex) {
+            pos = i;
+            break;
+        }
+    }
+    if (pos < 0)
+        return out;
+
+    const drift::TimeUs startUs = std::max<drift::TimeUs>(0, sorted.at(pos).timeUs);
+    drift::TimeUs endUs = m_project.durationUs();
+    for (int i = pos + 1; i < sorted.size(); ++i) {
+        if (sorted.at(i).timeUs > startUs + 1000) {
+            endUs = sorted.at(i).timeUs;
+            break;
+        }
+    }
+    if (endUs <= startUs + 1000)
+        return out;
+
+    const QString label = sorted.at(pos).label.trimmed().isEmpty()
+                              ? tr("Chapter %1").arg(pos + 1)
+                              : sorted.at(pos).label.trimmed();
+    QVariantMap losslessSettings{
+        {QStringLiteral("streamCopy"), true},
+        {QStringLiteral("keyframeCutMode"), QStringLiteral("previous")},
+        {QStringLiteral("startUs"), qint64(startUs)},
+        {QStringLiteral("endUs"), qint64(endUs)},
+    };
+    const QVariantMap losslessPlan = analyzeLosslessStreamCopy(losslessSettings);
+    const bool losslessEligible = losslessPlan.value(QStringLiteral("eligible")).toBool();
+    const QString container = losslessPlan.value(QStringLiteral("container"), QStringLiteral("mp4")).toString();
+
+    return QVariantMap{
+        {QStringLiteral("valid"), true},
+        {QStringLiteral("bookmarkIndex"), bookmarkIndex},
+        {QStringLiteral("label"), label},
+        {QStringLiteral("startUs"), qint64(startUs)},
+        {QStringLiteral("endUs"), qint64(endUs)},
+        {QStringLiteral("startSeconds"), drift::usToSeconds(startUs)},
+        {QStringLiteral("endSeconds"), drift::usToSeconds(endUs)},
+        {QStringLiteral("durationSeconds"), drift::usToSeconds(endUs - startUs)},
+        {QStringLiteral("losslessEligible"), losslessEligible},
+        {QStringLiteral("container"), container},
+        {QStringLiteral("defaultFilename"), label},
+        {QStringLiteral("warnings"), losslessPlan.value(QStringLiteral("warnings"))},
+    };
+}
+
+void AppController::selectBookmarkSliceAsWorkArea(int bookmarkIndex)
+{
+    const QVariantMap slice = virtualChapterSliceAtBookmark(bookmarkIndex);
+    if (!slice.value(QStringLiteral("valid")).toBool()) {
+        setLastMessage(tr("No chapter duration after this bookmark"), QStringLiteral("warning"));
+        return;
+    }
+    const drift::TimeUs startUs = static_cast<drift::TimeUs>(slice.value(QStringLiteral("startUs")).toLongLong());
+    const drift::TimeUs endUs = static_cast<drift::TimeUs>(slice.value(QStringLiteral("endUs")).toLongLong());
+    m_project.setWorkAreaInUs(startUs);
+    m_project.setWorkAreaOutUs(endUs);
+    emit workAreaChanged();
+    setPlayheadUs(startUs);
+    setLastMessage(tr("Work area set to chapter '%1'").arg(slice.value(QStringLiteral("label")).toString()),
+                   QStringLiteral("info"));
+}
+
+int AppController::convertBookmarksToRegions(bool includeLeadingIntro)
+{
+    const QList<drift::Bookmark> &marks = m_project.bookmarks();
+    if (marks.isEmpty()) {
+        setLastMessage(tr("No timeline bookmarks to convert"), QStringLiteral("info"));
+        return 0;
+    }
+
+    QList<drift::Bookmark> sorted = marks;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const drift::Bookmark &a, const drift::Bookmark &b) {
+        return a.timeUs < b.timeUs;
+    });
+
+    const drift::TimeUs projEndUs = m_project.durationUs();
+    const drift::Project before = m_project;
+    QList<drift::Region> &regions = m_project.regions();
+    int added = 0;
+
+    auto tryAppendRegion = [&](drift::TimeUs sUs, drift::TimeUs eUs, const QString &label,
+                               const QColor &color) {
+        if (eUs <= sUs + 1000)
+            return;
+        const bool dup = std::any_of(regions.cbegin(), regions.cend(), [&](const drift::Region &r) {
+            return qAbs(r.startUs - sUs) <= 1000 && qAbs(r.endUs - eUs) <= 1000;
+        });
+        if (dup)
+            return;
+        drift::Region r;
+        r.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        r.startUs = sUs;
+        r.endUs = eUs;
+        r.label = label.trimmed().isEmpty() ? tr("Chapter %1").arg(regions.size() + 1) : label.trimmed();
+        if (color.isValid())
+            r.color = color.name();
+        regions.append(r);
+        ++added;
+    };
+
+    if (includeLeadingIntro && sorted.constFirst().timeUs > 1000)
+        tryAppendRegion(0, sorted.constFirst().timeUs, tr("Intro"), QColor());
+
+    for (int i = 0; i < sorted.size(); ++i) {
+        const drift::TimeUs sUs = std::max<drift::TimeUs>(0, sorted.at(i).timeUs);
+        drift::TimeUs eUs = projEndUs;
+        for (int j = i + 1; j < sorted.size(); ++j) {
+            if (sorted.at(j).timeUs > sUs + 1000) {
+                eUs = sorted.at(j).timeUs;
+                break;
+            }
+        }
+        tryAppendRegion(sUs, eUs, sorted.at(i).label, sorted.at(i).color);
+    }
+
+    if (added <= 0) {
+        setLastMessage(tr("All bookmark slices already exist as regions"), QStringLiteral("info"));
+        return 0;
+    }
+
+    std::stable_sort(regions.begin(), regions.end(), [](const drift::Region &a, const drift::Region &b) {
+        return a.startUs < b.startUs;
+    });
+    pushProjectEdit(before, tr("Convert bookmarks to regions"));
+    finishEdit(tr("Created %n chapter region(s)", "", added));
+    emit regionsChanged();
+    return added;
+}
+
+int AppController::convertRegionsToBookmarks()
+{
+    const QList<drift::Region> &regions = m_project.regions();
+    if (regions.isEmpty()) {
+        setLastMessage(tr("No timeline regions to convert"), QStringLiteral("info"));
+        return 0;
+    }
+
+    const drift::Project before = m_project;
+    QList<drift::Bookmark> &marks = m_project.bookmarks();
+    int added = 0;
+    for (int i = 0; i < regions.size(); ++i) {
+        const drift::Region &r = regions.at(i);
+        const drift::TimeUs tUs = std::max<drift::TimeUs>(0, r.startUs);
+        const bool dup = std::any_of(marks.cbegin(), marks.cend(), [&](const drift::Bookmark &b) {
+            return qAbs(b.timeUs - tUs) <= 1000;
+        });
+        if (dup)
+            continue;
+        drift::Bookmark bm;
+        bm.timeUs = tUs;
+        bm.label = r.label.trimmed().isEmpty() ? tr("Chapter %1").arg(i + 1) : r.label.trimmed();
+        if (!r.color.isEmpty()) {
+            const QColor c(r.color);
+            if (c.isValid())
+                bm.color = c;
+        }
+        marks.append(bm);
+        ++added;
+    }
+
+    if (added <= 0) {
+        setLastMessage(tr("All regions already have starting bookmarks"), QStringLiteral("info"));
+        return 0;
+    }
+
+    std::stable_sort(marks.begin(), marks.end(), [](const drift::Bookmark &a, const drift::Bookmark &b) {
+        return a.timeUs < b.timeUs;
+    });
+    invalidateExtraSnapTargets();
+    pushProjectEdit(before, tr("Convert regions to bookmarks"));
+    finishEdit(tr("Created %n bookmark(s)", "", added));
+    emit bookmarksChanged();
+    return added;
+}
+
+void AppController::requestExportWorkArea(double startSeconds, double endSeconds)
+{
+    const drift::TimeUs sUs = std::max<drift::TimeUs>(0, drift::secondsToUs(startSeconds));
+    const drift::TimeUs eUs = std::max<drift::TimeUs>(0, drift::secondsToUs(endSeconds));
+    if (eUs > sUs) {
+        m_project.setWorkAreaInUs(sUs);
+        m_project.setWorkAreaOutUs(eUs);
+        emit workAreaChanged();
+        setPlayheadUs(sUs);
+    }
+    emit exportRangeDialogRequested();
+}
+
 bool AppController::triggerDynamicRamPreview()
 {
     if (!m_bakes)
@@ -2315,6 +2675,126 @@ void AppController::goToPreviousEdit()
     setPlayheadUs(adjacentEditPoint(m_project, m_playheadUs, -1));
 }
 
+namespace {
+
+drift::TimeUs adjacentVideoKeyframeUs(const drift::Project &project,
+                                      const QList<QPair<int, int>> &selection,
+                                      int selectedTrack, int selectedClip,
+                                      drift::TimeUs playheadUs, int dir)
+{
+    constexpr drift::TimeUs kEpsUs = 500;
+    QList<const drift::Clip *> clips;
+
+    auto collectPair = [&](int t, int c) {
+        if (t < 0 || t >= project.tracks().size())
+            return;
+        const drift::Track &tr = project.tracks().at(t);
+        if (c < 0 || c >= tr.clips.size())
+            return;
+        const drift::Clip &cl = tr.clips.at(c);
+        if (cl.enabled && cl.type == drift::ClipType::Video && !cl.path.isEmpty()
+            && !clips.contains(&cl)) {
+            clips.append(&cl);
+        }
+    };
+
+    for (const auto &pair : selection)
+        collectPair(pair.first, pair.second);
+    if (clips.isEmpty())
+        collectPair(selectedTrack, selectedClip);
+
+    if (clips.isEmpty()) {
+        for (const drift::Track &tr : project.tracks()) {
+            if (tr.type != drift::TrackType::Video || tr.hidden)
+                continue;
+            for (const drift::Clip &cl : tr.clips) {
+                if (cl.enabled && cl.type == drift::ClipType::Video && !cl.path.isEmpty())
+                    clips.append(&cl);
+            }
+        }
+    }
+
+    if (clips.isEmpty())
+        return playheadUs;
+
+    std::optional<drift::TimeUs> best;
+    auto consider = [&](drift::TimeUs tlUs) {
+        if (dir > 0) {
+            if (tlUs > playheadUs + kEpsUs && (!best || tlUs < *best))
+                best = tlUs;
+        } else {
+            if (tlUs < playheadUs - kEpsUs && (!best || tlUs > *best))
+                best = tlUs;
+        }
+    };
+
+    for (const drift::Clip *clip : clips) {
+        const auto gop = GopIndexStore::instance().ensureLoaded(clip->path);
+        if (!gop || !gop->ok || gop->gops.isEmpty())
+            continue;
+
+        if (gop->isIntraOnly) {
+            const drift::TimeUs lo = std::min(clip->srcIn, clip->srcOut);
+            const drift::TimeUs hi = std::max(clip->srcIn, clip->srcOut);
+            if (playheadUs >= clip->timelineStart && playheadUs <= clip->timelineEnd()) {
+                const drift::TimeUs curSrc = clip->timelineToSourceUs(playheadUs);
+                const drift::GopSearchDir searchDir =
+                    (dir > 0) ? (clip->reverse ? drift::GopSearchDir::Previous : drift::GopSearchDir::Next)
+                              : (clip->reverse ? drift::GopSearchDir::Next : drift::GopSearchDir::Previous);
+                if (const auto k = gop->nearestKeyframeUs(curSrc, searchDir, false)) {
+                    if (*k >= lo && *k <= hi)
+                        consider(clip->timelineStart + clip->sourceUsToClipLocalUs(*k));
+                }
+            } else {
+                const drift::TimeUs edgeSrc = (dir > 0)
+                    ? (clip->reverse ? clip->srcOut : clip->srcIn)
+                    : (clip->reverse ? clip->srcIn : clip->srcOut);
+                if (const auto k = gop->nearestKeyframeUs(edgeSrc, drift::GopSearchDir::Nearest, false)) {
+                    if (*k >= lo && *k <= hi)
+                        consider(clip->timelineStart + clip->sourceUsToClipLocalUs(*k));
+                }
+            }
+            continue;
+        }
+
+        const drift::TimeUs lo = std::min(clip->srcIn, clip->srcOut);
+        const drift::TimeUs hi = std::max(clip->srcIn, clip->srcOut);
+        auto it = std::lower_bound(gop->gops.cbegin(), gop->gops.cend(), lo,
+                                   [](const drift::GopSpan &g, drift::TimeUs val) {
+                                       return g.startPtsUs < val;
+                                   });
+        for (; it != gop->gops.cend() && it->startPtsUs <= hi; ++it) {
+            const drift::TimeUs tlUs = clip->timelineStart + clip->sourceUsToClipLocalUs(it->startPtsUs);
+            if (tlUs >= clip->timelineStart && tlUs <= clip->timelineEnd())
+                consider(tlUs);
+        }
+    }
+
+    return best.value_or(playheadUs);
+}
+
+} // namespace
+
+void AppController::goToNextKeyframe()
+{
+    const drift::TimeUs nextUs =
+        adjacentVideoKeyframeUs(m_project, m_selection, m_selectedTrack, m_selectedClip, m_playheadUs, 1);
+    if (nextUs != m_playheadUs) {
+        setPlayheadUs(nextUs);
+        emit playheadJumped();
+    }
+}
+
+void AppController::goToPreviousKeyframe()
+{
+    const drift::TimeUs prevUs =
+        adjacentVideoKeyframeUs(m_project, m_selection, m_selectedTrack, m_selectedClip, m_playheadUs, -1);
+    if (prevUs != m_playheadUs) {
+        setPlayheadUs(prevUs);
+        emit playheadJumped();
+    }
+}
+
 bool AppController::crossesEditPoint(double fromSeconds, double toSeconds) const
 {
     const drift::TimeUs from = drift::secondsToUs(std::min(fromSeconds, toSeconds));
@@ -2964,6 +3444,8 @@ void AppController::triggerAction(const QString &actionId)
     if (actionId == QStringLiteral("toggleLoop")) { toggleLoopWorkArea(); return; }
     if (actionId == QStringLiteral("previousEdit")) { goToPreviousEdit(); return; }
     if (actionId == QStringLiteral("nextEdit")) { goToNextEdit(); return; }
+    if (actionId == QStringLiteral("previousKeyframe")) { goToPreviousKeyframe(); return; }
+    if (actionId == QStringLiteral("nextKeyframe")) { goToNextKeyframe(); return; }
     if (actionId == QStringLiteral("stepBack")) { stepFrames(-1); return; }
     if (actionId == QStringLiteral("stepForward")) { stepFrames(1); return; }
     if (actionId == QStringLiteral("jumpBack")) { jumpSeconds(-1.0); return; }
@@ -3066,6 +3548,8 @@ void AppController::triggerAction(const QString &actionId)
     if (actionId == QStringLiteral("deleteBookmark")) { removeBookmarkNearPlayhead(); return; }
     if (actionId == QStringLiteral("deleteAllBookmarks")) { clearBookmarks(); return; }
     if (actionId == QStringLiteral("toggleSnapping")) { setSnapEnabled(!m_snapEnabled); return; }
+    if (actionId == QStringLiteral("toggleSnapToKeyframes")) { setSnapToKeyframes(!m_snapToKeyframes); return; }
+    if (actionId == QStringLiteral("toggleGopOverlay")) { m_preferences->setGopOverlayVisible(!m_preferences->gopOverlayVisible()); return; }
     if (actionId == QStringLiteral("toggleRipple")) { setRippleEnabled(!m_rippleEnabled); return; }
     if (actionId == QStringLiteral("toggleOverlap")) { setAllowClipOverlap(!m_allowClipOverlap); return; }
     if (actionId == QStringLiteral("toggleAutoSelect")) { m_preferences->setAutoSelectUnderPlayhead(!m_preferences->autoSelectUnderPlayhead()); return; }
@@ -3983,6 +4467,43 @@ QList<drift::TimeUs> AppController::extraSnapTargets() const
         if (m_project.hasWorkArea()) {
             targets.append(m_project.workAreaInUs());
             targets.append(m_project.workAreaOutUs());
+        }
+    }
+    if (m_snapToKeyframes) {
+        constexpr int kMaxKeyframeSnapTargets = 4000;
+        int added = 0;
+        for (const drift::Track &track : m_project.tracks()) {
+            if (track.type != drift::TrackType::Video || track.hidden)
+                continue;
+            for (const drift::Clip &clip : track.clips) {
+                if (!clip.enabled || clip.type != drift::ClipType::Video || clip.path.isEmpty())
+                    continue;
+                const auto gop = GopIndexStore::instance().peek(clip.path);
+                if (!gop) {
+                    GopIndexStore::instance().index(clip.path);
+                    continue;
+                }
+                if (!gop->ok || gop->isIntraOnly || gop->gops.isEmpty())
+                    continue;
+                const drift::TimeUs lo = std::min(clip.srcIn, clip.srcOut);
+                const drift::TimeUs hi = std::max(clip.srcIn, clip.srcOut);
+                auto it = std::lower_bound(gop->gops.cbegin(), gop->gops.cend(), lo,
+                                           [](const drift::GopSpan &g, drift::TimeUs val) {
+                                               return g.startPtsUs < val;
+                                           });
+                for (; it != gop->gops.cend() && it->startPtsUs <= hi; ++it) {
+                    const drift::TimeUs tlUs = clip.timelineStart + clip.sourceUsToClipLocalUs(it->startPtsUs);
+                    if (tlUs >= clip.timelineStart && tlUs <= clip.timelineEnd()) {
+                        targets.append(tlUs);
+                        if (++added >= kMaxKeyframeSnapTargets)
+                            break;
+                    }
+                }
+                if (added >= kMaxKeyframeSnapTargets)
+                    break;
+            }
+            if (added >= kMaxKeyframeSnapTargets)
+                break;
         }
     }
     return targets;

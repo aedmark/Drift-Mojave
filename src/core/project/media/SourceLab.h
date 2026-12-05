@@ -32,6 +32,15 @@ struct SourceMarker
     QString note;
 };
 
+struct MediaChapter
+{
+    TimeUs startUs = 0;
+    TimeUs endUs = 0;
+    QString title;
+
+    bool operator==(const MediaChapter &) const = default;
+};
+
 inline QJsonObject toJson(const SourceRange &range)
 {
     QJsonObject object{
@@ -81,6 +90,26 @@ inline SourceMarker sourceMarkerFromJson(const QJsonObject &object)
     marker.name = object.value(QStringLiteral("name")).toString();
     marker.note = object.value(QStringLiteral("note")).toString();
     return marker;
+}
+
+inline QJsonObject toJson(const MediaChapter &chapter)
+{
+    QJsonObject object{
+        {QStringLiteral("startUs"), static_cast<double>(chapter.startUs)},
+        {QStringLiteral("endUs"), static_cast<double>(chapter.endUs)},
+    };
+    if (!chapter.title.isEmpty())
+        object.insert(QStringLiteral("title"), chapter.title);
+    return object;
+}
+
+inline MediaChapter mediaChapterFromJson(const QJsonObject &object)
+{
+    MediaChapter chapter;
+    chapter.startUs = static_cast<TimeUs>(object.value(QStringLiteral("startUs")).toDouble());
+    chapter.endUs = static_cast<TimeUs>(object.value(QStringLiteral("endUs")).toDouble());
+    chapter.title = object.value(QStringLiteral("title")).toString();
+    return chapter;
 }
 
 // Where source time `t` of a file lands in a render of [trimIn, ...) played at `speed`, clamped

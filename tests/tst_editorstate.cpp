@@ -418,6 +418,7 @@ private slots:
     void velocityEnvelopeEditorStateActionsAndUndo();
     void splitPreviewVideoComparisonWipeActionsAndRendering();
     void vegasAutoRippleModesAndRippleDelete();
+    void rippleDeleteNonContiguousMultiTrackAllModes();
     void vegasMultiTakeManagementAndCycling();
     void vegasEventGroupingAndIgnoreGrouping();
     void customFadeCurveSessionApplyAndCancel();
@@ -654,6 +655,7 @@ private slots:
     void tier6VideoScopesEnvelopeCurvesMediaSweepAndConsolidation();
     void convertToProResNeverTouchesExistingFiles();
     void loadVegasProjectViaInterchange();
+    void gopKeyframeSnappingAndNavigation();
 };
 
 // A file dragged in from the file manager has no bin row yet, so the timeline's drop preview
@@ -19337,6 +19339,123 @@ void EditorStateTest::rippleDeleteClosesALaterGroupAfterARefusal()
     QCOMPARE(clipWithId(*state.project(), QStringLiteral("after"))->timelineStart, drift::secondsToUs(2.0));
 }
 
+void EditorStateTest::rippleDeleteNonContiguousMultiTrackAllModes()
+{
+    AssetLibrary library;
+    AppController state(&library);
+
+    const auto buildFixture = [&state]() {
+        state.project()->tracks().clear();
+        state.project()->bookmarks().clear();
+        state.project()->regions().clear();
+
+        auto mkClip = [](const QString &id, double startS, double durS) {
+            drift::Clip c;
+            c.id = id;
+            c.name = id;
+            c.type = drift::ClipType::Video;
+            c.timelineStart = drift::secondsToUs(startS);
+            c.timelineDuration = drift::secondsToUs(durS);
+            c.srcOut = drift::secondsToUs(durS);
+            return c;
+        };
+
+        drift::Track v1{.id = QStringLiteral("v1"), .type = drift::TrackType::Video};
+        v1.clips = {
+            mkClip(QStringLiteral("c0"), 0.0, 2.0), // deleted
+            mkClip(QStringLiteral("c1"), 2.0, 3.0), // kept
+            mkClip(QStringLiteral("c2"), 5.0, 2.0), // deleted
+            mkClip(QStringLiteral("c3"), 7.0, 3.0), // trailing kept
+        };
+
+        drift::Track v2{.id = QStringLiteral("v2"), .type = drift::TrackType::Video};
+        v2.clips = {
+            mkClip(QStringLiteral("v2_0"), 0.0, 2.0),   // also deleted (same [0..2) overlap!)
+            mkClip(QStringLiteral("v2_end"), 8.0, 2.0), // trailing on V2
+        };
+
+        drift::Track v3{.id = QStringLiteral("v3"), .type = drift::TrackType::Video};
+        v3.clips = {
+            mkClip(QStringLiteral("v3_end"), 8.0, 2.0), // untouched track
+        };
+
+        state.project()->tracks() = {v1, v2, v3};
+        state.project()->bookmarks() = {
+            {drift::secondsToUs(1.0), QStringLiteral("Inside0")},
+            {drift::secondsToUs(3.0), QStringLiteral("Mid")},
+            {drift::secondsToUs(6.0), QStringLiteral("Inside2")},
+            {drift::secondsToUs(8.0), QStringLiteral("End")},
+        };
+        state.project()->regions() = {
+            {QStringLiteral("r_mid"), drift::secondsToUs(2.5), drift::secondsToUs(4.0), QStringLiteral("MidReg")},
+            {QStringLiteral("r_in"), drift::secondsToUs(5.2), drift::secondsToUs(6.5), QStringLiteral("InGap")},
+            {QStringLiteral("r_end"), drift::secondsToUs(7.5), drift::secondsToUs(9.5), QStringLiteral("TrailReg")},
+        };
+        state.setRippleEnabled(true);
+    };
+
+    const auto selectNonContiguous = [&state]() {
+        state.selectClip(0, 0);    // c0 [0..2)
+        state.addToSelection(0, 2); // c2 [5..7)
+        state.addToSelection(1, 0); // v2_0 [0..2)
+    };
+
+    // 1. AffectedTracks: V1 closes both gaps; V2 closes [0..2); V3, bookmarks, regions stay put.
+    buildFixture();
+    state.setRippleMode(drift::RippleMode::AffectedTracks);
+    selectNonContiguous();
+    state.deleteSelectedClip();
+
+    QCOMPARE(clipWithId(*state.project(), QStringLiteral("c1"))->timelineStart, drift::secondsToUs(0.0));
+    QCOMPARE(clipWithId(*state.project(), QStringLiteral("c3"))->timelineStart, drift::secondsToUs(3.0));
+    QCOMPARE(clipWithId(*state.project(), QStringLiteral("v2_end"))->timelineStart, drift::secondsToUs(6.0));
+    QCOMPARE(clipWithId(*state.project(), QStringLiteral("v3_end"))->timelineStart, drift::secondsToUs(8.0));
+    QCOMPARE(state.project()->regions().size(), 3);
+    QCOMPARE(state.project()->bookmarks().at(3).timeUs, drift::secondsToUs(8.0));
+
+    state.undo();
+    QCOMPARE(clipWithId(*state.project(), QStringLiteral("c3"))->timelineStart, drift::secondsToUs(7.0));
+    QCOMPARE(state.project()->tracks().at(0).clips.size(), 4);
+
+    // 2. AffectedTracksMarkersRegions: regions & bookmarks shift by merged union (-2s/-4s, NEVER double -6s!), V3 stays at 8s.
+    buildFixture();
+    state.setRippleMode(drift::RippleMode::AffectedTracksMarkersRegions);
+    selectNonContiguous();
+    state.deleteSelectedClip();
+
+    QCOMPARE(clipWithId(*state.project(), QStringLiteral("c3"))->timelineStart, drift::secondsToUs(3.0));
+    QCOMPARE(clipWithId(*state.project(), QStringLiteral("v3_end"))->timelineStart, drift::secondsToUs(8.0));
+    QCOMPARE(state.project()->regions().size(), 2); // r_in completely inside [5..7) was removed
+    QCOMPARE(state.project()->regions().at(0).id, QStringLiteral("r_mid"));
+    QCOMPARE(state.project()->regions().at(0).startUs, drift::secondsToUs(0.5));
+    QCOMPARE(state.project()->regions().at(0).endUs, drift::secondsToUs(2.0));
+    QCOMPARE(state.project()->regions().at(1).id, QStringLiteral("r_end"));
+    QCOMPARE(state.project()->regions().at(1).startUs, drift::secondsToUs(3.5));
+    QCOMPARE(state.project()->regions().at(1).endUs, drift::secondsToUs(5.5));
+    QCOMPARE(state.project()->bookmarks().at(1).timeUs, drift::secondsToUs(1.0)); // 3s -> 1s
+    QCOMPARE(state.project()->bookmarks().at(3).timeUs, drift::secondsToUs(4.0)); // 8s -> 4s
+
+    state.undo();
+    QCOMPARE(state.project()->regions().size(), 3);
+    QCOMPARE(state.project()->regions().at(2).startUs, drift::secondsToUs(7.5));
+    QCOMPARE(state.project()->bookmarks().at(3).timeUs, drift::secondsToUs(8.0));
+
+    // 3. AllTracksMarkersRegions: V3 also shifts cleanly by merged -4s (8s -> 4s), and undo restores in one step.
+    buildFixture();
+    state.setRippleMode(drift::RippleMode::AllTracksMarkersRegions);
+    selectNonContiguous();
+    state.deleteSelectedClip();
+
+    QCOMPARE(clipWithId(*state.project(), QStringLiteral("v3_end"))->timelineStart, drift::secondsToUs(4.0));
+    QCOMPARE(state.project()->regions().size(), 2);
+    QCOMPARE(state.project()->regions().at(1).startUs, drift::secondsToUs(3.5));
+    QCOMPARE(state.project()->bookmarks().at(3).timeUs, drift::secondsToUs(4.0));
+
+    state.undo();
+    QCOMPARE(clipWithId(*state.project(), QStringLiteral("v3_end"))->timelineStart, drift::secondsToUs(8.0));
+    QCOMPARE(state.project()->regions().size(), 3);
+}
+
 // #249: a fixed 150 ms pull was under a pixel when zoomed out, so snapping looked switched off.
 void EditorStateTest::snapRadiusFollowsZoom()
 {
@@ -20763,6 +20882,8 @@ void EditorStateTest::trackerShortcutsAreRegistered()
 
     AssetLibrary library;
     AppController state(&library);
+    // Test tracking-vs-global conflict under the Drift Classic preset (VEGAS default binds 'T' to nextTake).
+    QVERIFY(state.applyKeymapPreset(QStringLiteral("drift")));
     QCOMPARE(state.shortcutFor(QStringLiteral("tracking.trackForward")), QStringLiteral("Ctrl+T"));
     QCOMPARE(state.shortcutFor(QStringLiteral("tracking.trackBackward")), QStringLiteral("Ctrl+Shift+T"));
     QCOMPARE(state.shortcutFor(QStringLiteral("tracking.trackFrameForward")), QStringLiteral("Ctrl+Shift+Right"));
@@ -23900,6 +24021,87 @@ void EditorStateTest::loadVegasProjectViaInterchange()
     QVERIFY(imported.at(0).at(0).toBool());
     QVERIFY(state.tracks().size() >= 1);
     QVERIFY(!state.project()->assets().isEmpty());
+}
+
+void EditorStateTest::gopKeyframeSnappingAndNavigation()
+{
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty())
+        QSKIP("ffmpeg not available to generate a long-GOP clip");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString videoPath = dir.filePath(QStringLiteral("long_gop_24fps.mp4"));
+    QProcess proc;
+    proc.start(ffmpeg,
+               {QStringLiteral("-y"), QStringLiteral("-f"), QStringLiteral("lavfi"),
+                QStringLiteral("-i"), QStringLiteral("testsrc=size=64x64:rate=24:duration=2.0"),
+                QStringLiteral("-c:v"), QStringLiteral("libx264"),
+                QStringLiteral("-g"), QStringLiteral("12"),
+                QStringLiteral("-keyint_min"), QStringLiteral("12"),
+                QStringLiteral("-sc_threshold"), QStringLiteral("0"),
+                QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+                videoPath});
+    QVERIFY(proc.waitForFinished(30000));
+    if (proc.exitCode() != 0)
+        QSKIP("libx264 encode failed in ffmpeg");
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::Project &project = *state.project();
+    project.resetToDefaultTimeline();
+
+    drift::MediaAsset asset;
+    asset.id = QStringLiteral("vid-gop");
+    asset.name = QStringLiteral("long_gop_24fps.mp4");
+    asset.path = videoPath;
+    asset.kind = drift::MediaKind::Video;
+    asset.durationUs = 2'000'000;
+    asset.fps = 24.0;
+    asset.width = 64;
+    asset.height = 64;
+    project.assets().insert(asset.id, asset);
+    project.assetOrder().append(asset.id);
+
+    drift::Clip clip;
+    clip.id = QStringLiteral("clip-gop");
+    clip.assetId = asset.id;
+    clip.path = videoPath;
+    clip.type = drift::ClipType::Video;
+    clip.timelineStart = 1'000'000; // 1.0s on timeline
+    clip.srcIn = 0;
+    clip.srcOut = 2'000'000;
+    clip.timelineDuration = 2'000'000;
+    project.tracks()[0].clips.append(clip);
+    state.selectClip(0, 0);
+
+    // Build GOP index synchronously and verify clipGopInfo.
+    const QVariantMap info = state.clipGopInfo(clip.id);
+    QVERIFY2(info.value(QStringLiteral("ok")).toBool(), qPrintable(info.value(QStringLiteral("error")).toString()));
+    QVERIFY(info.value(QStringLiteral("gopCount")).toInt() >= 4);
+    QVERIFY(info.value(QStringLiteral("inCutSafe")).toBool());
+
+    // Step forward through keyframes: 1.0s -> 1.5s -> 2.0s -> 2.5s.
+    state.setPlayheadSeconds(1.0);
+    state.goToNextKeyframe();
+    QVERIFY2(std::abs(state.playheadSeconds() - 1.5) < 0.05, qPrintable(QString::number(state.playheadSeconds())));
+    state.goToNextKeyframe();
+    QVERIFY2(std::abs(state.playheadSeconds() - 2.0) < 0.05, qPrintable(QString::number(state.playheadSeconds())));
+    state.goToPreviousKeyframe();
+    QVERIFY2(std::abs(state.playheadSeconds() - 1.5) < 0.05, qPrintable(QString::number(state.playheadSeconds())));
+
+    // Keyframe snapping: move playhead away so snapTime isn't snapping to playhead,
+    // then verify disabled does not pull 1.52s to 1.50s while enabled does.
+    state.setPlayheadSeconds(0.0);
+    state.setSnapEnabled(true);
+    state.setSnapToEvents(false);
+    state.setSnapToMarkers(false);
+    state.setSnapToGrid(false);
+    state.setSnapToKeyframes(false);
+    QVERIFY(std::abs(state.snapTime(1.52) - 1.52) < 1e-4);
+
+    state.setSnapToKeyframes(true);
+    QVERIFY2(std::abs(state.snapTime(1.52) - 1.5) < 0.05, qPrintable(QString::number(state.snapTime(1.52))));
 }
 
 QTEST_MAIN(EditorStateTest)

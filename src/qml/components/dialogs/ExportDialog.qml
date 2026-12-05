@@ -24,7 +24,10 @@ ThemedDialog {
     acceptText: qsTr("Export")
     preferredWidth: Theme.dialogWidthLg
 
-    property string exportMode: "video" // "video" | "audio" | "gif"
+    property string exportMode: "video" // "video" | "audio" | "gif" | "lossless"
+    property string keyframeCutMode: "previous"
+    property var losslessPlan: ({})
+    property var smartRenderPlan: ({})
     property string scaleId: "source"
     property int targetHeight: 0
     property int videoBitrateKbps: 12000
@@ -78,6 +81,61 @@ ThemedDialog {
     readonly property bool audioLossless: !!(currentAudioCodec && currentAudioCodec.lossless)
     readonly property bool isAudioOnly: exportMode === "audio"
     readonly property bool isGifExport: exportMode === "gif"
+    readonly property bool isLosslessExport: exportMode === "lossless"
+    readonly property bool videoCodecSmartRenderCapable: exportMode === "video"
+        && (videoCodecId.indexOf("h264") === 0 || videoCodecId.indexOf("h265") === 0
+            || videoCodecId.indexOf("hevc") === 0 || videoCodecId === "prores")
+    readonly property int currentBatchCount: {
+        void(EditorState.regions)
+        void(EditorState.bookmarks)
+        void(EditorState.selectionRevision)
+        void(EditorState.scenes.list)
+        return EditorState.batchSourceCount(batchSourceMode)
+    }
+    showAccept: !isLosslessExport || (batchRenderRegions && currentBatchCount > 0) || !!(losslessPlan && losslessPlan.eligible)
+
+    function refreshLosslessPlan() {
+        losslessPlan = EditorState.analyzeLosslessStreamCopy(buildSettings())
+    }
+
+    function refreshSmartRenderPlan() {
+        if (!videoCodecSmartRenderCapable) {
+            smartRenderPlan = ({})
+            return
+        }
+        smartRenderPlan = EditorState.analyzeSmartRenderPlan(buildSettings())
+    }
+
+    onExportWorkAreaOnlyChanged: {
+        if (isLosslessExport)
+            refreshLosslessPlan()
+        else if (root.opened && exportMode === "video")
+            refreshSmartRenderPlan()
+    }
+    onExportModeChanged: {
+        if (root.opened && exportMode === "video")
+            refreshSmartRenderPlan()
+    }
+    onVideoCodecIdChanged: {
+        if (root.opened && exportMode === "video")
+            refreshSmartRenderPlan()
+    }
+    onTargetHeightChanged: {
+        if (root.opened && exportMode === "video")
+            refreshSmartRenderPlan()
+    }
+    onFpsNumChanged: {
+        if (root.opened && exportMode === "video")
+            refreshSmartRenderPlan()
+    }
+    onFpsDenChanged: {
+        if (root.opened && exportMode === "video")
+            refreshSmartRenderPlan()
+    }
+    onSmartRenderChanged: {
+        if (root.opened && exportMode === "video")
+            refreshSmartRenderPlan()
+    }
 
     function codecById(list, id) {
         for (var i = 0; i < list.length; ++i) {
@@ -201,7 +259,22 @@ ThemedDialog {
             exportWorkAreaOnly = true
     }
 
-    function openDialog() {
+    function openBatchDialog(sourceMode) {
+        openDialog(false)
+        batchSourceMode = (sourceMode && sourceMode.length > 0) ? sourceMode : "regions"
+        batchRenderRegions = true
+        for (let i = 0; i < batchSources.length; ++i) {
+            if (batchSources[i].id === batchSourceMode) {
+                batchFilenameTemplate = "{Project}_" + batchSources[i].token + "_{Index}.{ext}"
+                if (typeof batchSourceCombo !== "undefined")
+                    batchSourceCombo.currentIndex = i
+                break
+            }
+        }
+        open()
+    }
+
+    function openDialog(forceWorkArea) {
         videoCodecs = EditorState.exportVideoCodecs()
         audioCodecs = EditorState.exportAudioCodecs()
         scaleOptions = EditorState.exportScaleOptions()
@@ -211,12 +284,17 @@ ThemedDialog {
         var remembered = EditorState.lastExportSettings()
         var hasRemembered = !!(remembered
                                && (remembered.scaleId || remembered.videoCodecId
-                                   || remembered.audioCodecId || remembered.gifExport))
+                                   || remembered.audioCodecId || remembered.gifExport
+                                   || remembered.streamCopy))
         var src = hasRemembered ? remembered : defaults
 
-        // Always open on Video unless the last export was audio-only or GIF.
-        exportMode = hasRemembered && src.gifExport ? "gif"
+        // Always open on Video unless the last export was audio-only, GIF, or Lossless.
+        exportMode = hasRemembered && src.streamCopy ? "lossless"
+                : hasRemembered && src.gifExport ? "gif"
                 : hasRemembered && src.audioOnly ? "audio" : "video"
+        keyframeCutMode = (src.keyframeCutMode !== undefined && src.keyframeCutMode !== null && src.keyframeCutMode !== "")
+                ? String(src.keyframeCutMode)
+                : "previous"
         videoCodecId = firstAvailableId(videoCodecs, src.videoCodecId || defaults.videoCodecId || "h264")
         audioCodecId = firstAvailableId(audioCodecs, src.audioCodecId || defaults.audioCodecId || "aac")
         rateControl = src.rateControl || defaults.rateControl || "crf"
@@ -255,7 +333,7 @@ ThemedDialog {
         normalizeLoudness = (src.normalizeLoudness === true)
         targetLufs = (src.targetLufs !== undefined && src.targetLufs !== null) ? Number(src.targetLufs) : -14.0
         exportWorkAreaOnly = EditorState.workAreaActive
-                && (remembered.exportWorkAreaOnly === true)
+                && (forceWorkArea === true || remembered.exportWorkAreaOnly === true)
 
         var meta = EditorState.projectFile.projectMetadata || {}
         tagTitleField.text = meta.title || EditorState.projectFile.projectName || ""
@@ -295,6 +373,10 @@ ThemedDialog {
             applyVideoCodecDefaults(codecById(videoCodecs, videoCodecId))
         refreshCodecMeta()
         syncComboIndices()
+        if (exportMode === "lossless")
+            refreshLosslessPlan()
+        else if (exportMode === "video")
+            refreshSmartRenderPlan()
         open()
     }
 
@@ -343,9 +425,12 @@ ThemedDialog {
             "audioBitrateKbps": audioBitrateKbps,
             "audioOnly": isAudioOnly,
             "gifExport": isGifExport,
+            "streamCopy": isLosslessExport,
+            "keyframeCutMode": keyframeCutMode,
             "exportWorkAreaOnly": exportWorkAreaOnly && EditorState.workAreaActive,
             "bakes": useBakes ? "all" : "none",
             "smartRender": smartRender,
+            "losslessFallback": batchLosslessFallback,
             "normalizeLoudness": normalizeLoudness,
             "targetLufs": targetLufs
         }
@@ -367,7 +452,12 @@ ThemedDialog {
     }
 
     onAccepted: {
-        if (useBakes && !isAudioOnly && !isGifExport) {
+        if (isLosslessExport && !(batchRenderRegions && currentBatchCount > 0)) {
+            refreshLosslessPlan()
+            if (!(losslessPlan && losslessPlan.eligible))
+                return
+        }
+        if (useBakes && !isAudioOnly && !isGifExport && !isLosslessExport) {
             const wholeRange = !(exportWorkAreaOnly && EditorState.workAreaActive)
             staleBakes = EditorState.bakes.staleBakesIn(
                 wholeRange ? 0 : EditorState.workAreaInSeconds,
@@ -381,16 +471,26 @@ ThemedDialog {
     }
 
     property bool batchRenderRegions: false
+    property string batchSourceMode: "regions" // "regions" | "bookmarks" | "selection" | "scenes"
+    property bool batchLosslessFallback: true
     property string batchFilenameTemplate: "{Project}_{Region}_{Index}.{ext}"
+    readonly property var batchSources: [
+        { id: "regions", name: qsTr("Timeline Regions (%1)").arg(EditorState.batchSourceCount("regions")), token: "{Region}" },
+        { id: "bookmarks", name: qsTr("Chapters / Bookmarks (%1)").arg(EditorState.batchSourceCount("bookmarks")), token: "{Chapter}" },
+        { id: "selection", name: qsTr("Selected Clips (%1)").arg(EditorState.batchSourceCount("selection")), token: "{Clip}" },
+        { id: "scenes", name: qsTr("Detected Scenes (%1)").arg(EditorState.batchSourceCount("scenes")), token: "{Scene}" }
+    ]
 
     function pickOutput(bakeMode) {
-        var container = isGifExport ? "gif"
+        var container = isLosslessExport
+                ? ((losslessPlan && losslessPlan.container) ? losslessPlan.container : "mkv")
+                : isGifExport ? "gif"
                 : isAudioOnly
                   ? EditorState.exportPreferredAudioOnlyContainer(audioCodecId)
                   : EditorState.exportPreferredContainer(videoCodecId, audioCodecId)
         var filters = EditorState.exportSaveFilters(container, isAudioOnly)
         var suffix = EditorState.exportDefaultSuffix(container, isAudioOnly)
-        if (batchRenderRegions && EditorState.regions.length > 0) {
+        if (batchRenderRegions && currentBatchCount > 0) {
             if (!FileDialogs.supportsDirectoryPicker()) {
                 Toasts.warning(qsTr("Folder picker is unavailable on this platform."))
                 return ""
@@ -399,19 +499,20 @@ ThemedDialog {
             var startDir = folder.length > 0
                     ? (folder.startsWith("/") ? "file://" : "file:///") + folder.replace(/\\/g, "/")
                     : ""
-            var dirUrl = FileDialogs.openDirectory(qsTr("Choose folder for Batch Region Render"), startDir)
+            var dirUrl = FileDialogs.openDirectory(qsTr("Choose folder for Batch Export"), startDir)
             if (dirUrl != "") {
                 const batchSettings = buildSettings()
                 batchSettings.bakes = useBakes ? (bakeMode || "all") : "none"
                 batchSettings.exportWorkAreaOnly = false
-                if (EditorState.batchExportRegions(dirUrl, batchFilenameTemplate, [], batchSettings))
-                    Toasts.info(qsTr("Batch region render started…"))
+                if (EditorState.batchExport(batchSourceMode, dirUrl, batchFilenameTemplate, [], batchSettings))
+                    Toasts.info(qsTr("Batch export started…"))
             } else {
-                Toasts.info(qsTr("Batch render cancelled."))
+                Toasts.info(qsTr("Batch export cancelled."))
             }
             return ""
         }
-        var dialogTitle = isGifExport ? qsTr("Export GIF")
+        var dialogTitle = isLosslessExport ? qsTr("Lossless Stream Copy Export")
+                : isGifExport ? qsTr("Export GIF")
                 : isAudioOnly ? qsTr("Export Audio") : qsTr("Export Video")
         // SAF offers no overwrite, so a repeated default name would only ever pick up " (1)".
         var suggestedName = Qt.platform.os === "android"
@@ -552,12 +653,11 @@ ThemedDialog {
                     spacing: Theme.spacingSm
 
                     ThemedCheckBox {
-                        text: EditorState.regions.length > 0
-                              ? qsTr("Batch render all regions (%1)").arg(EditorState.regions.length)
-                              : qsTr("Batch render by regions (no regions yet)")
-                        enabled: EditorState.regions.length > 0
-                        checked: root.batchRenderRegions && EditorState.regions.length > 0
-                        tooltip: qsTr("Export one file per timeline region using the filename template below")
+                        text: root.currentBatchCount > 0
+                              ? qsTr("Batch export segments (%1)").arg(root.currentBatchCount)
+                              : qsTr("Batch export segments")
+                        checked: root.batchRenderRegions
+                        tooltip: qsTr("Export one file per region, chapter, selected clip, or detected scene using the template below")
                         onToggled: root.batchRenderRegions = checked
                     }
 
@@ -571,26 +671,62 @@ ThemedDialog {
 
                 Column {
                     width: parent.width
-                    visible: root.batchRenderRegions && EditorState.regions.length > 0
+                    visible: root.batchRenderRegions
                     spacing: Theme.spacingXs
+
+                    ThemedComboBox {
+                        id: batchSourceCombo
+                        width: parent.width
+                        model: root.batchSources
+                        textRole: "name"
+                        currentIndex: {
+                            for (let i = 0; i < root.batchSources.length; ++i) {
+                                if (root.batchSources[i].id === root.batchSourceMode)
+                                    return i
+                            }
+                            return 0
+                        }
+                        onActivated: (idx) => {
+                            if (idx >= 0 && idx < root.batchSources.length) {
+                                root.batchSourceMode = root.batchSources[idx].id
+                                if (root.batchFilenameTemplate.indexOf("{Region}") >= 0
+                                        || root.batchFilenameTemplate.indexOf("{Chapter}") >= 0
+                                        || root.batchFilenameTemplate.indexOf("{Clip}") >= 0
+                                        || root.batchFilenameTemplate.indexOf("{Scene}") >= 0) {
+                                    root.batchFilenameTemplate = "{Project}_" + root.batchSources[idx].token + "_{Index}.{ext}"
+                                }
+                            }
+                        }
+                    }
 
                     ThemedTextField {
                         width: parent.width
                         text: root.batchFilenameTemplate
-                        placeholderText: "{Project}_{Region}_{Index}.{ext}"
+                        placeholderText: "{Project}_{Chapter}_{Index}.{ext}"
                         onTextEdited: root.batchFilenameTemplate = text
+                    }
+
+                    ThemedCheckBox {
+                        width: parent.width
+                        visible: root.isLosslessExport
+                        text: qsTr("Auto-fallback to Smart Render if a segment cannot stream-copy")
+                        checked: root.batchLosslessFallback
+                        onToggled: root.batchLosslessFallback = checked
                     }
 
                     Text {
                         width: parent.width
-                        readonly property string previewExt: root.isGifExport ? "gif"
+                        readonly property string previewExt: root.isLosslessExport
+                            ? ((root.losslessPlan && root.losslessPlan.container) ? root.losslessPlan.container : "mkv")
+                            : root.isGifExport ? "gif"
                             : (root.isAudioOnly
                                ? EditorState.exportDefaultSuffix(EditorState.exportPreferredAudioOnlyContainer(root.audioCodecId), true)
                                : EditorState.exportDefaultSuffix(EditorState.exportPreferredContainer(root.videoCodecId, root.audioCodecId), false))
+                        readonly property string sampleLabel: EditorState.batchDefaultLabel(root.batchSourceMode) || qsTr("Segment")
                         text: qsTr("Preview: %1").arg(
                             EditorState.previewBatchRegionFilename(
                                 root.batchFilenameTemplate,
-                                EditorState.regions.length > 0 ? EditorState.regions[0].label : qsTr("Intro"),
+                                sampleLabel,
                                 1,
                                 previewExt))
                         color: Theme.c.foregroundMuted !== undefined ? Theme.c.foregroundMuted : "#A0A0AA"
@@ -610,22 +746,90 @@ ThemedDialog {
                 onToggled: root.useBakes = checked
             }
 
-            ThemedCheckBox {
+            Column {
                 width: parent.width
-                visible: root.exportMode === "video" && root.videoCodecId === "prores"
-                readonly property int eligibleCount: visible
-                    ? EditorState.analyzeSmartRenderSegments({
-                          "videoCodecId": root.videoCodecId,
-                          "targetHeight": root.targetHeight,
-                          "fpsNum": root.fpsNum,
-                          "fpsDen": root.fpsDen,
-                          "smartRender": true
-                      }).length
-                    : 0
-                text: qsTr("Smart Render (ProRes 422 pass-through — %1 eligible segment(s))").arg(eligibleCount)
-                checked: root.smartRender
-                tooltip: qsTr("Copy unmodified Apple ProRes 422 segments without re-encoding")
-                onToggled: root.smartRender = checked
+                spacing: Theme.spacingXs
+                visible: root.videoCodecSmartRenderCapable
+
+                ThemedCheckBox {
+                    width: parent.width
+                    text: qsTr("Smart Render — copy untouched GOPs without re-encoding")
+                    checked: root.smartRender
+                    tooltip: qsTr("Stream-copy untouched interior H.264/HEVC GOPs or ProRes segments and re-encode only partial boundary GOPs and modified spans")
+                    onToggled: root.smartRender = checked
+                }
+
+                Rectangle {
+                    width: parent.width
+                    visible: root.smartRender
+                    radius: Theme.radiusSm
+                    color: Theme.bgElevated
+                    border.color: (root.smartRenderPlan && root.smartRenderPlan.eligible)
+                                      ? Qt.rgba(34 / 255, 197 / 255, 94 / 255, 0.35)
+                                      : Theme.borderSubtle
+                    border.width: 1
+                    implicitHeight: smartRenderCol.implicitHeight + Theme.spacingSm * 2
+
+                    Column {
+                        id: smartRenderCol
+                        anchors.fill: parent
+                        anchors.margins: Theme.spacingSm
+                        spacing: Theme.spacingXs
+
+                        readonly property bool eligible: !!(root.smartRenderPlan && root.smartRenderPlan.eligible)
+                        readonly property bool isLongGop: !!(root.smartRenderPlan && root.smartRenderPlan.isLongGop)
+                        readonly property real copiedPct: eligible
+                            ? Math.max(0, Math.min(100, Number(root.smartRenderPlan.copiedPercent || 0)))
+                            : 0
+                        readonly property real reencPct: Math.max(0, 100 - copiedPct)
+
+                        Rectangle {
+                            width: parent.width
+                            height: 6
+                            radius: 3
+                            color: Qt.rgba(245 / 255, 158 / 255, 11 / 255, 0.65)
+                            visible: smartRenderCol.eligible
+
+                            Rectangle {
+                                height: parent.height
+                                width: Math.round(parent.width * smartRenderCol.copiedPct / 100.0)
+                                radius: 3
+                                color: "#22C55E"
+                            }
+                        }
+
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: Theme.fontSizeSm
+                            color: smartRenderCol.eligible ? Theme.textPrimary : Theme.textMuted
+                            text: smartRenderCol.eligible
+                                ? (smartRenderCol.isLongGop
+                                   ? qsTr("%1% stream-copied (%2 GOP(s)) · %3% re-encoded (%4 boundary GOP(s))")
+                                         .arg(Math.round(smartRenderCol.copiedPct))
+                                         .arg(root.smartRenderPlan.copiedGopCount || 0)
+                                         .arg(Math.round(smartRenderCol.reencPct))
+                                         .arg(root.smartRenderPlan.reencodedBoundaryGopCount || 0)
+                                   : qsTr("%1% ProRes pass-through (%2 segment(s)) · %3% rendered")
+                                         .arg(Math.round(smartRenderCol.copiedPct))
+                                         .arg(root.smartRenderPlan.copiedSegmentCount || 0)
+                                         .arg(Math.round(smartRenderCol.reencPct)))
+                                : qsTr("No eligible untouched GOPs — full re-encode will be used")
+                        }
+
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: Theme.fontSizeXs
+                            color: Theme.textSecondary
+                            visible: !!(root.smartRenderPlan && root.smartRenderPlan.usesSoftwareBoundaryEncoder)
+                            text: (root.smartRenderPlan && root.smartRenderPlan.warnings
+                                   && root.smartRenderPlan.warnings.length > 0)
+                                      ? root.smartRenderPlan.warnings[0]
+                                      : ""
+                        }
+                    }
+                }
             }
 
             ThemedButton {
@@ -651,7 +855,7 @@ ThemedDialog {
 
             Column {
                 width: parent.width
-                visible: !root.isGifExport
+                visible: !root.isGifExport && !root.isLosslessExport
                 spacing: Theme.spacingXs
 
                 ThemedCheckBox {
@@ -686,6 +890,11 @@ ThemedDialog {
                 dialog: root
             }
 
+            ExportDialogLosslessSection {
+                id: losslessSection
+                dialog: root
+            }
+
             ExportDialogGifSection {
                 id: gifSection
                 dialog: root
@@ -698,10 +907,12 @@ ThemedDialog {
 
             Row {
                 width: parent.width
+                visible: !root.isLosslessExport || EditorState.formatYouTubeChapters().length > 0
                 spacing: Theme.spacingMd
 
                 ThemedComboBox {
                     id: deliveryPresetCombo
+                    visible: !root.isLosslessExport
                     width: 240
                     implicitHeight: Theme.controlHeightSm
                     readonly property var presets: EditorState.deliveryPresets()
@@ -745,10 +956,12 @@ ThemedDialog {
 
                 ThemedButton {
                     variant: "secondary"
-                    text: qsTr("Add to Render Queue…")
+                    text: qsTr("Queue Single Output…")
                     enabled: !EditorState.renderQueueRunning
                     onClicked: {
-                        var container = root.isGifExport ? "gif"
+                        var container = root.isLosslessExport
+                                ? ((root.losslessPlan && root.losslessPlan.container) ? root.losslessPlan.container : "mkv")
+                                : root.isGifExport ? "gif"
                                 : root.isAudioOnly
                                   ? EditorState.exportPreferredAudioOnlyContainer(root.audioCodecId)
                                   : EditorState.exportPreferredContainer(root.videoCodecId, root.audioCodecId)
@@ -761,6 +974,25 @@ ThemedDialog {
                             const s = root.buildSettings()
                             s.bakes = root.useBakes ? "all" : "none"
                             EditorState.enqueueRenderJob(EditorState.projectFile.projectName, url, s, "")
+                        }
+                    }
+                }
+
+                ThemedButton {
+                    visible: root.batchRenderRegions && root.currentBatchCount > 0
+                    variant: "secondary"
+                    text: qsTr("Queue Batch (%1)…").arg(root.currentBatchCount)
+                    enabled: !EditorState.renderQueueRunning
+                    onClicked: {
+                        var folder = EditorState.lastExportFolder()
+                        var startDir = folder.length > 0
+                                ? (folder.startsWith("/") ? "file://" : "file:///") + folder.replace(/\\/g, "/")
+                                : ""
+                        var dirUrl = FileDialogs.openDirectory(qsTr("Choose folder for Queued Batch"), startDir)
+                        if (dirUrl != "") {
+                            const s = root.buildSettings()
+                            s.bakes = root.useBakes ? "all" : "none"
+                            EditorState.enqueueBatch(root.batchSourceMode, dirUrl, root.batchFilenameTemplate, [], s)
                         }
                     }
                 }
@@ -781,6 +1013,61 @@ ThemedDialog {
                     variant: "ghost"
                     text: qsTr("Clear Queue")
                     onClicked: EditorState.clearRenderQueue()
+                }
+            }
+
+            Column {
+                width: parent.width
+                visible: EditorState.renderQueue.length > 0
+                spacing: Theme.spacingXs
+
+                Repeater {
+                    model: EditorState.renderQueue
+                    delegate: Rectangle {
+                        required property var modelData
+                        width: parent.width
+                        height: 28
+                        radius: Theme.radiusSm
+                        color: Theme.bgElevated
+                        border.color: Theme.borderSubtle
+                        border.width: 1
+
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.spacingSm
+                            anchors.rightMargin: Theme.spacingXs
+                            spacing: Theme.spacingSm
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.max(0, parent.width - statusTxt.width - rmBtn.width - Theme.spacingMd * 2)
+                                text: modelData.label + " → " + modelData.outputPath.substring(modelData.outputPath.lastIndexOf("/") + 1)
+                                color: Theme.c.themedLabel.foreground
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeXs
+                                elide: Text.ElideMiddle
+                            }
+
+                            Text {
+                                id: statusTxt
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.status
+                                color: Theme.c.foregroundMuted !== undefined ? Theme.c.foregroundMuted : "#A0A0AA"
+                                font.family: Theme.monoFontFamily
+                                font.pixelSize: Theme.fontSizeXs
+                            }
+
+                            IconButton {
+                                id: rmBtn
+                                anchors.verticalCenter: parent.verticalCenter
+                                glyph: Theme.icons.x
+                                variant: "ghost"
+                                enabled: modelData.status !== "running"
+                                tooltip: qsTr("Remove from queue")
+                                onClicked: EditorState.removeRenderJob(modelData.id)
+                            }
+                        }
+                    }
                 }
             }
 

@@ -2403,6 +2403,34 @@ void ProjectFileController::exportBundleCopy(const QUrl &url)
     });
 }
 
+bool ProjectFileController::saveStandaloneProjectBundle(const drift::Project &project,
+                                                        const QString &path,
+                                                        bool embedSource,
+                                                        QString *error) const
+{
+    if (path.trimmed().isEmpty()) {
+        if (error)
+            *error = tr("Output path is empty");
+        return false;
+    }
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    SaveCapture capture;
+    drift::bundle::WriteRequest &req = capture.request;
+    req.projectId = project.id();
+    req.title = project.name();
+    req.author = project.author();
+    req.description = project.description();
+    req.createdAt = project.createdAt().isValid() ? project.createdAt() : QDateTime::currentDateTimeUtc();
+    req.modifiedAt = QDateTime::currentDateTimeUtc();
+    req.addons = drift::bundle::collectAddons(project);
+    req.media = drift::bundle::collectMedia(project, embedSource);
+    capture.project = std::make_shared<const drift::Project>(project.detachedCopy());
+    capture.embedSource = embedSource;
+    capture.projectId = project.id();
+    QList<drift::bundle::MediaEntry> media;
+    return writeBundle(path, capture, {}, &media, error);
+}
+
 QVariantList ProjectFileController::recentProjects() const
 {
     QSettings settings;

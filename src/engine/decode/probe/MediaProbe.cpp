@@ -167,6 +167,42 @@ MediaInfo MediaProbe::probe(const QString &path)
         result.streams.append(s);
     }
 
+    for (unsigned i = 0; i < fmt->nb_chapters; ++i) {
+        const AVChapter *ch = fmt->chapters[i];
+        if (!ch)
+            continue;
+        const AVRational tb = (ch->time_base.num > 0 && ch->time_base.den > 0)
+                                  ? ch->time_base
+                                  : AVRational{1, 1000};
+        ChapterInfo ci;
+        ci.startUs = (ch->start != AV_NOPTS_VALUE)
+                         ? std::max<int64_t>(0, av_rescale_q(ch->start, tb, {1, AV_TIME_BASE}))
+                         : 0;
+        ci.endUs = (ch->end != AV_NOPTS_VALUE)
+                       ? std::max<int64_t>(ci.startUs, av_rescale_q(ch->end, tb, {1, AV_TIME_BASE}))
+                       : ci.startUs;
+        if (const AVDictionaryEntry *titleTag = av_dict_get(ch->metadata, "title", nullptr, 0)) {
+            if (titleTag->value)
+                ci.title = QString::fromUtf8(titleTag->value).trimmed();
+        }
+        if (ci.title.isEmpty())
+            ci.title = QStringLiteral("Chapter %1").arg(i + 1);
+        result.chapters.append(ci);
+    }
+    std::stable_sort(result.chapters.begin(), result.chapters.end(),
+                     [](const ChapterInfo &a, const ChapterInfo &b) {
+                         return a.startUs < b.startUs;
+                     });
+    for (int i = 0; i < result.chapters.size(); ++i) {
+        ChapterInfo &ci = result.chapters[i];
+        if (ci.endUs <= ci.startUs) {
+            if (i + 1 < result.chapters.size() && result.chapters.at(i + 1).startUs > ci.startUs)
+                ci.endUs = result.chapters.at(i + 1).startUs;
+            else if (result.durationUs > ci.startUs)
+                ci.endUs = result.durationUs;
+        }
+    }
+
     result.ok = true;
     avformat_close_input(&fmt);
     return result;

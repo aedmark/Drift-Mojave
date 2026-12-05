@@ -11,6 +11,10 @@
 
 #include <functional>
 
+namespace drift {
+struct Region;
+}
+
 class AppController;
 
 // Shot detection for a video clip, reached from QML as EditorState.scenes.
@@ -55,7 +59,17 @@ public:
     // Map a moment in a clip's source to where it lands on the timeline, through trim, speed
     // and reverse.
     static double sourceToTimeline(const drift::Clip &clip, double sourceSeconds);
+    static double timelineToSource(const drift::Clip &clip, double timelineSeconds);
     static bool sceneMatches(const QVariantMap &scene, const QString &label, double minScore);
+
+    // Interactive boundary editing & shot selection before committing splits or batch exports.
+    Q_INVOKABLE bool nudgeSceneBoundary(int sceneIndex, bool adjustEnd, double deltaSeconds);
+    Q_INVOKABLE bool setSceneBoundaryToPlayhead(int sceneIndex, bool adjustEnd);
+    Q_INVOKABLE bool mergeSceneWithNext(int sceneIndex);
+    Q_INVOKABLE bool toggleSceneSelected(int sceneIndex);
+    Q_INVOKABLE void selectAllScenes(bool selected);
+    Q_INVOKABLE int selectedSceneCount() const;
+    QList<drift::Region> timelineSlices(const QVariantList &sceneIndices = {}) const;
     // Timeline seconds of every detected boundary inside the clip that was analysed.
     QList<double> cutTimes(double minScore, const QString &label) const;
     // Failure comes back as {error: code, message}; success as {clips, at}.

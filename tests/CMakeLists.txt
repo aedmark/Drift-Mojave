@@ -10,6 +10,26 @@ qt_add_executable(tst_mediaprobe tst_mediaprobe.cpp)
 target_link_libraries(tst_mediaprobe PRIVATE Qt6::Test driftengine)
 add_test(NAME MediaProbe COMMAND tst_mediaprobe)
 
+qt_add_executable(tst_gop_index tst_gop_index.cpp)
+target_include_directories(tst_gop_index PRIVATE ../src)
+target_link_libraries(tst_gop_index PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
+add_test(NAME GopIndex COMMAND tst_gop_index)
+
+qt_add_executable(tst_lossless_export tst_lossless_export.cpp)
+target_include_directories(tst_lossless_export PRIVATE ../src)
+target_link_libraries(tst_lossless_export PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
+add_test(NAME LosslessExport COMMAND tst_lossless_export)
+
+qt_add_executable(tst_smart_render tst_smart_render.cpp)
+target_include_directories(tst_smart_render PRIVATE ../src)
+target_link_libraries(tst_smart_render PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
+add_test(NAME SmartRender COMMAND tst_smart_render)
+
+qt_add_executable(tst_chapters tst_chapters.cpp)
+target_include_directories(tst_chapters PRIVATE ../src)
+target_link_libraries(tst_chapters PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
+add_test(NAME Chapters COMMAND tst_chapters)
+
 qt_add_executable(tst_interchange_vegas tst_interchange_vegas.cpp)
 target_include_directories(tst_interchange_vegas PRIVATE ../src)
 target_link_libraries(tst_interchange_vegas PRIVATE Qt6::Test driftcore driftengine)
@@ -476,6 +496,7 @@ qt_add_executable(tst_mcp
     ../src/app/bin/BinFolderListModel.cpp
     ../src/app/editor/TimelineClipsModel.cpp
     ../src/ui/timeline/ClipThumbnailStore.cpp
+    ../src/ui/timeline/GopIndexStore.cpp
     ../src/ui/timeline/TimelineCursors.cpp
     ../src/playback/PlaybackEngine.cpp
     ../src/playback/PlaybackClock.cpp

@@ -49,6 +49,36 @@ QList<Clip> segmentsFromSourceRanges(const Clip &src, QList<TimeRangeUs> sourceR
 bool sourceRangeToTimeline(const Clip &clip, TimeRangeUs source, TimeRangeUs &timelineOut);
 
 class Project;
+struct Bookmark;
+struct Region;
+struct TrackList;
+
+// Slices every track in `source` to the timeline span [rangeStartUs, rangeEndUs), shifts all
+// resulting clips (and optionally bookmarks/regions) to start at 0, remaps linked pairs and
+// intra-range transitions, and drops empty tracks.
+bool extractRangeToTracks(const Project &source, TimeUs rangeStartUs, TimeUs rangeEndUs,
+                          TrackList &outTracks,
+                          QList<Bookmark> *outBookmarks = nullptr,
+                          QList<Region> *outRegions = nullptr,
+                          QString *error = nullptr);
+
+// Extracts every clip whose id is in `selectedClipIds` while preserving multi-track sync and
+// relative spacing, shifting the earliest extracted clip to 0, remapping linked pairs and
+// intra-selection transitions, and optionally extracting overlapping bookmarks/regions.
+bool extractSelectionToTracks(const Project &source, const QSet<QString> &selectedClipIds,
+                              TrackList &outTracks,
+                              TimeUs *outOriginUs = nullptr,
+                              QList<Bookmark> *outBookmarks = nullptr,
+                              QList<Region> *outRegions = nullptr,
+                              QString *error = nullptr);
+
+// Builds an independent standalone Project containing `extractedTracks`, `bookmarks`, and
+// `regions`, carrying over settings (resolution, fps, sampleRate, background, buses, effects)
+// and pruning assets/sequences/transcripts to only those transitively referenced.
+Project buildExtractedProject(const Project &source, const TrackList &extractedTracks,
+                              const QString &name,
+                              const QList<Bookmark> &bookmarks = {},
+                              const QList<Region> &regions = {});
 
 struct TimelineWord
 {

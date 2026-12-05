@@ -206,6 +206,14 @@ private:
     friend class TimelineTrackAccessible;
     friend class TimelineClipAccessible;
 
+    struct GopPass
+    {
+        double left = 0.0;
+        double width = 0.0;
+        double inSec = 0.0;
+        double outSec = 0.0;
+    };
+
     struct ClipVisual
     {
         int index = -1;
@@ -215,6 +223,10 @@ private:
         QList<QPair<QRectF, QString>> toolTips;
         // Keyframe markers: the hit rect of each one and the key's time in timeline seconds.
         QList<QPair<QRectF, double>> keys;
+        QRectF gopRibbonRect;
+        QString gopPath;
+        bool gopReverse = false;
+        QList<GopPass> gopPasses;
     };
 
     struct DragState
@@ -281,6 +293,7 @@ private:
                     int clipCorners);
     void appendKeyframeMarkers(int index, const QRectF &rect, double centerY, double keySize,
                                ClipVisual *visual);
+    void buildGopRibbon(int index, const QRectF &gopRect, ClipVisual *visual);
     // The key marker under `point` on the clip drawn at `index`, in timeline seconds, or -1.
     double keyframeAt(int index, const QPointF &point) const;
     QRectF effectiveRect(int index, double *inPoint = nullptr, double *outPoint = nullptr) const;

@@ -322,6 +322,7 @@ QVariantMap mergedExportSettings(AppController *c)
         // from an earlier audio-only mix check, and got an audio file back with no warning.
         // The bake mode is one too: a stale "all" must not come back.
         if (it.key() == QLatin1String("audioOnly") || it.key() == QLatin1String("gifExport")
+            || it.key() == QLatin1String("streamCopy")
             || it.key() == QLatin1String("bakes") || it.key() == QLatin1String("useBakes"))
             continue;
         merged.insert(it.key(), it.value());
@@ -466,8 +467,27 @@ bool applyExportPatch(AppController *c, QVariantMap &map, const QJsonObject &arg
                    jsonBool(args.contains(QStringLiteral("gif")) ? args.value(QStringLiteral("gif"))
                                                                 : args.value(QStringLiteral("gifExport"))));
     }
+    if (args.contains(QStringLiteral("smart_render")) || args.contains(QStringLiteral("smartRender"))) {
+        map.insert(QStringLiteral("smartRender"),
+                   jsonBool(args.contains(QStringLiteral("smart_render"))
+                                ? args.value(QStringLiteral("smart_render"))
+                                : args.value(QStringLiteral("smartRender"))));
+    }
+    if (args.contains(QStringLiteral("stream_copy")) || args.contains(QStringLiteral("streamCopy"))) {
+        map.insert(QStringLiteral("streamCopy"),
+                   jsonBool(args.contains(QStringLiteral("stream_copy"))
+                                ? args.value(QStringLiteral("stream_copy"))
+                                : args.value(QStringLiteral("streamCopy"))));
+    }
+    const QString cutMode =
+        argString(args, QStringLiteral("keyframe_cut_mode"), QStringLiteral("keyframeCutMode"));
+    if (!cutMode.isEmpty())
+        map.insert(QStringLiteral("keyframeCutMode"), cutMode);
 
-    if (map.value(QStringLiteral("gifExport")).toBool()) {
+    if (map.value(QStringLiteral("streamCopy")).toBool()) {
+        map.insert(QStringLiteral("audioOnly"), false);
+        map.insert(QStringLiteral("gifExport"), false);
+    } else if (map.value(QStringLiteral("gifExport")).toBool()) {
         map.insert(QStringLiteral("audioOnly"), false);
         if (map.value(QStringLiteral("fpsNum")).toInt() <= 0) {
             map.insert(QStringLiteral("fpsNum"), 15);
@@ -527,11 +547,14 @@ QJsonObject compactExportSettings(AppController *c, const QVariantMap &map)
     const int den = qMax(1, map.value(QStringLiteral("fpsDen")).toInt());
     const bool gif = map.value(QStringLiteral("gifExport")).toBool();
     const bool audioOnly = map.value(QStringLiteral("audioOnly")).toBool();
+    const bool streamCopy = map.value(QStringLiteral("streamCopy")).toBool();
     const QString video = map.value(QStringLiteral("videoCodecId")).toString();
     const QString audio = map.value(QStringLiteral("audioCodecId")).toString();
-    const QString container = gif ? QStringLiteral("gif")
-                                  : audioOnly ? c->exportPreferredAudioOnlyContainer(audio)
-                                              : c->exportPreferredContainer(video, audio);
+    const QString container = streamCopy
+                                  ? c->analyzeLosslessStreamCopy(map).value(QStringLiteral("container"), QStringLiteral("mkv")).toString()
+                                  : gif ? QStringLiteral("gif")
+                                        : audioOnly ? c->exportPreferredAudioOnlyContainer(audio)
+                                                    : c->exportPreferredContainer(video, audio);
     QJsonObject o{
         {QStringLiteral("scale"), map.value(QStringLiteral("scaleId")).toString()},
         {QStringLiteral("height"), map.value(QStringLiteral("targetHeight")).toInt()},
@@ -545,9 +568,12 @@ QJsonObject compactExportSettings(AppController *c, const QVariantMap &map)
         {QStringLiteral("audio_bitrate"), map.value(QStringLiteral("audioBitrateKbps")).toInt()},
         {QStringLiteral("audio_only"), audioOnly},
         {QStringLiteral("gif"), gif},
+        {QStringLiteral("smart_render"), map.value(QStringLiteral("smartRender"), true).toBool()},
+        {QStringLiteral("stream_copy"), streamCopy},
+        {QStringLiteral("keyframe_cut_mode"), map.value(QStringLiteral("keyframeCutMode"), QStringLiteral("previous")).toString()},
         {QStringLiteral("work_area"), map.value(QStringLiteral("exportWorkAreaOnly")).toBool()},
         {QStringLiteral("container"), container},
-        {QStringLiteral("suffix"), c->exportDefaultSuffix(container, audioOnly && !gif)},
+        {QStringLiteral("suffix"), streamCopy ? container : c->exportDefaultSuffix(container, audioOnly && !gif)},
     };
     if (map.contains(QStringLiteral("startUs")) && map.contains(QStringLiteral("endUs"))) {
         o.insert(QStringLiteral("in"), drift::usToSeconds(
@@ -1280,6 +1306,32 @@ QJsonObject McpDispatcher::applyOneUnchecked(const QString &tool, const QJsonObj
         return m_controller->mcp()->memoryStats();
     if (tool == QLatin1String("perf_stats"))
         return m_controller->mcp()->perfStats();
+    if (tool == QLatin1String("gop_info"))
+        return m_controller->mcp()->gopInfo(args);
+    if (tool == QLatin1String("list_chapters"))
+        return m_controller->mcp()->listChapters(args);
+    if (tool == QLatin1String("import_chapters"))
+        return m_controller->mcp()->importChapters(args);
+    if (tool == QLatin1String("bookmarks_to_regions"))
+        return m_controller->mcp()->bookmarksToRegions(args);
+    if (tool == QLatin1String("regions_to_bookmarks"))
+        return m_controller->mcp()->regionsToBookmarks();
+    if (tool == QLatin1String("export_metadata"))
+        return m_controller->mcp()->exportMetadata(args);
+    if (tool == QLatin1String("extract_sequence"))
+        return m_controller->mcp()->extractSequence(args);
+    if (tool == QLatin1String("extract_project"))
+        return m_controller->mcp()->extractProject(args);
+    if (tool == QLatin1String("adjust_scene"))
+        return m_controller->mcp()->adjustScene(args);
+    if (tool == QLatin1String("queue_batch_export"))
+        return m_controller->mcp()->queueBatchExport(args);
+    if (tool == QLatin1String("render_queue_status"))
+        return m_controller->mcp()->renderQueueStatus();
+    if (tool == QLatin1String("smart_render_plan"))
+        return m_controller->mcp()->smartRenderPlan(args);
+    if (tool == QLatin1String("lossless_plan"))
+        return m_controller->mcp()->losslessPlan(args);
     if (tool == QLatin1String("clear_cache"))
         return m_controller->mcp()->clearCache();
     if (tool == QLatin1String("quit_instance"))

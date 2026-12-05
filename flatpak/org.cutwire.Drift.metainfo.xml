@@ -89,6 +89,20 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="2.0.0" date="2026-12-04">
+      <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.0.0</url>
+      <description>
+        <p>Drift Mojave 2.0.0 completes the VEGAS Parity and Phase 13 Archival/Lossless Roadmap with GOP visualization, multi-segment lossless stream copy, Long-GOP smart rendering, chapter round-tripping, and unified batch queueing:</p>
+        <ul>
+          <li>GOP Packet Indexer and zoom-adaptive Timeline GOP (I/P/B) overlay with keyframe cut-safety indicators, keyframe snapping, and playhead keyframe navigation</li>
+          <li>Multi-Segment Lossless Stream Copy Export across H.264, HEVC, AV1, VP9, MPEG-2, and ProRes (MP4/MKV/MOV) with PTS/DTS rebasing and previous/next/strict keyframe alignment</li>
+          <li>Long-GOP Smart Rendering (H.264 and HEVC) generalizing partial-GOP boundary re-encoding alongside interior GOP and ProRes stream copy</li>
+          <li>Container Chapter Import (MKV/MP4/MOV) into timeline bookmarks or regions, virtual chapter slicing, and metadata exporters for CSV, JSON, FFMETADATA, Matroska XML, OGM chapters, YouTube TXT, and VEGAS TSV</li>
+          <li>Standalone .drift project and independent sequence extraction preserving multi-track sync, edits, and re-zeroed timestamps</li>
+          <li>Unified Batch Render Queue with per-item Lossless-to-Smart-Render fallback, interactive SceneDetect shot-boundary adjustment, 13 new MCP tools, and hardened non-contiguous multi-track ripple deletion</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.10.0" date="2026-11-27">
       <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v1.10.0</url>
       <description>

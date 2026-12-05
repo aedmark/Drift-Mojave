@@ -4,6 +4,7 @@
 #include "app/editor/sessions/CurveEditorController.h"
 #include "app/jobs/render/BakeController.h"
 #include "app/jobs/vision/FaceTrackingController.h"
+#include "app/jobs/vision/SceneDetectController.h"
 #include "app/jobs/vision/SegmentationController.h"
 #include "app/bin/MediaBinController.h"
 #include "app/jobs/vision/StabilizeController.h"
@@ -13,6 +14,7 @@
 #include "app/mcp/protocol/McpJson.h"
 #include "ui/preview/PreviewController.h"
 
+#include "core/edit/CutOps.h"
 #include "core/interchange/TimelineExporter.h"
 #include "core/interchange/VegasReader.h"
 #include "engine/audio/AudioMixer.h"
@@ -21,6 +23,8 @@
 #include "engine/diagnostics/DebugReport.h"
 #include "engine/project/ProjectDependencies.h"
 #include "engine/encode/export/Exporter.h"
+#include "engine/encode/export/LosslessExporter.h"
+#include "engine/encode/export/SmartRender.h"
 #include "engine/packages/assets/EmojiCatalog.h"
 // Engine-internal by its own header comment, and included here only for releaseCaches(): the GPU
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
@@ -28,6 +32,7 @@
 #include "engine/gpu/GlRuntime.h"
 #include "playback/stats/PlaybackDiagnostics.h"
 #include "engine/packages/assets/StickerCatalog.h"
+#include "ui/timeline/GopIndexStore.h"
 #ifdef DRIFT_WITH_SKIA
 #include "engine/render2d/text/SkiaTextPainter.h"
 #endif
@@ -39,6 +44,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
+
+#include <algorithm>
+#include <numeric>
 
 #include <QFileInfo>
 #include <QMimeDatabase>
@@ -814,6 +822,9 @@ QString formatBatchRegionFilenameHelper(const QString &templateStr, const QStrin
         safeExt = QStringLiteral("mp4");
 
     tmpl.replace(QStringLiteral("{Project}"), safeProject);
+    tmpl.replace(QStringLiteral("{Chapter}"), safeRegion);
+    tmpl.replace(QStringLiteral("{Scene}"), safeRegion);
+    tmpl.replace(QStringLiteral("{Clip}"), safeRegion);
     tmpl.replace(QStringLiteral("{Region}"), safeRegion);
     tmpl.replace(QStringLiteral("{Index}"), paddedIndex);
     tmpl.replace(QStringLiteral("{ext}"), safeExt);
@@ -821,6 +832,92 @@ QString formatBatchRegionFilenameHelper(const QString &templateStr, const QStrin
     if (!result.endsWith(QLatin1Char('.') + safeExt, Qt::CaseInsensitive))
         result += QLatin1Char('.') + safeExt;
     return result;
+}
+
+QString resolveBatchSuffix(const drift::Project &project, const ExportSettings &baseSettings)
+{
+    const QString container =
+        baseSettings.streamCopy
+            ? drift::LosslessExporter::analyze(project, baseSettings).container
+            : baseSettings.gifExport
+                  ? QStringLiteral("gif")
+                  : baseSettings.audioOnly
+                        ? Exporter::preferredAudioOnlyContainer(baseSettings.audioCodecId)
+                        : Exporter::preferredContainer(baseSettings.videoCodecId,
+                                                       baseSettings.audioCodecId);
+    return baseSettings.streamCopy
+               ? (container.isEmpty() ? QStringLiteral("mkv") : container)
+               : Exporter::defaultSuffix(container, baseSettings.audioOnly);
+}
+
+QList<QPair<drift::Region, QString>> buildUniqueBatchOutputs(const QList<drift::Region> &slices,
+                                                             const QString &dirPath,
+                                                             const QString &filenameTemplate,
+                                                             const QString &projectName,
+                                                             const QString &suffix)
+{
+    QList<QPair<drift::Region, QString>> plan;
+    plan.reserve(slices.size());
+    QSet<QString> usedPaths;
+    for (int i = 0; i < slices.size(); ++i) {
+        const drift::Region &region = slices.at(i);
+        const QString baseName = formatBatchRegionFilenameHelper(
+            filenameTemplate, projectName, region.label, i + 1, suffix);
+        QString outPath = QDir(dirPath).filePath(baseName);
+        int dedup = 2;
+        while (usedPaths.contains(outPath)) {
+            QFileInfo fi(baseName);
+            outPath = QDir(dirPath).filePath(
+                QStringLiteral("%1_%2.%3").arg(fi.completeBaseName()).arg(dedup++).arg(fi.suffix()));
+        }
+        usedPaths.insert(outPath);
+        plan.append({region, outPath});
+    }
+    return plan;
+}
+
+bool runSliceWithLosslessFallback(const drift::Project &snapshot,
+                                  const ExportSettings &requestedSettings,
+                                  const QString &outputPath,
+                                  QString *errorOut,
+                                  const std::function<bool(double)> &progress,
+                                  bool allowLosslessFallback = true,
+                                  bool *usedFallbackOut = nullptr)
+{
+    if (usedFallbackOut)
+        *usedFallbackOut = false;
+    if (!requestedSettings.streamCopy)
+        return Exporter::run(snapshot, requestedSettings, outputPath, errorOut, progress);
+
+    const drift::LosslessCutPlan plan = drift::LosslessExporter::analyze(snapshot, requestedSettings);
+    if (plan.eligible) {
+        if (drift::LosslessExporter::run(snapshot, requestedSettings, outputPath, errorOut, progress))
+            return true;
+        // Cancelled exports must never fall back to a second encode pass.
+        if ((errorOut && (*errorOut == QLatin1String("Export cancelled") || *errorOut == QLatin1String("Cancelled")))
+            || Exporter::BackgroundHold::cancelRequested()) {
+            return false;
+        }
+        if (!allowLosslessFallback)
+            return false;
+    } else if (!allowLosslessFallback) {
+        if (errorOut)
+            *errorOut = plan.reasons.isEmpty()
+                            ? QStringLiteral("Segment is not eligible for lossless stream copy")
+                            : plan.reasons.join(QStringLiteral("; "));
+        return false;
+    }
+
+    ExportSettings fallback = requestedSettings;
+    fallback.streamCopy = false;
+    fallback.smartRender = true;
+    if (fallback.videoCodecId.isEmpty())
+        fallback.videoCodecId = QStringLiteral("h264");
+    if (fallback.audioCodecId.isEmpty())
+        fallback.audioCodecId = QStringLiteral("aac");
+    if (usedFallbackOut)
+        *usedFallbackOut = true;
+    return Exporter::run(snapshot, fallback, outputPath, errorOut, progress);
 }
 } // namespace
 
@@ -831,8 +928,11 @@ QString AppController::previewBatchRegionFilename(const QString &templateStr,
     return formatBatchRegionFilenameHelper(templateStr, m_project.name(), regionLabel, oneBasedIndex, ext);
 }
 
-bool AppController::batchExportRegions(const QUrl &outputDirUrl, const QString &filenameTemplate,
-                                       const QVariantList &regionIds, const QVariantMap &settings)
+bool AppController::runBatchSliceExport(const QList<drift::Region> &slices,
+                                          const QString &itemNounPlural,
+                                          const QUrl &outputDirUrl,
+                                          const QString &filenameTemplate,
+                                          const QVariantMap &settings)
 {
     if (m_exportInProgress) {
         setLastMessage(tr("Export already in progress"), QStringLiteral("warning"));
@@ -846,22 +946,9 @@ bool AppController::batchExportRegions(const QUrl &outputDirUrl, const QString &
         return false;
     }
 
-    QSet<QString> wantedIds;
-    for (const QVariant &v : regionIds) {
-        const QString id = v.toString();
-        if (!id.isEmpty())
-            wantedIds.insert(id);
-    }
-
-    QList<drift::Region> targetRegions;
-    for (const drift::Region &r : m_project.regions()) {
-        if (r.endUs <= r.startUs)
-            continue;
-        if (wantedIds.isEmpty() || wantedIds.contains(r.id))
-            targetRegions.append(r);
-    }
+    QList<drift::Region> targetRegions = slices;
     if (targetRegions.isEmpty()) {
-        setLastMessage(tr("No regions selected for batch render"), QStringLiteral("warning"));
+        setLastMessage(tr("No %1 available for batch render").arg(itemNounPlural), QStringLiteral("warning"));
         return false;
     }
     std::stable_sort(targetRegions.begin(), targetRegions.end(),
@@ -882,20 +969,15 @@ bool AppController::batchExportRegions(const QUrl &outputDirUrl, const QString &
     if (baseSettings.useBakes && m_bakes)
         baseSettings.bakes = m_bakes->exportPool(bakeMode != QLatin1String("fresh"), {});
 
-    const QString container =
-        baseSettings.gifExport
-            ? QStringLiteral("gif")
-            : baseSettings.audioOnly
-                  ? Exporter::preferredAudioOnlyContainer(baseSettings.audioCodecId)
-                  : Exporter::preferredContainer(baseSettings.videoCodecId, baseSettings.audioCodecId);
-    const QString suffix = Exporter::defaultSuffix(container, baseSettings.audioOnly);
+    const QString suffix = resolveBatchSuffix(m_project, baseSettings);
+    const bool allowLosslessFallback = settings.value(QStringLiteral("losslessFallback"), true).toBool();
 
     setPlaying(false);
     m_exportCancel.storeRelaxed(0);
     m_exportProgress = 0.0;
     m_exportInProgress = true;
     m_exportByAgent = m_exportRequestedByAgent;
-    m_exportAudioOnly = baseSettings.audioOnly && !baseSettings.gifExport;
+    m_exportAudioOnly = baseSettings.audioOnly && !baseSettings.gifExport && !baseSettings.streamCopy;
     m_batchExportStatus = QVariantMap{
         {QStringLiteral("active"), true},
         {QStringLiteral("currentIndex"), 0},
@@ -908,19 +990,24 @@ bool AppController::batchExportRegions(const QUrl &outputDirUrl, const QString &
     emit batchExportStatusChanged();
     emit exportProgressChanged();
     emit exportInProgressChanged();
-    setLastMessage(tr("Batch rendering %1 regions…").arg(targetRegions.size()));
+    setLastMessage(tr("Batch rendering %1 %2…").arg(targetRegions.size()).arg(itemNounPlural));
 
     const drift::Project snapshot = m_project.exportView({});
     const QString projectName = m_project.name();
 
     m_exportFuture = QtConcurrent::run(
-        [this, snapshot, baseSettings, targetRegions, dirPath, filenameTemplate, projectName, suffix]() {
-            Exporter::BackgroundHold hold(QStringLiteral("Batch rendering regions"), /*cancellable=*/true);
-            const int total = int(targetRegions.size());
+        [this, snapshot, baseSettings, targetRegions, dirPath, filenameTemplate, projectName, suffix,
+         itemNounPlural, allowLosslessFallback]() {
+            Exporter::BackgroundHold hold(QStringLiteral("Batch rendering %1").arg(itemNounPlural),
+                                          /*cancellable=*/true);
+            const QList<QPair<drift::Region, QString>> items =
+                buildUniqueBatchOutputs(targetRegions, dirPath, filenameTemplate, projectName, suffix);
+            const int total = int(items.size());
             int succeeded = 0;
             int failed = 0;
+            int streamCopied = 0;
+            int reencoded = 0;
             QStringList outputs;
-            QSet<QString> usedPaths;
             QString lastError;
             bool cancelled = false;
 
@@ -929,17 +1016,8 @@ bool AppController::batchExportRegions(const QUrl &outputDirUrl, const QString &
                     cancelled = true;
                     break;
                 }
-                const drift::Region &region = targetRegions.at(i);
-                const QString baseName = formatBatchRegionFilenameHelper(
-                    filenameTemplate, projectName, region.label, i + 1, suffix);
-                QString outPath = QDir(dirPath).filePath(baseName);
-                int dedup = 2;
-                while (usedPaths.contains(outPath)) {
-                    QFileInfo fi(baseName);
-                    outPath = QDir(dirPath).filePath(
-                        QStringLiteral("%1_%2.%3").arg(fi.completeBaseName()).arg(dedup++).arg(fi.suffix()));
-                }
-                usedPaths.insert(outPath);
+                const drift::Region &region = items.at(i).first;
+                const QString &outPath = items.at(i).second;
 
                 QMetaObject::invokeMethod(
                     this,
@@ -974,9 +1052,15 @@ bool AppController::batchExportRegions(const QUrl &outputDirUrl, const QString &
                     return m_exportCancel.loadRelaxed() == 0 && !Exporter::BackgroundHold::cancelRequested();
                 };
 
-                const bool ok = Exporter::run(snapshot, regionSettings, outPath, &error, report);
+                bool usedFallback = false;
+                const bool ok = runSliceWithLosslessFallback(snapshot, regionSettings, outPath, &error,
+                                                             report, allowLosslessFallback, &usedFallback);
                 if (ok) {
                     ++succeeded;
+                    if (baseSettings.streamCopy && !usedFallback)
+                        ++streamCopied;
+                    else if (baseSettings.streamCopy && usedFallback)
+                        ++reencoded;
                     outputs.append(outPath);
                 } else {
                     if (error == QLatin1String("Export cancelled") || error == QLatin1String("Cancelled")
@@ -992,7 +1076,8 @@ bool AppController::batchExportRegions(const QUrl &outputDirUrl, const QString &
             const bool allOk = !cancelled && failed == 0 && succeeded == total;
             QMetaObject::invokeMethod(
                 this,
-                [this, allOk, cancelled, succeeded, failed, total, outputs, lastError]() {
+                [this, allOk, cancelled, succeeded, failed, total, outputs, lastError, itemNounPlural,
+                 streamCopied, reencoded]() {
                     m_exportInProgress = false;
                     m_exportProgress = allOk ? 1.0 : 0.0;
                     m_batchExportStatus = QVariantMap{
@@ -1002,6 +1087,8 @@ bool AppController::batchExportRegions(const QUrl &outputDirUrl, const QString &
                         {QStringLiteral("currentRegionName"), QString()},
                         {QStringLiteral("succeededCount"), succeeded},
                         {QStringLiteral("failedCount"), failed},
+                        {QStringLiteral("streamCopiedCount"), streamCopied},
+                        {QStringLiteral("fallbackReencodedCount"), reencoded},
                         {QStringLiteral("outputPaths"), outputs},
                     };
                     for (const QString &path : outputs) {
@@ -1015,8 +1102,17 @@ bool AppController::batchExportRegions(const QUrl &outputDirUrl, const QString &
                         setLastMessage(tr("Batch render cancelled (%1/%2 completed)").arg(succeeded).arg(total),
                                        QStringLiteral("info"));
                     } else if (allOk) {
-                        setLastMessage(tr("Batch render complete (%1 regions)").arg(succeeded),
-                                       QStringLiteral("success"));
+                        if (streamCopied > 0 && reencoded > 0) {
+                            setLastMessage(tr("Batch render complete (%1 %2: %3 stream-copied, %4 smart/re-encoded)")
+                                               .arg(succeeded)
+                                               .arg(itemNounPlural)
+                                               .arg(streamCopied)
+                                               .arg(reencoded),
+                                           QStringLiteral("success"));
+                        } else {
+                            setLastMessage(tr("Batch render complete (%1 %2)").arg(succeeded).arg(itemNounPlural),
+                                           QStringLiteral("success"));
+                        }
                     } else {
                         setLastMessage(lastError.isEmpty()
                                            ? tr("Batch render finished with %1 failures").arg(failed)
@@ -1029,6 +1125,194 @@ bool AppController::batchExportRegions(const QUrl &outputDirUrl, const QString &
                 Qt::QueuedConnection);
         });
     return true;
+}
+
+QList<drift::Region> AppController::collectBatchSlices(const QString &sourceMode,
+                                                       const QVariantList &itemIds,
+                                                       QString *itemNounPluralOut) const
+{
+    const QString mode = sourceMode.trimmed().toLower();
+    QSet<QString> wantedIds;
+    for (const QVariant &v : itemIds) {
+        const QString id = v.toString();
+        if (!id.isEmpty())
+            wantedIds.insert(id);
+    }
+
+    QList<drift::Region> slices;
+    if (mode == QLatin1String("chapters") || mode == QLatin1String("bookmarks")) {
+        if (itemNounPluralOut)
+            *itemNounPluralOut = tr("chapters");
+        const QList<drift::Bookmark> &marks = m_project.bookmarks();
+        if (!marks.isEmpty()) {
+            QList<int> order(marks.size());
+            std::iota(order.begin(), order.end(), 0);
+            std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+                return marks.at(a).timeUs < marks.at(b).timeUs;
+            });
+            for (const int idx : order) {
+                const QString id = QStringLiteral("bm_%1").arg(idx);
+                if (!wantedIds.isEmpty() && !wantedIds.contains(id) && !wantedIds.contains(QString::number(idx)))
+                    continue;
+                const QVariantMap s = virtualChapterSliceAtBookmark(idx);
+                if (!s.value(QStringLiteral("valid")).toBool())
+                    continue;
+                drift::Region r;
+                r.id = id;
+                r.startUs = static_cast<drift::TimeUs>(s.value(QStringLiteral("startUs")).toLongLong());
+                r.endUs = static_cast<drift::TimeUs>(s.value(QStringLiteral("endUs")).toLongLong());
+                r.label = s.value(QStringLiteral("label")).toString();
+                slices.append(r);
+            }
+        }
+        return slices;
+    }
+
+    if (mode == QLatin1String("selection") || mode == QLatin1String("clips")) {
+        if (itemNounPluralOut)
+            *itemNounPluralOut = tr("clips");
+        QSet<QString> seenClipIds;
+        auto appendClip = [&](int trIdx, int clIdx) {
+            if (!isValidClipIndex(trIdx, clIdx))
+                return;
+            const drift::Clip &c = m_project.tracks().at(trIdx).clips.at(clIdx);
+            if (c.timelineDuration <= 0 || seenClipIds.contains(c.id))
+                return;
+            if (!wantedIds.isEmpty() && !wantedIds.contains(c.id))
+                return;
+            seenClipIds.insert(c.id);
+            drift::Region r;
+            r.id = c.id;
+            r.startUs = c.timelineStart;
+            r.endUs = c.timelineEnd();
+            r.label = c.name.trimmed().isEmpty() ? QFileInfo(c.path).completeBaseName() : c.name.trimmed();
+            slices.append(r);
+        };
+        if (!wantedIds.isEmpty()) {
+            for (int t = 0; t < m_project.tracks().size(); ++t) {
+                for (int c = 0; c < m_project.tracks().at(t).clips.size(); ++c)
+                    appendClip(t, c);
+            }
+        } else if (!m_selection.isEmpty()) {
+            for (const QPair<int, int> &pair : std::as_const(m_selection))
+                appendClip(pair.first, pair.second);
+        } else {
+            appendClip(m_selectedTrack, m_selectedClip);
+        }
+        std::stable_sort(slices.begin(), slices.end(), [](const drift::Region &a, const drift::Region &b) {
+            return a.startUs < b.startUs;
+        });
+        return slices;
+    }
+
+    if (mode == QLatin1String("scenes")) {
+        if (itemNounPluralOut)
+            *itemNounPluralOut = tr("scenes");
+        return m_sceneDetect ? m_sceneDetect->timelineSlices(itemIds) : QList<drift::Region>{};
+    }
+
+    if (itemNounPluralOut)
+        *itemNounPluralOut = tr("regions");
+    for (const drift::Region &r : m_project.regions()) {
+        if (r.endUs <= r.startUs)
+            continue;
+        if (wantedIds.isEmpty() || wantedIds.contains(r.id))
+            slices.append(r);
+    }
+    return slices;
+}
+
+int AppController::batchSourceCount(const QString &sourceMode) const
+{
+    return collectBatchSlices(sourceMode, {}).size();
+}
+
+QString AppController::batchDefaultLabel(const QString &sourceMode) const
+{
+    const QList<drift::Region> slices = collectBatchSlices(sourceMode, {});
+    return slices.isEmpty() ? QString() : slices.first().label;
+}
+
+bool AppController::batchExport(const QString &sourceMode, const QUrl &outputDirUrl,
+                                const QString &filenameTemplate, const QVariantList &itemIds,
+                                const QVariantMap &settings)
+{
+    QString noun;
+    const QList<drift::Region> slices = collectBatchSlices(sourceMode, itemIds, &noun);
+    return runBatchSliceExport(slices, noun, outputDirUrl, filenameTemplate, settings);
+}
+
+int AppController::enqueueBatch(const QString &sourceMode, const QUrl &outputDirUrl,
+                              const QString &filenameTemplate, const QVariantList &itemIds,
+                              const QVariantMap &settings)
+{
+    QString dirPath = outputDirUrl.isLocalFile() ? outputDirUrl.toLocalFile() : outputDirUrl.toString();
+    dirPath = dirPath.trimmed();
+    if (dirPath.isEmpty()) {
+        setLastMessage(tr("Choose an output folder for batch queue"), QStringLiteral("warning"));
+        return 0;
+    }
+
+    QString noun;
+    QList<drift::Region> slices = collectBatchSlices(sourceMode, itemIds, &noun);
+    if (slices.isEmpty()) {
+        setLastMessage(tr("No %1 available to queue").arg(noun), QStringLiteral("warning"));
+        return 0;
+    }
+    std::stable_sort(slices.begin(), slices.end(), [](const drift::Region &a, const drift::Region &b) {
+        return a.startUs < b.startUs;
+    });
+
+    if (!QDir().mkpath(dirPath)) {
+        setLastMessage(tr("Could not create output folder"), QStringLiteral("error"));
+        return 0;
+    }
+
+    const ExportSettings baseSettings = Exporter::settingsFromMap(settings);
+    const QString suffix = resolveBatchSuffix(m_project, baseSettings);
+    const QList<QPair<drift::Region, QString>> items =
+        buildUniqueBatchOutputs(slices, dirPath, filenameTemplate, m_project.name(), suffix);
+
+    for (const auto &pair : items) {
+        QVariantMap itemSettings = settings;
+        itemSettings.insert(QStringLiteral("startUs"), static_cast<double>(pair.first.startUs));
+        itemSettings.insert(QStringLiteral("endUs"), static_cast<double>(pair.first.endUs));
+        itemSettings.insert(QStringLiteral("exportWorkAreaOnly"), false);
+
+        RenderQueueJob job;
+        job.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        job.label = pair.first.label.trimmed().isEmpty()
+                        ? QFileInfo(pair.second).fileName()
+                        : pair.first.label.trimmed();
+        job.outputPath = pair.second;
+        job.settings = itemSettings;
+        job.sequenceId = m_project.activeSequenceId();
+        job.status = QStringLiteral("queued");
+        m_renderQueue.append(job);
+    }
+
+    emit renderQueueChanged();
+    saveRenderQueue();
+    setLastMessage(tr("Queued %1 %2 for batch export").arg(items.size()).arg(noun), QStringLiteral("success"));
+    return int(items.size());
+}
+
+void AppController::requestBatchExportDialog(const QString &sourceMode)
+{
+    emit batchExportDialogRequested(sourceMode);
+}
+
+bool AppController::batchExportRegions(const QUrl &outputDirUrl, const QString &filenameTemplate,
+                                       const QVariantList &regionIds, const QVariantMap &settings)
+{
+    return batchExport(QStringLiteral("regions"), outputDirUrl, filenameTemplate, regionIds, settings);
+}
+
+bool AppController::batchExportBookmarkSlices(const QUrl &outputDirUrl,
+                                              const QString &filenameTemplate,
+                                              const QVariantMap &settings)
+{
+    return batchExport(QStringLiteral("chapters"), outputDirUrl, filenameTemplate, {}, settings);
 }
 
 QVariantList AppController::renderQueue() const
@@ -1124,6 +1408,7 @@ bool AppController::startRenderQueue()
         QString outputPath;
         drift::Project snapshot;
         ExportSettings settings;
+        bool allowLosslessFallback = true;
     };
 
     QList<PreparedJob> prepared;
@@ -1136,6 +1421,7 @@ bool AppController::startRenderQueue()
         p.outputPath = job.outputPath;
         p.snapshot = m_project.exportView(job.sequenceId);
         p.settings = Exporter::settingsFromMap(job.settings);
+        p.allowLosslessFallback = job.settings.value(QStringLiteral("losslessFallback"), true).toBool();
         const QString bakeMode = job.settings.value(QStringLiteral("useBakes"), true).toBool()
             ? job.settings.value(QStringLiteral("bakes"), QStringLiteral("all")).toString()
             : QStringLiteral("none");
@@ -1194,7 +1480,8 @@ bool AppController::startRenderQueue()
                 return m_exportCancel.loadRelaxed() == 0 && !Exporter::BackgroundHold::cancelRequested();
             };
 
-            const bool ok = Exporter::run(pj.snapshot, pj.settings, pj.outputPath, &error, report);
+            const bool ok = runSliceWithLosslessFallback(pj.snapshot, pj.settings, pj.outputPath,
+                                                         &error, report, pj.allowLosslessFallback);
             const bool wasCancelled = !ok && (error == QLatin1String("Export cancelled")
                                               || error == QLatin1String("Cancelled")
                                               || m_exportCancel.loadRelaxed() != 0);
@@ -2775,6 +3062,177 @@ QVariantList AppController::analyzeSmartRenderSegments(const QVariantMap &settin
     return out;
 }
 
+QVariantMap AppController::analyzeSmartRenderPlan(const QVariantMap &settings) const
+{
+    const ExportSettings parsed = Exporter::settingsFromMap(settings);
+    const drift::SmartRenderPlan plan = drift::analyzeSmartRender(m_project, parsed);
+
+    QVariantList spans;
+    spans.reserve(plan.spans.size());
+    for (const drift::SmartRenderSpan &sp : plan.spans) {
+        QString kindStr = QStringLiteral("reencode_modified");
+        if (sp.kind == drift::SmartRenderSpanKind::StreamCopy)
+            kindStr = QStringLiteral("stream_copy");
+        else if (sp.kind == drift::SmartRenderSpanKind::ReencodeBoundary)
+            kindStr = QStringLiteral("reencode_boundary");
+        spans.append(QVariantMap{
+            {QStringLiteral("kind"), kindStr},
+            {QStringLiteral("clipId"), sp.clipId},
+            {QStringLiteral("sourcePath"), sp.sourcePath},
+            {QStringLiteral("timelineStartSeconds"), drift::usToSeconds(sp.timelineStartUs)},
+            {QStringLiteral("timelineEndSeconds"), drift::usToSeconds(sp.timelineEndUs)},
+            {QStringLiteral("srcInSeconds"), drift::usToSeconds(sp.srcInUs)},
+            {QStringLiteral("srcOutSeconds"), drift::usToSeconds(sp.srcOutUs)},
+            {QStringLiteral("gopCount"), sp.gopCount},
+        });
+    }
+
+    return QVariantMap{
+        {QStringLiteral("eligible"), plan.eligible},
+        {QStringLiteral("isLongGop"), plan.isLongGop},
+        {QStringLiteral("codecFamily"), plan.codecFamily},
+        {QStringLiteral("targetCodecId"), plan.targetCodecId},
+        {QStringLiteral("usesSoftwareBoundaryEncoder"), plan.usesSoftwareBoundaryEncoder},
+        {QStringLiteral("totalDurationSeconds"), drift::usToSeconds(plan.totalDurationUs)},
+        {QStringLiteral("copiedDurationSeconds"), drift::usToSeconds(plan.copiedDurationUs)},
+        {QStringLiteral("reencodedDurationSeconds"), drift::usToSeconds(plan.reencodedDurationUs)},
+        {QStringLiteral("copiedPercent"), plan.copiedPercent},
+        {QStringLiteral("copiedGopCount"), plan.copiedGopCount},
+        {QStringLiteral("reencodedBoundaryGopCount"), plan.reencodedBoundaryGopCount},
+        {QStringLiteral("copiedSegmentCount"), plan.copiedSegmentCount},
+        {QStringLiteral("spans"), spans},
+        {QStringLiteral("reasons"), plan.reasons},
+        {QStringLiteral("warnings"), plan.warnings},
+    };
+}
+
+QVariantMap AppController::analyzeLosslessStreamCopy(const QVariantMap &settings) const
+{
+    ExportSettings parsed = Exporter::settingsFromMap(settings);
+    parsed.streamCopy = true;
+    const drift::LosslessCutPlan plan = drift::LosslessExporter::analyze(m_project, parsed);
+
+    QVariantList segs;
+    segs.reserve(plan.segments.size());
+    for (const drift::LosslessSegment &seg : plan.segments) {
+        segs.append(QVariantMap{
+            {QStringLiteral("clipId"), seg.clipId},
+            {QStringLiteral("sourcePath"), seg.sourcePath},
+            {QStringLiteral("timelineStartSeconds"), drift::usToSeconds(seg.timelineStartUs)},
+            {QStringLiteral("timelineEndSeconds"), drift::usToSeconds(seg.timelineEndUs)},
+            {QStringLiteral("requestedInSeconds"), drift::usToSeconds(seg.requestedSrcInUs)},
+            {QStringLiteral("requestedOutSeconds"), drift::usToSeconds(seg.requestedSrcOutUs)},
+            {QStringLiteral("actualInSeconds"), drift::usToSeconds(seg.actualSrcInUs)},
+            {QStringLiteral("actualOutSeconds"), drift::usToSeconds(seg.actualSrcOutUs)},
+            {QStringLiteral("inSnapDeltaMs"), double(seg.inSnapDeltaUs) / 1000.0},
+            {QStringLiteral("inWasSnapped"), seg.inWasSnapped},
+        });
+    }
+
+    return QVariantMap{
+        {QStringLiteral("eligible"), plan.eligible},
+        {QStringLiteral("streamCopyAudio"), plan.streamCopyAudio},
+        {QStringLiteral("hasAudio"), plan.hasAudio},
+        {QStringLiteral("videoCodec"), plan.videoCodec},
+        {QStringLiteral("audioCodec"), plan.audioCodec},
+        {QStringLiteral("container"), plan.container},
+        {QStringLiteral("width"), plan.width},
+        {QStringLiteral("height"), plan.height},
+        {QStringLiteral("fps"), plan.fps},
+        {QStringLiteral("totalDurationSeconds"), drift::usToSeconds(plan.totalDurationUs)},
+        {QStringLiteral("maxSnapDeltaMs"), double(plan.maxSnapDeltaUs) / 1000.0},
+        {QStringLiteral("snappedCutCount"), plan.snappedCutCount},
+        {QStringLiteral("closesTimelineGaps"), plan.closesTimelineGaps},
+        {QStringLiteral("reasons"), plan.reasons},
+        {QStringLiteral("warnings"), plan.warnings},
+        {QStringLiteral("segments"), segs},
+    };
+}
+
+QVariantMap AppController::clipGopInfo(const QString &clipId) const
+{
+    QVariantMap out;
+    int tIdx = -1;
+    int cIdx = -1;
+    if (!clipId.isEmpty()) {
+        if (!findClipById(m_project, clipId, &tIdx, &cIdx)) {
+            out.insert(QStringLiteral("ok"), false);
+            out.insert(QStringLiteral("error"), QStringLiteral("Clip not found"));
+            return out;
+        }
+    } else if (isValidClipIndex(m_selectedTrack, m_selectedClip)) {
+        tIdx = m_selectedTrack;
+        cIdx = m_selectedClip;
+    } else {
+        out.insert(QStringLiteral("ok"), false);
+        out.insert(QStringLiteral("error"), QStringLiteral("No clip selected"));
+        return out;
+    }
+
+    const drift::Clip &clip = m_project.tracks().at(tIdx).clips.at(cIdx);
+    if (clip.type != drift::ClipType::Video || clip.path.isEmpty()) {
+        out.insert(QStringLiteral("ok"), false);
+        out.insert(QStringLiteral("error"), QStringLiteral("Clip is not a video file"));
+        return out;
+    }
+
+    const auto gop = GopIndexStore::instance().ensureLoaded(clip.path);
+    if (!gop || !gop->ok) {
+        out.insert(QStringLiteral("ok"), false);
+        out.insert(QStringLiteral("error"),
+                   gop && !gop->errorString.isEmpty() ? gop->errorString : QStringLiteral("GOP index unavailable"));
+        return out;
+    }
+
+    const double fps = gop->avgFps > 0.1 ? gop->avgFps : 30.0;
+    const drift::TimeUs tolUs = std::max<drift::TimeUs>(2000, llround(0.5e6 / fps));
+    const bool inSafe = gop->isKeyframeCutSafe(clip.srcIn, tolUs);
+    const bool outSafe = gop->isKeyframeCutSafe(clip.srcOut, tolUs);
+    const auto nearestIn = gop->nearestKeyframeUs(clip.srcIn, drift::GopSearchDir::Nearest, true);
+    const auto nearestOut = gop->nearestKeyframeUs(clip.srcOut, drift::GopSearchDir::Nearest, true);
+
+    QVariantList keyframes;
+    const drift::TimeUs lo = std::min(clip.srcIn, clip.srcOut);
+    const drift::TimeUs hi = std::max(clip.srcIn, clip.srcOut);
+    auto it = std::lower_bound(gop->gops.cbegin(), gop->gops.cend(), lo,
+                               [](const drift::GopSpan &g, drift::TimeUs val) {
+                                   return g.startPtsUs < val;
+                               });
+    for (; it != gop->gops.cend() && it->startPtsUs <= hi && keyframes.size() < 256; ++it) {
+        const drift::TimeUs tlUs = clip.timelineStart + clip.sourceUsToClipLocalUs(it->startPtsUs);
+        keyframes.append(QVariantMap{
+            {QStringLiteral("sourceSeconds"), drift::usToSeconds(it->startPtsUs)},
+            {QStringLiteral("timelineSeconds"), drift::usToSeconds(tlUs)},
+            {QStringLiteral("closedGop"), it->closedGop},
+            {QStringLiteral("frameCount"), it->frameCount},
+        });
+    }
+
+    out.insert(QStringLiteral("ok"), true);
+    out.insert(QStringLiteral("clipId"), clip.id);
+    out.insert(QStringLiteral("path"), clip.path);
+    out.insert(QStringLiteral("codec"), gop->codecName);
+    out.insert(QStringLiteral("avgFps"), gop->avgFps);
+    out.insert(QStringLiteral("isIntraOnly"), gop->isIntraOnly);
+    out.insert(QStringLiteral("isVfr"), gop->isVfr);
+    out.insert(QStringLiteral("hasBFrames"), gop->hasBFrames);
+    out.insert(QStringLiteral("frameCount"), int(gop->frames.size()));
+    out.insert(QStringLiteral("gopCount"), int(gop->gops.size()));
+    out.insert(QStringLiteral("minGopFrames"), gop->minGopFrames);
+    out.insert(QStringLiteral("maxGopFrames"), gop->maxGopFrames);
+    out.insert(QStringLiteral("avgGopSeconds"), gop->avgGopSeconds);
+    out.insert(QStringLiteral("inCutSafe"), inSafe);
+    out.insert(QStringLiteral("outCutSafe"), outSafe);
+    out.insert(QStringLiteral("inSourceSeconds"), drift::usToSeconds(clip.srcIn));
+    out.insert(QStringLiteral("outSourceSeconds"), drift::usToSeconds(clip.srcOut));
+    if (nearestIn)
+        out.insert(QStringLiteral("nearestInKeyframeSeconds"), drift::usToSeconds(*nearestIn));
+    if (nearestOut)
+        out.insert(QStringLiteral("nearestOutKeyframeSeconds"), drift::usToSeconds(*nearestOut));
+    out.insert(QStringLiteral("keyframes"), keyframes);
+    return out;
+}
+
 // --- Tier 4D: Bidirectional Interchange Export -----------------------------
 
 bool AppController::exportTimelineInterchange(const QUrl &url, const QString &format)
@@ -2790,6 +3248,370 @@ bool AppController::exportTimelineInterchange(const QUrl &url, const QString &fo
         return false;
     }
     setLastMessage(tr("Timeline exported to %1").arg(QFileInfo(path).fileName()));
+    return true;
+}
+
+namespace {
+
+bool isChapterPreferredMetadataFormat(const QString &format)
+{
+    const QString f = format.trimmed().toLower();
+    return f == QLatin1String("ffmetadata") || f == QLatin1String("ffmeta")
+           || f == QLatin1String("matroska_xml") || f == QLatin1String("mkv_xml")
+           || f == QLatin1String("ogm")
+           || f == QLatin1String("youtube_txt") || f == QLatin1String("chapters_txt");
+}
+
+} // namespace
+
+QVariantList AppController::metadataExportFormats() const
+{
+    struct Row {
+        const char *id;
+        QString name;
+        const char *ext;
+        QString filter;
+        QString description;
+    };
+    const QList<Row> rows = {
+        {"youtube_txt", tr("YouTube / Timestamped Chapters (TXT)"), "txt",
+         tr("Timestamped Chapters (*.txt)"),
+         tr("Clean 00:00 Title lines ready for YouTube descriptions or chapter sheets.")},
+        {"ffmetadata", tr("FFmpeg Chapter Metadata (FFMETADATA)"), "ffmeta",
+         tr("FFmpeg Metadata (*.ffmeta *.txt)"),
+         tr("Standard ;FFMETADATA1 file for muxing chapters with ffmpeg -i.")},
+        {"matroska_xml", tr("Matroska Chapters XML"), "xml",
+         tr("Matroska Chapters XML (*.xml)"),
+         tr("Standard Matroska Edition/ChapterAtom XML compatible with mkvmerge.")},
+        {"ogm", tr("OGM Chapters"), "ogm",
+         tr("OGM Chapters (*.ogm *.txt)"),
+         tr("Classic CHAPTER01= / CHAPTER01NAME= text format for MKVToolNix and MP4Box.")},
+        {"csv", tr("CSV Table"), "csv",
+         tr("CSV Spreadsheet (*.csv)"),
+         tr("Comma-separated table with track, timestamps, duration, colour, and source file.")},
+        {"json", tr("Structured JSON"), "json",
+         tr("JSON Document (*.json)"),
+         tr("Machine-readable JSON with project timings, microsecond bounds, and chapter/segment list.")},
+        {"vegas_tsv", tr("VEGAS Markers / Regions (TSV)"), "txt",
+         tr("VEGAS Markers TSV (*.txt *.tsv)"),
+         tr("Tab-separated marker and region table compatible with Sony/MAGIX VEGAS.")},
+    };
+    QVariantList out;
+    out.reserve(rows.size());
+    for (const Row &r : rows) {
+        out.append(QVariantMap{
+            {QStringLiteral("id"), QString::fromLatin1(r.id)},
+            {QStringLiteral("name"), r.name},
+            {QStringLiteral("extension"), QString::fromLatin1(r.ext)},
+            {QStringLiteral("filter"), r.filter},
+            {QStringLiteral("description"), r.description},
+        });
+    }
+    return out;
+}
+
+QString AppController::previewMetadataExport(const QString &format, const QString &scope) const
+{
+    const auto sc = drift::interchange::metadataScopeFromString(scope);
+    QString err;
+    const QByteArray payload = drift::interchange::exportMetadataPayload(m_project, format, sc, &err);
+    if (payload.isEmpty() && !err.isEmpty())
+        return err;
+    return QString::fromUtf8(payload);
+}
+
+int AppController::metadataExportCount(const QString &format, const QString &scope) const
+{
+    const QString fmt = format.trimmed().toLower();
+    if (fmt == QLatin1String("vegas_tsv") || fmt == QLatin1String("tsv"))
+        return m_project.bookmarks().size() + m_project.regions().size();
+    const auto sc = drift::interchange::metadataScopeFromString(scope);
+    return drift::interchange::collectMetadataEntries(
+               m_project, sc, isChapterPreferredMetadataFormat(fmt))
+        .size();
+}
+
+bool AppController::exportMetadataFile(const QUrl &url, const QString &format, const QString &scope)
+{
+    const QString path = (url.isLocalFile() ? url.toLocalFile() : url.toString()).trimmed();
+    if (path.isEmpty()) {
+        setLastMessage(tr("Choose an export file path"), QStringLiteral("warning"));
+        return false;
+    }
+    const auto sc = drift::interchange::metadataScopeFromString(scope);
+    QString err;
+    if (!drift::interchange::exportProjectMetadata(m_project, path, format, sc, &err)) {
+        setLastMessage(err.isEmpty() ? tr("Metadata export failed") : err, QStringLiteral("error"));
+        return false;
+    }
+    setLastMessage(tr("Metadata exported to %1").arg(QFileInfo(path).fileName()), QStringLiteral("success"));
+    return true;
+}
+
+bool AppController::copyMetadataToClipboard(const QString &format, const QString &scope)
+{
+    const QString text = previewMetadataExport(format, scope);
+    if (text.isEmpty()) {
+        setLastMessage(tr("No metadata to copy"), QStringLiteral("warning"));
+        return false;
+    }
+    if (QClipboard *cb = QGuiApplication::clipboard()) {
+        cb->setText(text);
+        setLastMessage(tr("Copied metadata to clipboard"), QStringLiteral("success"));
+        return true;
+    }
+    return false;
+}
+
+void AppController::requestExportMetadata(const QString &defaultScope, const QString &defaultFormat)
+{
+    emit metadataExportDialogRequested(defaultScope, defaultFormat);
+}
+
+bool AppController::buildExtractionPayload(const QString &sourceMode, const QString &arg,
+                                           int trackIndex, int clipIndex,
+                                           double startSeconds, double endSeconds,
+                                           drift::TrackList *outTracks,
+                                           QList<drift::Bookmark> *outBookmarks,
+                                           QList<drift::Region> *outRegions,
+                                           QString *defaultNameOut,
+                                           QString *errorOut) const
+{
+    const QString mode = sourceMode.trimmed().toLower();
+    drift::TrackList tracks;
+    QList<drift::Bookmark> bookmarks;
+    QList<drift::Region> regions;
+    QString baseName = tr("Segment");
+    QString err;
+
+    auto extractSpan = [&](drift::TimeUs sUs, drift::TimeUs eUs, const QString &label) -> bool {
+        baseName = label;
+        return drift::extractRangeToTracks(m_project, sUs, eUs, tracks, &bookmarks, &regions, &err);
+    };
+
+    bool ok = false;
+    if (mode == QLatin1String("workarea") || mode == QLatin1String("work_area")) {
+        if (!m_project.hasWorkArea())
+            err = tr("No In/Out work area is set");
+        else
+            ok = extractSpan(m_project.workAreaInUs(), m_project.workAreaOutUs(), tr("Work Area"));
+    } else if (mode == QLatin1String("region")) {
+        const QString key = arg.trimmed();
+        const drift::Region *found = nullptr;
+        for (const drift::Region &r : m_project.regions()) {
+            if (r.id == key) {
+                found = &r;
+                break;
+            }
+        }
+        if (!found) {
+            bool intOk = false;
+            const int idx = key.toInt(&intOk);
+            if (intOk && idx >= 0 && idx < m_project.regions().size())
+                found = &m_project.regions().at(idx);
+        }
+        if (!found)
+            err = tr("Timeline region not found");
+        else
+            ok = extractSpan(found->startUs, found->endUs,
+                             found->label.trimmed().isEmpty() ? tr("Region") : found->label.trimmed());
+    } else if (mode == QLatin1String("bookmark")) {
+        bool intOk = false;
+        const int bmIdx = arg.trimmed().toInt(&intOk);
+        const QVariantMap slice = intOk ? virtualChapterSliceAtBookmark(bmIdx) : QVariantMap{};
+        if (!slice.value(QStringLiteral("valid")).toBool()) {
+            err = tr("Bookmark chapter slice is empty");
+        } else {
+            const drift::TimeUs sUs = static_cast<drift::TimeUs>(slice.value(QStringLiteral("startUs")).toLongLong());
+            const drift::TimeUs eUs = static_cast<drift::TimeUs>(slice.value(QStringLiteral("endUs")).toLongLong());
+            const QString label = slice.value(QStringLiteral("label")).toString().trimmed();
+            ok = extractSpan(sUs, eUs, label.isEmpty() ? tr("Chapter") : label);
+        }
+    } else if (mode == QLatin1String("range")) {
+        const drift::TimeUs sUs = drift::secondsToUs(qMax(0.0, startSeconds));
+        const drift::TimeUs eUs = drift::secondsToUs(endSeconds);
+        ok = extractSpan(sUs, eUs, tr("Segment"));
+    } else {
+        // "selection" or "clip"
+        QSet<QString> ids;
+        if (mode == QLatin1String("clip") && isValidClipIndex(trackIndex, clipIndex)) {
+            const drift::Clip &c = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+            ids.insert(c.id);
+            baseName = c.name.trimmed().isEmpty() ? QFileInfo(c.path).completeBaseName() : c.name.trimmed();
+        } else {
+            if (!arg.trimmed().isEmpty()) {
+                ids.insert(arg.trimmed());
+            } else if (!m_selection.isEmpty()) {
+                for (const QPair<int, int> &pair : std::as_const(m_selection)) {
+                    if (isValidClipIndex(pair.first, pair.second)) {
+                        const drift::Clip &c = m_project.tracks().at(pair.first).clips.at(pair.second);
+                        ids.insert(c.id);
+                        if (baseName == tr("Segment") && !c.name.trimmed().isEmpty())
+                            baseName = c.name.trimmed();
+                    }
+                }
+            } else if (isValidClipIndex(trackIndex, clipIndex)) {
+                const drift::Clip &c = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+                ids.insert(c.id);
+                if (!c.name.trimmed().isEmpty())
+                    baseName = c.name.trimmed();
+            } else if (isValidClipIndex(m_selectedTrack, m_selectedClip)) {
+                const drift::Clip &c = m_project.tracks().at(m_selectedTrack).clips.at(m_selectedClip);
+                ids.insert(c.id);
+                if (!c.name.trimmed().isEmpty())
+                    baseName = c.name.trimmed();
+            }
+        }
+        drift::TimeUs originUs = 0;
+        ok = drift::extractSelectionToTracks(m_project, ids, tracks, &originUs, &bookmarks, &regions, &err);
+        if (ok && ids.size() > 1)
+            baseName = tr("%1 Selection").arg(baseName);
+    }
+
+    if (!ok) {
+        if (errorOut)
+            *errorOut = err.isEmpty() ? tr("Nothing to extract") : err;
+        return false;
+    }
+
+    if (outTracks)
+        *outTracks = std::move(tracks);
+    if (outBookmarks)
+        *outBookmarks = std::move(bookmarks);
+    if (outRegions)
+        *outRegions = std::move(regions);
+    if (defaultNameOut)
+        *defaultNameOut = baseName.trimmed().isEmpty() ? tr("Segment") : baseName.trimmed();
+    return true;
+}
+
+QString AppController::defaultExtractionName(const QString &sourceMode, const QString &arg,
+                                             int trackIndex, int clipIndex) const
+{
+    const QString mode = sourceMode.trimmed().toLower();
+    if (mode == QLatin1String("workarea") || mode == QLatin1String("work_area"))
+        return QStringLiteral("%1_WorkArea").arg(m_project.name().trimmed().isEmpty() ? QStringLiteral("Project") : m_project.name().trimmed());
+    if (mode == QLatin1String("region")) {
+        for (const drift::Region &r : m_project.regions()) {
+            if (r.id == arg.trimmed() && !r.label.trimmed().isEmpty())
+                return r.label.trimmed();
+        }
+        return tr("Region");
+    }
+    if (mode == QLatin1String("bookmark")) {
+        bool ok = false;
+        const int idx = arg.trimmed().toInt(&ok);
+        const QVariantMap slice = ok ? virtualChapterSliceAtBookmark(idx) : QVariantMap{};
+        const QString lbl = slice.value(QStringLiteral("label")).toString().trimmed();
+        return lbl.isEmpty() ? tr("Chapter") : lbl;
+    }
+    if (isValidClipIndex(trackIndex, clipIndex)) {
+        const QString n = m_project.tracks().at(trackIndex).clips.at(clipIndex).name.trimmed();
+        if (!n.isEmpty())
+            return n;
+    }
+    if (isValidClipIndex(m_selectedTrack, m_selectedClip)) {
+        const QString n = m_project.tracks().at(m_selectedTrack).clips.at(m_selectedClip).name.trimmed();
+        if (!n.isEmpty())
+            return n;
+    }
+    return tr("Extracted Segment");
+}
+
+QString AppController::extractToNewSequence(const QString &sourceMode, const QString &arg,
+                                            int trackIndex, int clipIndex,
+                                            double startSeconds, double endSeconds,
+                                            const QString &sequenceName)
+{
+    drift::TrackList extractedTracks;
+    QString defaultName;
+    QString err;
+    if (!buildExtractionPayload(sourceMode, arg, trackIndex, clipIndex, startSeconds, endSeconds,
+                                &extractedTracks, nullptr, nullptr, &defaultName, &err)) {
+        setLastMessage(err, QStringLiteral("warning"));
+        return {};
+    }
+
+    setPlaying(false);
+    const drift::Project before = m_project.detachedCopy();
+
+    QSet<QString> existingNames;
+    for (const drift::MediaAsset &existing : m_project.assets())
+        existingNames.insert(existing.name);
+
+    const QString base = sequenceName.trimmed().isEmpty() ? defaultName : sequenceName.trimmed();
+    QString uniqueName = base;
+    for (int n = 2; existingNames.contains(uniqueName); ++n)
+        uniqueName = QStringLiteral("%1 (%2)").arg(base).arg(n);
+
+    drift::TimeUs seqDuration = 0;
+    for (const drift::Track &t : std::as_const(extractedTracks)) {
+        for (const drift::Clip &c : t.clips)
+            seqDuration = qMax(seqDuration, c.timelineEnd());
+    }
+
+    drift::MediaAsset asset;
+    asset.kind = drift::MediaKind::Composite;
+    asset.name = uniqueName;
+    asset.sequenceId = m_project.addSequence(std::move(extractedTracks));
+    asset.durationUs = seqDuration;
+    asset.width = m_project.width();
+    asset.height = m_project.height();
+    asset.fps = m_project.fps();
+    if (m_bin)
+        asset.folderId = m_bin->currentFolderId();
+    const QString assetId = m_project.addAsset(asset);
+
+    if (m_assetLibrary)
+        m_assetLibrary->syncToProject();
+    pushProjectEdit(before, tr("Open \"%1\" as new sequence").arg(uniqueName));
+    if (const drift::MediaAsset *stored = m_project.asset(assetId)) {
+        openSequence(stored->sequenceId);
+        finishEdit(tr("Opened \"%1\" as new sequence").arg(uniqueName));
+        setLastMessage(tr("Opened \"%1\" in new sequence tab").arg(uniqueName), QStringLiteral("success"));
+        return stored->sequenceId;
+    }
+    return {};
+}
+
+bool AppController::extractToDriftProject(const QUrl &url, const QString &sourceMode,
+                                          const QString &arg, int trackIndex, int clipIndex,
+                                          double startSeconds, double endSeconds,
+                                          const QString &projectName)
+{
+    QString path = (url.isLocalFile() ? url.toLocalFile() : url.toString()).trimmed();
+    if (path.isEmpty()) {
+        setLastMessage(tr("Choose an output .drift file"), QStringLiteral("warning"));
+        return false;
+    }
+    if (!path.endsWith(QLatin1String(".drift"), Qt::CaseInsensitive))
+        path += QStringLiteral(".drift");
+
+    drift::TrackList extractedTracks;
+    QList<drift::Bookmark> bookmarks;
+    QList<drift::Region> regions;
+    QString defaultName;
+    QString err;
+    if (!buildExtractionPayload(sourceMode, arg, trackIndex, clipIndex, startSeconds, endSeconds,
+                                &extractedTracks, &bookmarks, &regions, &defaultName, &err)) {
+        setLastMessage(err, QStringLiteral("warning"));
+        return false;
+    }
+
+    const QString finalName = projectName.trimmed().isEmpty()
+                                  ? QFileInfo(path).completeBaseName()
+                                  : projectName.trimmed();
+    const drift::Project standalone = drift::buildExtractedProject(
+        m_project, extractedTracks, finalName.isEmpty() ? defaultName : finalName, bookmarks, regions);
+
+    if (!m_projectFile || !m_projectFile->saveStandaloneProjectBundle(standalone, path, false, &err)) {
+        setLastMessage(err.isEmpty() ? tr("Could not save extracted project") : err, QStringLiteral("error"));
+        return false;
+    }
+
+    const QString absPath = QFileInfo(path).absoluteFilePath();
+    setLastMessage(tr("Extracted project saved to %1").arg(QFileInfo(absPath).fileName()), QStringLiteral("success"));
+    emit extractedProjectSaved(absPath);
     return true;
 }
 

@@ -1,4 +1,6 @@
 #include "engine/encode/export/Exporter.h"
+#include "engine/encode/export/LosslessExporter.h"
+#include "engine/encode/export/SmartRender.h"
 #include "core/base/CacheRoot.h"
 #include "engine/EngineTuning.h"
 
@@ -717,7 +719,9 @@ QString avErrorText(int rc)
 
 // Sends a frame (or nullptr to flush) to the encoder and interleaves the packets.
 bool encodeWriteFrame(AVFormatContext *fmt, AVCodecContext *codec, AVStream *stream, AVFrame *frame,
-                      AVPacket *pkt, QString *errorOut, const ExportSettings::PacketSink *sink = nullptr)
+                      AVPacket *pkt, QString *errorOut, const ExportSettings::PacketSink *sink = nullptr,
+                      int64_t *maxWrittenDtsInOut = nullptr,
+                      const QByteArray *keyframeParamNalus = nullptr)
 {
     int rc = avcodec_send_frame(codec, frame);
     if (rc < 0) {
@@ -747,6 +751,50 @@ bool encodeWriteFrame(AVFormatContext *fmt, AVCodecContext *codec, AVStream *str
         }
         av_packet_rescale_ts(pkt, codec->time_base, stream->time_base);
         pkt->stream_index = stream->index;
+
+        if (maxWrittenDtsInOut) {
+            if (*maxWrittenDtsInOut != AV_NOPTS_VALUE && pkt->dts != AV_NOPTS_VALUE
+                && pkt->dts <= *maxWrittenDtsInOut) {
+                pkt->dts = *maxWrittenDtsInOut + 1;
+                if (pkt->pts != AV_NOPTS_VALUE && pkt->pts < pkt->dts)
+                    pkt->pts = pkt->dts;
+            }
+            if (pkt->dts != AV_NOPTS_VALUE)
+                *maxWrittenDtsInOut = pkt->dts;
+        }
+
+        if (keyframeParamNalus && !keyframeParamNalus->isEmpty()
+            && (pkt->flags & AV_PKT_FLAG_KEY)) {
+            const bool toAnnexB = (stream && stream->codecpar
+                                   && (stream->codecpar->extradata_size < 4
+                                       || stream->codecpar->extradata[0] != 1));
+            const QByteArray withHdr = drift::prependParamSets(
+                codec->codec_id, *keyframeParamNalus, pkt->data, pkt->size, 4, toAnnexB);
+            if (!withHdr.isEmpty() && withHdr.size() != pkt->size) {
+                AVPacket *rewritten = av_packet_alloc();
+                if (!rewritten || av_new_packet(rewritten, withHdr.size()) < 0
+                    || av_packet_copy_props(rewritten, pkt) < 0) {
+                    if (rewritten)
+                        av_packet_free(&rewritten);
+                    av_packet_unref(pkt);
+                    if (errorOut)
+                        *errorOut = QStringLiteral("Out of memory rewriting keyframe header");
+                    return false;
+                }
+                std::memcpy(rewritten->data, withHdr.constData(), size_t(withHdr.size()));
+                av_packet_unref(pkt);
+                rc = av_interleaved_write_frame(fmt, rewritten);
+                av_packet_free(&rewritten);
+                if (rc < 0) {
+                    if (errorOut)
+                        *errorOut = QStringLiteral("Could not write to the output file: %1")
+                                        .arg(avErrorText(rc));
+                    return false;
+                }
+                continue;
+            }
+        }
+
         rc = av_interleaved_write_frame(fmt, pkt);
         av_packet_unref(pkt);
         if (rc < 0) {
@@ -2161,6 +2209,10 @@ ExportSettings Exporter::settingsFromMap(const QVariantMap &map)
         s.audioOnly = map.value(QStringLiteral("audioOnly")).toBool();
     if (map.contains(QStringLiteral("gifExport")))
         s.gifExport = map.value(QStringLiteral("gifExport")).toBool();
+    if (map.contains(QStringLiteral("streamCopy")))
+        s.streamCopy = map.value(QStringLiteral("streamCopy")).toBool();
+    if (map.contains(QStringLiteral("keyframeCutMode")))
+        s.keyframeCutMode = map.value(QStringLiteral("keyframeCutMode")).toString();
     if (map.contains(QStringLiteral("smartRender")))
         s.smartRender = map.value(QStringLiteral("smartRender")).toBool();
     if (map.contains(QStringLiteral("normalizeLoudness")))
@@ -2192,6 +2244,8 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
         return runToDocument(project, settings, target, errorOut, onProgress);
 #endif
 
+    if (settings.streamCopy && !settings.packetSink)
+        return drift::LosslessExporter::run(project, settings, outputPath, errorOut, onProgress);
     if (settings.gifExport)
         return runGifExport(project, settings, outputPath, errorOut, onProgress);
     if (settings.audioOnly)
@@ -2214,9 +2268,27 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
     }
 
     const ExportSettings::PacketSink *sink = settings.packetSink.get();
+    const drift::SmartRenderPlan smartPlan =
+        (!sink && settings.smartRender && !settings.audioOnly && !settings.gifExport)
+            ? drift::analyzeSmartRender(project, settings)
+            : drift::SmartRenderPlan{};
+    const bool longGopSmartActive = smartPlan.eligible && smartPlan.isLongGop;
+    if (longGopSmartActive && smartPlan.usesSoftwareBoundaryEncoder) {
+        const QString swId = (smartPlan.codecFamily == QLatin1String("hevc"))
+                                 ? QStringLiteral("h265")
+                                 : QStringLiteral("h264");
+        if (const VideoCodecDef *swDef = findVideoDef(swId))
+            vdef = swDef;
+    }
+
     // Bakes must be software x264: the reader relies on fixed closed GOPs, and the "h264" fallback
     // name in the codec table can resolve to a hardware encoder.
-    const AVCodec *vcodec = sink ? avcodec_find_encoder_by_name("libx264") : findEncoder(vdef->encoderNames);
+    const AVCodec *vcodec =
+        (sink || (longGopSmartActive && vdef->hw == HwBackend::None && smartPlan.codecFamily == QLatin1String("h264")))
+            ? avcodec_find_encoder_by_name("libx264")
+            : findEncoder(vdef->encoderNames);
+    if (!vcodec && !sink)
+        vcodec = findEncoder(vdef->encoderNames);
     const AVCodec *acodec = sink ? nullptr : findEncoder(adef->encoderNames);
     if (vdef->hw != HwBackend::None && !hwBackendOnThisOs(vdef->hw)) {
         if (errorOut)
@@ -2314,83 +2386,164 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
             }
         }
 
-        vctx = avcodec_alloc_context3(vcodec);
+        drift::SmartRenderSourceColor smartSrcColor;
+        if (longGopSmartActive) {
+            for (const drift::SmartRenderSpan &sp : smartPlan.spans) {
+                if (sp.kind == drift::SmartRenderSpanKind::StreamCopy && !sp.sourcePath.isEmpty()) {
+                    smartSrcColor = drift::probeSmartRenderSourceColor(sp.sourcePath);
+                    break;
+                }
+            }
+        }
+
+        auto configureAndOpenVideoEncoder = [&](AVCodecContext **ctxOut, bool allowHwInit,
+                                                QString *errOut) -> bool {
+            AVCodecContext *ctx = avcodec_alloc_context3(vcodec);
+            if (!ctx) {
+                if (errOut)
+                    *errOut = QStringLiteral("Could not allocate encoders");
+                return false;
+            }
+            ctx->width = outW;
+            ctx->height = outH;
+            ctx->pix_fmt = pickEncodePixFmt(vcodec, vdef->hw, vdef->pixFmt);
+            ctx->time_base = frameTb;
+            ctx->framerate = frameRate;
+            ctx->gop_size = sink && settings.bakeGop > 0
+                                ? settings.bakeGop
+                                : qMax(1, static_cast<int>(std::llround(fpsValue * 2.0)));
+            const bool vtH264 =
+                vdef->hw == HwBackend::VideoToolbox && std::strncmp(vdef->id, "h264", 4) == 0;
+            // MediaCodec: most Android encoders emit no B-frames whatever this says, and
+            // mediacodecenc reads a zero here as licence to treat pts as dts — which is the only
+            // way the muxer gets a usable timestamp, since MediaCodec reports none of its own.
+            ctx->max_b_frames =
+                (vdef->hw == HwBackend::Vaapi || vdef->hw == HwBackend::MediaCodec || vtH264
+                 || vdef->hasAlpha || sink)
+                    ? 0
+                    : (longGopSmartActive && smartSrcColor.valid
+                           ? std::clamp(smartSrcColor.videoDelay, 0, 2)
+                           : 2);
+            if (vdef->hw != HwBackend::None) {
+                if (std::strncmp(vdef->id, "h264", 4) == 0)
+                    ctx->profile = AV_PROFILE_H264_HIGH;
+                else if (std::strncmp(vdef->id, "h265", 4) == 0)
+                    ctx->profile = AV_PROFILE_HEVC_MAIN;
+            }
+            applySdrBt709Tags(ctx);
+            if (smartSrcColor.valid) {
+                if (smartSrcColor.colorPrimaries != AVCOL_PRI_UNSPECIFIED)
+                    ctx->color_primaries = static_cast<AVColorPrimaries>(smartSrcColor.colorPrimaries);
+                if (smartSrcColor.colorTrc != AVCOL_TRC_UNSPECIFIED)
+                    ctx->color_trc = static_cast<AVColorTransferCharacteristic>(smartSrcColor.colorTrc);
+                if (smartSrcColor.colorSpace != AVCOL_SPC_UNSPECIFIED)
+                    ctx->colorspace = static_cast<AVColorSpace>(smartSrcColor.colorSpace);
+                if (smartSrcColor.colorRange != AVCOL_RANGE_UNSPECIFIED)
+                    ctx->color_range = static_cast<AVColorRange>(smartSrcColor.colorRange);
+                if (smartSrcColor.sarNum > 0 && smartSrcColor.sarDen > 0)
+                    ctx->sample_aspect_ratio = AVRational{smartSrcColor.sarNum, smartSrcColor.sarDen};
+            }
+            if (sink || (fmt && (fmt->oformat->flags & AVFMT_GLOBALHEADER)))
+                ctx->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+
+            if (vdef->hw != HwBackend::None && hwDeviceType(vdef->hw) != AV_HWDEVICE_TYPE_NONE) {
+                if (allowHwInit) {
+                    const AVHWDeviceType type = hwDeviceType(vdef->hw);
+                    const QByteArray hwDevice = encoderDeviceString(vdef->hw);
+                    if (!drift::hwaccel::deviceAvailable(type, hwDevice)
+                        || av_hwdevice_ctx_create(&hwDeviceCtx, type,
+                                                  hwDevice.isEmpty() ? nullptr : hwDevice.constData(),
+                                                  nullptr, 0)
+                            < 0) {
+                        avcodec_free_context(&ctx);
+                        if (errOut) {
+                            *errOut = QStringLiteral("Could not create the %1 encoder device.")
+                                          .arg(QLatin1String(hwVendorName(vdef->hw)));
+                        }
+                        return false;
+                    }
+                }
+                if (hwDeviceCtx) {
+                    ctx->hw_device_ctx = av_buffer_ref(hwDeviceCtx);
+                    if (isHardwarePixelFormat(ctx->pix_fmt)
+                        && !setupHwFrames(ctx, hwDeviceCtx, ctx->pix_fmt, outW, outH, errOut)) {
+                        avcodec_free_context(&ctx);
+                        return false;
+                    }
+                }
+            }
+
+            applyVideoRateControl(ctx, *vdef, settings);
+            applyVideoPreset(ctx, *vdef, settings);
+
+            // The regular MP4 H.264 preset must be playable by common Windows/media decoders.
+            // Explicitly constrain x264 to 8-bit 4:2:0 High profile.
+            if (std::strcmp(vdef->id, "h264") == 0 && ctx->pix_fmt == AV_PIX_FMT_YUV420P) {
+                ctx->profile = AV_PROFILE_H264_HIGH;
+                av_opt_set(ctx->priv_data, "profile", "high", 0);
+            }
+            if (sink && settings.bakeGop > 0) {
+                const QByteArray params =
+                    QStringLiteral("keyint=%1:min-keyint=%1:scenecut=0:bframes=0:open-gop=0")
+                        .arg(settings.bakeGop)
+                        .toUtf8();
+                av_opt_set(ctx->priv_data, "x264-params", params.constData(), 0);
+            } else if (longGopSmartActive && ctx->priv_data) {
+                const int smartB = smartSrcColor.valid ? std::clamp(smartSrcColor.videoDelay, 0, 2) : 0;
+                if (vcodec->id == AV_CODEC_ID_H264) {
+                    const QByteArray params =
+                        QStringLiteral("sps-id=1:open-gop=0:bframes=%1:repeat-headers=1")
+                            .arg(smartB)
+                            .toUtf8();
+                    av_opt_set(ctx->priv_data, "x264-params", params.constData(), 0);
+                } else if (vcodec->id == AV_CODEC_ID_HEVC) {
+                    const QByteArray params =
+                        QStringLiteral("open-gop=0:bframes=%1:repeat-headers=1")
+                            .arg(smartB)
+                            .toUtf8();
+                    av_opt_set(ctx->priv_data, "x265-params", params.constData(), 0);
+                }
+            }
+
+            if (const int rc = avcodec_open2(ctx, vcodec, nullptr); rc < 0) {
+                const QString details =
+                    QStringLiteral("%1: %2 (%3x%4, %5, %6 fps)")
+                        .arg(QString::fromUtf8(vcodec->name), avErrorText(rc))
+                        .arg(outW)
+                        .arg(outH)
+                        .arg(QString::fromUtf8(av_get_pix_fmt_name(ctx->pix_fmt)
+                                                   ? av_get_pix_fmt_name(ctx->pix_fmt)
+                                                   : "unknown"))
+                        .arg(fpsValue, 0, 'g', 6);
+                if (errOut) {
+                    if (vdef->hw == HwBackend::MediaCodec) {
+                        *errOut = QStringLiteral("Could not open the %1 encoder. This device may "
+                                                 "not support this resolution, or another app is "
+                                                 "using the encoder.")
+                                      .arg(hwEncoderLabel(*vdef));
+                    } else if (vdef->hw != HwBackend::None) {
+                        *errOut = QStringLiteral("Could not open the %1 encoder. Check that the GPU "
+                                                 "driver supports this resolution.")
+                                      .arg(hwEncoderLabel(*vdef));
+                    } else {
+                        *errOut = QStringLiteral("Could not open the video encoder");
+                    }
+                    *errOut += QStringLiteral(" [%1]").arg(details);
+                }
+                avcodec_free_context(&ctx);
+                return false;
+            }
+            *ctxOut = ctx;
+            return true;
+        };
+
         actx = sink ? nullptr : avcodec_alloc_context3(acodec);
-        if (!vctx || (!sink && !actx)) {
+        if (!sink && !actx) {
             error = QStringLiteral("Could not allocate encoders");
             goto cleanup;
         }
-
-        vctx->width = outW;
-        vctx->height = outH;
-        vctx->pix_fmt = pickEncodePixFmt(vcodec, vdef->hw, vdef->pixFmt);
-        vctx->time_base = frameTb;
-        vctx->framerate = frameRate;
-        vctx->gop_size = sink && settings.bakeGop > 0
-            ? settings.bakeGop
-            : qMax(1, static_cast<int>(std::llround(fpsValue * 2.0)));
-        const bool vtH264 =
-            vdef->hw == HwBackend::VideoToolbox && std::strncmp(vdef->id, "h264", 4) == 0;
-        // MediaCodec: most Android encoders emit no B-frames whatever this says, and mediacodecenc
-        // reads a zero here as licence to treat pts as dts — which is the only way the muxer gets a
-        // usable timestamp, since MediaCodec reports none of its own.
-        vctx->max_b_frames =
-            (vdef->hw == HwBackend::Vaapi || vdef->hw == HwBackend::MediaCodec || vtH264
-             || vdef->hasAlpha || sink)
-                ? 0
-                : 2;
-        if (vdef->hw != HwBackend::None) {
-            if (std::strncmp(vdef->id, "h264", 4) == 0)
-                vctx->profile = AV_PROFILE_H264_HIGH;
-            else if (std::strncmp(vdef->id, "h265", 4) == 0)
-                vctx->profile = AV_PROFILE_HEVC_MAIN;
-        }
-        applySdrBt709Tags(vctx);
-        if (sink || (fmt->oformat->flags & AVFMT_GLOBALHEADER))
-            vctx->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
-
-        // MediaCodec is a hardware backend with no hardware *device*: mediacodecenc takes plain
-        // NV12 in system memory and manages its own codec instance, so there is nothing to create
-        // and nothing to upload to.
-        if (vdef->hw != HwBackend::None && hwDeviceType(vdef->hw) != AV_HWDEVICE_TYPE_NONE) {
-            const AVHWDeviceType type = hwDeviceType(vdef->hw);
-            // deviceAvailable() first, not just for the answer: it is the only VAAPI probe
-            // that survives a host with no libva, where FFmpeg's stub asserts instead.
-            // A codec id restored from settings can name an encoder this machine cannot run.
-            const QByteArray hwDevice = encoderDeviceString(vdef->hw);
-            if (!drift::hwaccel::deviceAvailable(type, hwDevice)
-                || av_hwdevice_ctx_create(&hwDeviceCtx, type,
-                                          hwDevice.isEmpty() ? nullptr : hwDevice.constData(),
-                                          nullptr, 0)
-                    < 0) {
-                error = QStringLiteral("Could not create the %1 encoder device.")
-                            .arg(QLatin1String(hwVendorName(vdef->hw)));
-                goto cleanup;
-            }
-            vctx->hw_device_ctx = av_buffer_ref(hwDeviceCtx);
-            if (isHardwarePixelFormat(vctx->pix_fmt)
-                && !setupHwFrames(vctx, hwDeviceCtx, vctx->pix_fmt, outW, outH, &error))
-                goto cleanup;
-        }
-
-        applyVideoRateControl(vctx, *vdef, settings);
-        applyVideoPreset(vctx, *vdef, settings);
-
-        // The regular MP4 H.264 preset must be playable by common Windows/media
-        // decoders. Explicitly constrain x264 to 8-bit 4:2:0 High profile: relying
-        // on the encoder's default has produced High 4:4:4 Predictive stream
-        // headers even for yuv420p output, which some players display as black.
-        if (std::strcmp(vdef->id, "h264") == 0 && vctx->pix_fmt == AV_PIX_FMT_YUV420P) {
-            vctx->profile = AV_PROFILE_H264_HIGH;
-            av_opt_set(vctx->priv_data, "profile", "high", 0);
-        }
-        if (sink && settings.bakeGop > 0) {
-            const QByteArray params =
-                QStringLiteral("keyint=%1:min-keyint=%1:scenecut=0:bframes=0:open-gop=0")
-                    .arg(settings.bakeGop)
-                    .toUtf8();
-            av_opt_set(vctx->priv_data, "x264-params", params.constData(), 0);
-        }
+        if (!configureAndOpenVideoEncoder(&vctx, true, &error))
+            goto cleanup;
 
         const AVSampleFormat audioFmt = sink ? AV_SAMPLE_FMT_NONE : pickSampleFmt(acodec);
         if (actx) {
@@ -2404,32 +2557,14 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
                 actx->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
         }
 
-        if (const int rc = avcodec_open2(vctx, vcodec, nullptr); rc < 0) {
-            const QString details = QStringLiteral("%1: %2 (%3x%4, %5, %6 fps)")
-                                        .arg(QString::fromUtf8(vcodec->name), avErrorText(rc))
-                                        .arg(outW)
-                                        .arg(outH)
-                                        .arg(QString::fromUtf8(av_get_pix_fmt_name(vctx->pix_fmt)
-                                                                   ? av_get_pix_fmt_name(vctx->pix_fmt)
-                                                                   : "unknown"))
-                                        .arg(fpsValue, 0, 'g', 6);
-            if (vdef->hw == HwBackend::MediaCodec) {
-                // No driver to blame on a phone: the device advertises a maximum size and a fixed
-                // pool of codec instances, and a refusal is nearly always one of those two.
-                error = QStringLiteral("Could not open the %1 encoder. This device may not support "
-                                       "this resolution, or another app is using the encoder.")
-                            .arg(hwEncoderLabel(*vdef));
-            } else if (vdef->hw != HwBackend::None) {
-                error = QStringLiteral(
-                            "Could not open the %1 encoder. Check that the GPU driver supports this "
-                            "resolution.")
-                            .arg(hwEncoderLabel(*vdef));
-            } else {
-                error = QStringLiteral("Could not open the video encoder");
-            }
-            error += QStringLiteral(" [%1]").arg(details);
-            goto cleanup;
-        }
+        const bool encoderParamAnnexB =
+            vctx->extradata_size < 4 || vctx->extradata[0] != 1;
+        const QByteArray encoderParamNalus =
+            longGopSmartActive
+                ? drift::extractParamSetNalus(vctx->codec_id, vctx->extradata,
+                                              vctx->extradata_size, encoderParamAnnexB)
+                : QByteArray{};
+
         if (actx) {
             if (const int rc = avcodec_open2(actx, acodec, nullptr); rc < 0) {
                 error = QStringLiteral("Could not open the audio encoder [%1: %2]")
@@ -2441,6 +2576,13 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
             avcodec_parameters_from_context(astream->codecpar, actx);
             vstream->time_base = vctx->time_base;
             astream->time_base = actx->time_base;
+            if (longGopSmartActive && fmt && fmt->oformat && fmt->oformat->name
+                && (std::strcmp(fmt->oformat->name, "mp4") == 0
+                    || std::strstr(fmt->oformat->name, "mov") != nullptr)) {
+                vstream->codecpar->codec_tag = (vctx->codec_id == AV_CODEC_ID_HEVC)
+                                                   ? MKTAG('h', 'e', 'v', '1')
+                                                   : MKTAG('a', 'v', 'c', '3');
+            }
         } else if (sink->onStart) {
             sink->onStart(QByteArray(reinterpret_cast<const char *>(vctx->extradata),
                                      vctx->extradata_size));
@@ -2461,7 +2603,15 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
 
         if (fmt) {
             applyExportChapters(fmt, project, settings, settings.startUs, settings.endUs);
-            if (avformat_write_header(fmt, nullptr) < 0) {
+            AVDictionary *muxOpts = nullptr;
+            if (longGopSmartActive && fmt->oformat && fmt->oformat->name
+                && (std::strcmp(fmt->oformat->name, "mp4") == 0
+                    || std::strstr(fmt->oformat->name, "mov") != nullptr)) {
+                av_dict_set(&muxOpts, "use_editlist", "0", 0);
+            }
+            const int hdrRc = avformat_write_header(fmt, &muxOpts);
+            av_dict_free(&muxOpts);
+            if (hdrRc < 0) {
                 error = QStringLiteral("Could not write the file header");
                 goto cleanup;
             }
@@ -2552,6 +2702,7 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
         std::vector<float> audioBuffer;
         int64_t audioSamplesGenerated = 0;
         int64_t audioPts = 0;
+        int64_t maxWrittenVideoDts = AV_NOPTS_VALUE;
 
         auto flushAudioFrames = [&](bool drainAll) -> bool {
             while (static_cast<int64_t>(audioBuffer.size()) >= static_cast<int64_t>(frameSize) * 2) {
@@ -2584,10 +2735,33 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
             return true;
         };
 
+        auto mixAudioUpToFrame = [&](int64_t endFrameExclusive) -> bool {
+            if (sink)
+                return true;
+            const int64_t clampedEnd = qMin<int64_t>(totalFrames, endFrameExclusive);
+            const int64_t targetSamples = qMin(
+                totalAudioSamples,
+                (clampedEnd * static_cast<int64_t>(sampleRate) * frameRate.den) / frameRate.num);
+            const int need = static_cast<int>(targetSamples - audioSamplesGenerated);
+            if (need > 0) {
+                const size_t base = audioBuffer.size();
+                audioBuffer.resize(base + static_cast<size_t>(need) * 2);
+                const drift::TimeUs audioStartUs = rangeStartUs
+                    + static_cast<drift::TimeUs>(
+                        (static_cast<int64_t>(audioSamplesGenerated) * drift::kUsPerSecond)
+                        / sampleRate);
+                mixer.mix(audioStartUs, need, sampleRate, audioBuffer.data() + base);
+                audioSamplesGenerated = targetSamples;
+            }
+            return flushAudioFrames(false);
+        };
+
         // `ready` is a hardware frame the caller already filled — the CUDA export path, which
         // writes the encoder's surface straight from the compositor's GL textures. Everyone
         // else hands over nothing and pays for the system-memory round trip below.
         auto sendVideoAndAudio = [&](int64_t pts, AVFrame *ready = nullptr) -> bool {
+            if (!vctx && !configureAndOpenVideoEncoder(&vctx, false, &error))
+                return false;
             AVFrame *encodeFrame = ready;
             if (!encodeFrame) {
                 applySdrBt709Tags(vframe);
@@ -2608,26 +2782,11 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
                     encodeFrame = hwframe;
                 }
             }
-            if (!encodeWriteFrame(fmt, vctx, vstream, encodeFrame, pkt, &error, sink))
+            if (!encodeWriteFrame(fmt, vctx, vstream, encodeFrame, pkt, &error, sink,
+                                  longGopSmartActive ? &maxWrittenVideoDts : nullptr,
+                                  longGopSmartActive ? &encoderParamNalus : nullptr))
                 return false;
-            if (sink)
-                return true;
-
-            const int64_t targetSamples =
-                qMin(totalAudioSamples,
-                     ((pts + 1) * static_cast<int64_t>(sampleRate) * frameRate.den) / frameRate.num);
-            const int need = static_cast<int>(targetSamples - audioSamplesGenerated);
-            if (need > 0) {
-                const size_t base = audioBuffer.size();
-                audioBuffer.resize(base + static_cast<size_t>(need) * 2);
-                const drift::TimeUs audioStartUs = rangeStartUs
-                    + static_cast<drift::TimeUs>(
-                        (static_cast<int64_t>(audioSamplesGenerated) * drift::kUsPerSecond)
-                        / sampleRate);
-                mixer.mix(audioStartUs, need, sampleRate, audioBuffer.data() + base);
-                audioSamplesGenerated = targetSamples;
-            }
-            return flushAudioFrames(false);
+            return mixAudioUpToFrame(pts + 1);
         };
 
         FrameCompositor::RenderOptions composeOptions;
@@ -2732,7 +2891,8 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
         };
 
         const QList<SmartRenderSegment> smartRenderSegs =
-            (!sink && settings.smartRender && settings.videoCodecId == QLatin1String("prores"))
+            (!sink && settings.smartRender && !longGopSmartActive
+             && settings.videoCodecId == QLatin1String("prores"))
                 ? findSmartRenderSegments(project, settings)
                 : QList<SmartRenderSegment>{};
 
@@ -2828,6 +2988,10 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
                 return false;
             }
         } smartCopier;
+        drift::LongGopPacketCopier longGopCopier;
+        QVector<bool> longGopSpanDone(smartPlan.spans.size(), false);
+        const drift::TimeUs smartFrameTolUs =
+            std::max<drift::TimeUs>(2000, std::llround(0.45e6 / std::max(1.0, fpsValue)));
         bool fedVideoEncoder = false;
 
         for (int64_t i = 0; i < totalFrames; ++i) {
@@ -2838,6 +3002,47 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
 
             const drift::TimeUs t = rangeStartUs + static_cast<drift::TimeUs>(
                 std::llround(static_cast<double>(i) * 1e6 * frameRate.den / frameRate.num));
+
+            if (longGopSmartActive) {
+                int matchedIdx = -1;
+                for (int si = 0; si < smartPlan.spans.size(); ++si) {
+                    const drift::SmartRenderSpan &sp = smartPlan.spans.at(si);
+                    if (longGopSpanDone.at(si)
+                        || sp.kind != drift::SmartRenderSpanKind::StreamCopy)
+                        continue;
+                    if (t >= sp.timelineStartUs - smartFrameTolUs
+                        && t < sp.timelineEndUs - smartFrameTolUs) {
+                        matchedIdx = si;
+                        break;
+                    }
+                }
+                if (matchedIdx >= 0) {
+                    if (useGpuNv12) {
+                        while (inflightCount > 0) {
+                            if (!consumeNv12Head())
+                                goto cleanup;
+                        }
+                    }
+                    if (fedVideoEncoder && vctx) {
+                        if (!encodeWriteFrame(fmt, vctx, vstream, nullptr, pkt, &error, nullptr,
+                                              &maxWrittenVideoDts, &encoderParamNalus))
+                            goto cleanup;
+                        avcodec_free_context(&vctx);
+                        fedVideoEncoder = false;
+                    }
+                    int64_t copiedFrames = 0;
+                    if (longGopCopier.copySpan(smartPlan.spans.at(matchedIdx), rangeStartUs,
+                                               frameRate, fmt, vstream, &maxWrittenVideoDts,
+                                               &copiedFrames, &error)
+                        && copiedFrames > 0) {
+                        longGopSpanDone[matchedIdx] = true;
+                        if (!mixAudioUpToFrame(i + copiedFrames))
+                            goto cleanup;
+                        i += copiedFrames - 1;
+                        continue;
+                    }
+                }
+            }
 
             if (!smartRenderSegs.isEmpty()) {
                 const SmartRenderSegment *matchedSeg = nullptr;
@@ -2861,21 +3066,7 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
                         fedVideoEncoder = false;
                     }
                     if (smartCopier.tryCopyFrame(*matchedSeg, t, i, fmt, vctx, vstream)) {
-                        const int64_t targetSamples = qMin(
-                            totalAudioSamples,
-                            ((i + 1) * static_cast<int64_t>(sampleRate) * frameRate.den) / frameRate.num);
-                        const int need = static_cast<int>(targetSamples - audioSamplesGenerated);
-                        if (need > 0) {
-                            const size_t base = audioBuffer.size();
-                            audioBuffer.resize(base + static_cast<size_t>(need) * 2);
-                            const drift::TimeUs audioStartUs = rangeStartUs
-                                + static_cast<drift::TimeUs>(
-                                    (static_cast<int64_t>(audioSamplesGenerated) * drift::kUsPerSecond)
-                                    / sampleRate);
-                            mixer.mix(audioStartUs, need, sampleRate, audioBuffer.data() + base);
-                            audioSamplesGenerated = targetSamples;
-                        }
-                        if (!flushAudioFrames(false))
+                        if (!mixAudioUpToFrame(i + 1))
                             goto cleanup;
                         continue;
                     }
@@ -2956,7 +3147,10 @@ bool Exporter::run(const drift::Project &project, const ExportSettings &settings
             }
             if (!flushAudioFrames(true))
                 goto cleanup;
-            if (!encodeWriteFrame(fmt, vctx, vstream, nullptr, pkt, &error))
+            if (vctx
+                && !encodeWriteFrame(fmt, vctx, vstream, nullptr, pkt, &error, nullptr,
+                                     longGopSmartActive ? &maxWrittenVideoDts : nullptr,
+                                     longGopSmartActive ? &encoderParamNalus : nullptr))
                 goto cleanup;
             if (!encodeWriteFrame(fmt, actx, astream, nullptr, pkt, &error))
                 goto cleanup;

@@ -319,6 +319,10 @@ QtObject {
                 main.openMarketplace(params.page !== undefined ? params.page : "")
             break
         case "interchange": if (main.openInterchange) main.openInterchange(params.tab !== undefined ? params.tab : "import", ""); break
+        case "metadata":
+            EditorState.requestExportMetadata(params.scope !== undefined ? params.scope : "auto",
+                                               params.format !== undefined ? params.format : "youtube_txt")
+            break
         case "debugInfo": main.openDebugInfo(); break
         case "about": main.openAboutDialog(); break
         case "update": main.openUpdateDialog(); break

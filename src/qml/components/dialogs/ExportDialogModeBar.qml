@@ -6,7 +6,7 @@ Row {
     width: parent.width
     required property var dialog
     spacing: Theme.spacingMd
-    readonly property real chipWidth: Theme.touchInput && Theme.compact ? Math.floor((width - 2 * spacing) / 3) : -1
+    readonly property real chipWidth: Theme.touchInput && Theme.compact ? Math.floor((width - 3 * spacing) / 4) : -1
 
     ThemedToggleButton {
         width: bar.chipWidth > 0 ? bar.chipWidth : implicitWidth
@@ -46,6 +46,21 @@ Row {
             dialog.exportMode = "gif"
             dialog.advancedOpen = false
             dialog.applyGifDefaults()
+            dialog.syncComboIndices()
+        }
+    }
+
+    ThemedToggleButton {
+        width: bar.chipWidth > 0 ? bar.chipWidth : implicitWidth
+        text: qsTr("Lossless")
+        tooltip: qsTr("Stream-copy video at keyframe boundaries with zero re-encoding")
+        checked: dialog.exportMode === "lossless"
+        onClicked: {
+            if (dialog.exportMode === "lossless")
+                return
+            dialog.exportMode = "lossless"
+            dialog.advancedOpen = false
+            dialog.refreshLosslessPlan()
             dialog.syncComboIndices()
         }
     }

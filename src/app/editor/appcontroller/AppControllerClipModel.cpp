@@ -1216,6 +1216,7 @@ TimelineClipsModel::Row AppController::clipRow(const drift::Clip &clip,
     row.sourceDuration = sourceAsset ? drift::usToSeconds(sourceAsset->durationUs) : 0.0;
     row.enabled = clip.enabled;
     row.locked = clip.locked;
+    row.reverse = clip.reverse;
     row.generatedBy = clip.generatedBy;
     row.loop = clip.loops();
     if (row.loop) {

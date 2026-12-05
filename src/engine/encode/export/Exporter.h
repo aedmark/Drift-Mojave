@@ -55,6 +55,8 @@ struct ExportSettings
     int audioBitrateKbps = 192;
     bool audioOnly = false;
     bool gifExport = false;
+    bool streamCopy = false;
+    QString keyframeCutMode = QStringLiteral("previous"); // "previous" | "next" | "strict"
     bool smartRender = true;
     bool normalizeLoudness = false;
     double targetLufs = -14.0;

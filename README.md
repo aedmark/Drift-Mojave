@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/aedmark/Drift-Mojave/releases/tag/v1.10.0"><img src="https://img.shields.io/badge/version-1.10.0--mojave-feb504?style=flat&labelColor=28272f" alt="Version 1.10.0 Mojave"></a>
+  <a href="https://github.com/aedmark/Drift-Mojave/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/version-2.0.0--mojave-feb504?style=flat&labelColor=28272f" alt="Version 2.0.0 Mojave"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-feb504?style=flat&labelColor=28272f" alt="License: GPL-3.0"></a>
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-feb504?style=flat&labelColor=28272f" alt="Platform: Linux | Windows | macOS | Android">
   <img src="https://img.shields.io/badge/interchange-Sony%20%2F%20MAGIX%20VEGAS%20(.veg)-feb504?style=flat&labelColor=28272f" alt="VEGAS Pro Interchange">
@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://oopismcgoopis.com/drift-mojave/">Website</a> ·
-  <a href="https://github.com/aedmark/Drift-Mojave/releases/tag/v1.10.0">Download v1.10.0</a> ·
+  <a href="https://github.com/aedmark/Drift-Mojave/releases/tag/v2.0.0">Download v2.0.0</a> ·
   <a href="docs/ROADMAP.md">Roadmap</a> ·
   <a href="#building-from-source">Build from Source</a>
 </p>
@@ -30,15 +30,15 @@ No subscriptions, no accounts, no watermarks, no cloud lock-in.
 
 ---
 
-## Download Prebuilt Binaries (`v1.10.0`)
+## Download Prebuilt Binaries (`v2.0.0`)
 
 | Platform | Package | Link |
 |---|---|---|
-| **Linux (x86_64)** | AppImage + `.zsync` | [Drift-1.10.0-x86_64.AppImage](https://github.com/aedmark/Drift-Mojave/releases/download/v1.10.0/Drift-1.10.0-x86_64.AppImage) · [`.zsync`](https://github.com/aedmark/Drift-Mojave/releases/download/v1.10.0/Drift-1.10.0-x86_64.AppImage.zsync) |
-| **Windows (x64)** | Installer (`.exe`) | [Drift-Setup-1.10.0-x64.exe](https://github.com/aedmark/Drift-Mojave/releases/download/v1.10.0/Drift-Setup-1.10.0-x64.exe) |
-| **Windows (x64)** | Portable Archive (`.zip`) | [Drift-Portable-1.10.0-x64.zip](https://github.com/aedmark/Drift-Mojave/releases/download/v1.10.0/Drift-Portable-1.10.0-x64.zip) |
-| **macOS (Apple Silicon)** | Disk Image (`.dmg`) | [Drift-1.10.0-arm64.dmg](https://github.com/aedmark/Drift-Mojave/releases/download/v1.10.0/Drift-1.10.0-arm64.dmg) |
-| **Verification** | Checksums | [SHA256SUMS](https://github.com/aedmark/Drift-Mojave/releases/download/v1.10.0/SHA256SUMS) |
+| **Linux (x86_64)** | AppImage + `.zsync` | [Drift-2.0.0-x86_64.AppImage](https://github.com/aedmark/Drift-Mojave/releases/download/v2.0.0/Drift-2.0.0-x86_64.AppImage) · [`.zsync`](https://github.com/aedmark/Drift-Mojave/releases/download/v2.0.0/Drift-2.0.0-x86_64.AppImage.zsync) |
+| **Windows (x64)** | Installer (`.exe`) | [Drift-Setup-2.0.0-x64.exe](https://github.com/aedmark/Drift-Mojave/releases/download/v2.0.0/Drift-Setup-2.0.0-x64.exe) |
+| **Windows (x64)** | Portable Archive (`.zip`) | [Drift-Portable-2.0.0-x64.zip](https://github.com/aedmark/Drift-Mojave/releases/download/v2.0.0/Drift-Portable-2.0.0-x64.zip) |
+| **macOS (Apple Silicon)** | Disk Image (`.dmg`) | [Drift-2.0.0-arm64.dmg](https://github.com/aedmark/Drift-Mojave/releases/download/v2.0.0/Drift-2.0.0-arm64.dmg) |
+| **Verification** | Checksums | [SHA256SUMS](https://github.com/aedmark/Drift-Mojave/releases/download/v2.0.0/SHA256SUMS) |
 
 ---
 
@@ -52,11 +52,11 @@ Open and edit VEGAS Pro projects directly inside Drift Mojave without intermedia
 - **Titles, FX, Pan/Crop & Overlays**: Extracts RTF titles, RGBA still-image overlays (`Image` clips with alpha), Levels (mapped to Drift's built-in `color.grade` `curveMaster`), 3-Way Color Corrector, Vignette, Softlight Glow, Sharpen FX, Event Pan/Crop motion, Velocity Envelopes, Track Envelopes, Bezier Masks, Event Mute/Lock flags, Video Track Solo/Mute compositing, Blend Modes, Markers, and Regions.
 - **Event Grouping & Companion Linking**: Reconstructs symmetric multi-track audio/video link groups (`G` / `U` / `Ctrl+Shift+U`).
 
-### 2. Edit-Friendly Apple ProRes 422, Broadcast MXF & Smart Render Pipeline
-- **Zero-Prompt Intra-Frame Detection**: Automatically recognizes Apple ProRes (422, HQ, LT, Proxy, 4444), Avid DNxHD/DNxHR, FFV1, and uncompressed codecs as edit-friendly on import.
-- **Broadcast `.mxf` Support**: Software-decodes XDCAM HD422 (`mpeg2video` 4:2:2 `yuv422p`) and pairs dual-mono PCM L/R audio streams (`pcm_s24le` / `pcm_s16le`) into stereo for both timeline playback and ProRes/edit-friendly transcoding.
-- **Native In-Process Batch ProRes 422 Transcoder**: Parallel multi-threaded `libav*` conversion of AVCHD/H.264/HEVC camera files into `Transcodes_ProRes/` with subdirectory collision protection (`Day 1/00001.MTS`, `Day 2/00001.MTS`), automatic timeline relinking, live progress dialog, and clickable top-header progress badge.
-- **True Zero-Generation ProRes 422 Smart Render**: `AVPacket` stream-copy pass-through in `Exporter::run` for unmodified ProRes 422 `.mov` segments with seamless fallback for composited segments.
+### 2. Lossless Stream Copy, Long-GOP Smart Render & Apple ProRes 422 Pipeline
+- **GOP I/P/B Timeline Visualization & Keyframe Snapping**: Demux-only cached GOP indexer (`GopIndex` + `GopIndexStore`) renders zoom-adaptive keyframe/P/B tick overlays and cut-safety indicators on timeline tracks, with magnetic keyframe snapping and playhead keyframe stepping.
+- **Multi-Segment Lossless Stream Copy**: Cuts and joins unmodified H.264, HEVC, AV1, VP9, MPEG-2, and ProRes streams (`MP4`/`MKV`/`MOV`) at keyframe boundaries (`previous`/`next`/`strict` alignment) with PTS/DTS rebasing and zero re-encoding.
+- **Long-GOP & ProRes Smart Render**: Copies untouched interior H.264, H.265/HEVC, and Apple ProRes 422 GOPs straight through while re-encoding only partial boundary GOPs and composited/effected spans.
+- **Zero-Prompt Intra-Frame Detection, Broadcast `.mxf` & ProRes Batch Transcoder**: Automatically recognizes ProRes, DNxHD/HR, FFV1, and uncompressed codecs; software-decodes XDCAM HD422 `.mxf` dual-mono PCM; parallel batch ProRes 422 transcoder with subdirectory collision protection and automatic timeline relinking.
 
 ### 3. Classic VEGAS Pro Timeline Muscle Memory & Multi-NLE Keymaps
 - **Multi-NLE Keymap Presets**: Ships with **VEGAS Pro** as the Mojave default alongside **Drift Classic**, **Premiere Pro**, **DaVinci Resolve**, **Final Cut Pro**, **CapCut**, **Kdenlive**, and **Shotcut** in Settings.
@@ -72,13 +72,13 @@ Open and edit VEGAS Pro projects directly inside Drift Mojave without intermedia
 - **Audio Switches, Pitch & Peak Normalize**: Top-edge clip opacity/gain drag handles, Pitch Shift (`Alt+Shift+=`/`-`), Lock Pitch to Stretch, Invert Phase, Channel Modes, and Peak Normalize (`Shift+N`).
 - **Sub-Buses, Stem Export & EBU R128 Loudness**: Cycle-guarded bus-to-bus routing, multi-track/bus/master WAV stem export, live ITU-R BS.1770 LUFS metering, and target loudness mastering (`-14`, `-16`, `-23` LUFS with `-1.0 dBTP` ceiling).
 
-### 5. Finishing, Scopes, Generators & Bidirectional Interchange
-- **Live Video Scopes HUD**: Dockable preview scopes for Rec.709 RGB/Luma Histogram, Luma Waveform, RGB Parade, and Vectorscope.
-- **8 Built-In VEGAS-Style Media Generators**: SMPTE Color Bars, Solid Color, Color Gradient, Credit Roll, Timecode Burn-In, Checkerboard Pattern, Calibration Grid & Safe Zones, and Film Grain / Noise Texture.
-- **Media Bin Audit, Sweep & Consolidation**: Smart Bin Filters (*Unused*, *Unconverted*, *Missing*, *Subclips*), timeline usage counts, undoable *Remove Unused Media*, and *Consolidate Project Media*.
-- **Bidirectional Timeline Export**: Export active sequences to `.fcpxml` (Final Cut Pro XML), `.edl` (CMX 3600 EDL), `.otio` (OpenTimelineIO), and `.txt` (VEGAS Marker/Region TSV).
+### 5. Chapters, Metadata, Standalone Extract & Unified Batch Queue
+- **Live Video Scopes HUD & 8 VEGAS-Style Generators**: Dockable Rec.709 RGB/Luma Histogram, Luma Waveform, RGB Parade, Vectorscope, and 8 generators (SMPTE Color Bars, Solid Color, Color Gradient, Credit Roll, Timecode Burn-In, Checkerboard, Grid/Safe Zones, Film Grain).
+- **Container Chapter Import & Virtual Slicing**: Reads embedded MKV/MP4/MOV chapters into timeline bookmarks or regions, slices timelines virtually at point bookmarks without splitting clips, and exports metadata to YouTube TXT, `;FFMETADATA1`, Matroska XML, OGM, CSV, JSON, and VEGAS TSV.
+- **Standalone Project / Sequence Extraction & Unified Batch Queue**: Extracts selected clips, regions, work areas, or chapters into a re-zeroed independent sequence tab or standalone `.drift` project, and queues batch exports across regions, chapters, clips, or adjustable SceneDetect shots with automatic Lossless-to-Smart-Render fallback.
+- **Media Bin Audit, Consolidation & Bidirectional Interchange**: Smart Bin Filters (*Unused*, *Unconverted*, *Missing*, *Subclips*), *Remove Unused Media*, *Consolidate Project Media*, plus `.fcpxml`, `.edl`, `.otio`, and `.txt` export.
 
-> See **[docs/ROADMAP.md](docs/ROADMAP.md)** for the full tier-by-tier changelog from `v1.0.0` through `v1.10.0`.
+> See **[docs/ROADMAP.md](docs/ROADMAP.md)** for the full tier-by-tier changelog from `v1.0.0` through `v2.0.0`.
 
 ---
 
@@ -86,7 +86,7 @@ Open and edit VEGAS Pro projects directly inside Drift Mojave without intermedia
 
 - **Proprietary VEGAS Plugins**: DirectShow / OFX third-party VEGAS plugins that have no built-in Drift equivalent are skipped safely rather than emulated; core VEGAS Levels, 3-Way Color Corrector, Vignette, Glow, Sharpen, Pan/Crop, envelopes, blend modes, and generators are translated.
 - **External Media Files**: `.veg` project files store timeline structure and paths, not embedded raw video; if source media moved drives, Drift Mojave probes `Transcodes_ProRes/` and adjacent folders automatically or lets you relink missing media in the bin.
-- **Smart Render Scope**: Zero-generation `AVPacket` stream-copy pass-through applies to unmodified single-layer Apple ProRes 422 `.mov` segments matching the export resolution and frame rate; segments with compositing, speed ramps, or color effects fall back cleanly to full encode.
+- **Lossless & Smart Render Scope**: Lossless Stream Copy requires compatible codec/container parameters and snaps cuts to keyframe boundaries (`previous`, `next`, or `strict`); H.264, H.265/HEVC, and Apple ProRes 422 Smart Render stream-copy untouched interior GOPs while re-encoding boundary GOPs and composited, speed-ramped, or effected spans.
 
 ---
 

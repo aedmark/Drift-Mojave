@@ -74,6 +74,7 @@ QList<int> changedRoles(const TimelineClipsModel::Row &a, const TimelineClipsMod
     diff(a.remixEnabled != b.remixEnabled, TimelineClipsModel::RemixEnabledRole);
     diff(!qFuzzyCompare(a.remixBpm + 1.0, b.remixBpm + 1.0), TimelineClipsModel::RemixBpmRole);
     diff(a.remixCuts != b.remixCuts, TimelineClipsModel::RemixCutsRole);
+    diff(a.reverse != b.reverse, TimelineClipsModel::ReverseRole);
     return roles;
 }
 
@@ -271,6 +272,7 @@ QVariant TimelineClipsModel::data(const QModelIndex &index, int role) const
     case RemixEnabledRole: return row.remixEnabled;
     case RemixBpmRole: return row.remixBpm;
     case RemixCutsRole: return QVariant::fromValue(row.remixCuts);
+    case ReverseRole: return row.reverse;
     default: return {};
     }
 }
@@ -332,6 +334,7 @@ QHash<int, QByteArray> TimelineClipsModel::roleNames() const
         {RemixEnabledRole, "remixEnabled"},
         {RemixBpmRole, "remixBpm"},
         {RemixCutsRole, "remixCuts"},
+        {ReverseRole, "reverse"},
     };
 }
 

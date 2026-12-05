@@ -6,7 +6,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Oldest macOS release Drift 
 
 # C is enabled for JUCE only: its modules compile a handful of C sources (zlib, flac, oggvorbis)
 # and its CMake refuses to configure without it.
-project(Drift VERSION 1.10.0 LANGUAGES CXX C)
+project(Drift VERSION 2.0.0 LANGUAGES CXX C)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -905,6 +905,8 @@ add_library(driftengine STATIC
     src/engine/decode/SwsColorRange.h
     src/engine/decode/probe/MediaProbe.h
     src/engine/decode/probe/MediaProbe.cpp
+    src/engine/decode/probe/GopIndex.h
+    src/engine/decode/probe/GopIndex.cpp
     src/engine/media/thumbnails/MediaThumbnail.h
     src/engine/media/thumbnails/MediaThumbnail.cpp
     src/engine/decode/probe/StillImage.h
@@ -950,6 +952,10 @@ add_library(driftengine STATIC
     src/engine/ml/vision/detection/ObjectDetector.cpp
     src/engine/encode/export/Exporter.h
     src/engine/encode/export/Exporter.cpp
+    src/engine/encode/export/LosslessExporter.h
+    src/engine/encode/export/LosslessExporter.cpp
+    src/engine/encode/export/SmartRender.h
+    src/engine/encode/export/SmartRender.cpp
     src/engine/decode/readers/PreviewVideoFrame.h
     src/engine/decode/readers/ClipReader.h
     src/engine/decode/readers/ClipReader.cpp
@@ -1730,6 +1736,8 @@ target_sources(driftapp PRIVATE
     src/ui/preview/PreviewController.cpp
     src/ui/timeline/ClipThumbnailStore.h
     src/ui/timeline/ClipThumbnailStore.cpp
+    src/ui/timeline/GopIndexStore.h
+    src/ui/timeline/GopIndexStore.cpp
     src/ui/timeline/TimelineLayout.h
     src/ui/timeline/TimelineLayout.cpp
     src/ui/timeline/TimelineCursors.h
@@ -3016,6 +3024,7 @@ qt_add_qml_module(drift
         src/qml/components/dialogs/PackageProgressDialog.qml
         src/qml/components/dialogs/ProjectLoadDialog.qml
         src/qml/components/dialogs/ExportDialog.qml
+        src/qml/components/dialogs/MetadataExportDialog.qml
         src/qml/components/dialogs/ExportProgressDialog.qml
         src/qml/components/dialogs/CollectMediaDialog.qml
         src/qml/components/dialogs/MediaFxDialog.qml
@@ -3034,6 +3043,7 @@ qt_add_qml_module(drift
         src/qml/components/dialogs/LayoutChooserCategoryButton.qml
         src/qml/components/dialogs/ExportDialogWorkAreaCheck.qml
         src/qml/components/dialogs/ExportDialogVideoSection.qml
+        src/qml/components/dialogs/ExportDialogLosslessSection.qml
         src/qml/components/dialogs/ExportDialogModeBar.qml
         src/qml/components/dialogs/ExportDialogGifSection.qml
         src/qml/components/dialogs/ExportDialogAudioSection.qml

@@ -365,6 +365,14 @@ private slots:
     void binFolderOps();
     void removeAssetRefusesLockedTimeline();
     void remixClipAndRevertUndo();
+    void gopInfoTool();
+    void chaptersImportAndConversionTools();
+    void exportMetadataToolAllFormatsAndScopes();
+    void extractSequenceAndProjectTools();
+    void batchQueueLosslessFallbackAndScenesTools();
+    void rippleDeleteNonContiguousMcpTool();
+    void smartRenderPlanTool();
+    void losslessPlanAndStreamCopyExport();
 };
 
 static QJsonObject rpc(const QString &method, const QJsonObject &params = {}, int id = 1)
@@ -462,11 +470,12 @@ void McpTest::catalogOpsIncludeWhen()
     // Budgets, not targets: ~270 ops with one-line "when" hints. Raise only with new ops.
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
-    // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates and the beat-sync ops.
-    QVERIFY2(compactSize < 28000, qPrintable(QString::number(compactSize)));
+    // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, beat-sync ops,
+    // and Phase 13 GOP/lossless/smart-render/chapter/metadata/extract/batch-queue ops.
+    QVERIFY2(compactSize < 30000, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({{QStringLiteral("brief"), true}}))
                                     .toJson(QJsonDocument::Compact).size();
-    QVERIFY2(briefSize < 13700, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template and beat-sync ops
+    QVERIFY2(briefSize < 14500, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, and Phase 13 ops
 
     const QJsonObject cat = drift::mcp::catalogPayload(
         {{QStringLiteral("guide"), true}, {QStringLiteral("endpoints"), true}});
@@ -16312,6 +16321,581 @@ void McpTest::remixClipAndRevertUndo()
     QVERIFY2(reverted.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(reverted).toJson()));
     QVERIFY(!findClip()->hasRemix());
     QCOMPARE(findClip()->timelineDuration, origDur);
+}
+
+void McpTest::gopInfoTool()
+{
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty())
+        QSKIP("ffmpeg not available to generate a test video");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("gop_probe.mp4"));
+    QProcess make;
+    make.start(ffmpeg,
+               {QStringLiteral("-y"), QStringLiteral("-f"), QStringLiteral("lavfi"),
+                QStringLiteral("-i"), QStringLiteral("testsrc=size=64x64:rate=24:duration=1.5"),
+                QStringLiteral("-c:v"), QStringLiteral("libx264"),
+                QStringLiteral("-g"), QStringLiteral("12"),
+                QStringLiteral("-keyint_min"), QStringLiteral("12"),
+                QStringLiteral("-sc_threshold"), QStringLiteral("0"),
+                QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+                path});
+    QVERIFY(make.waitForFinished(30000));
+    if (make.exitCode() != 0)
+        QSKIP("libx264 encode failed in ffmpeg");
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clipId = importAndPlace(dispatcher, path, 0.0);
+    QVERIFY(!clipId.isEmpty());
+
+    const QJsonObject res = dispatcher.applyOne(QStringLiteral("gop_info"), {{QStringLiteral("clip"), clipId}});
+    QVERIFY2(res.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(res).toJson()));
+    QCOMPARE(res.value(QStringLiteral("clipId")).toString(), clipId);
+    QVERIFY(res.value(QStringLiteral("gopCount")).toInt() >= 3);
+    QVERIFY(res.value(QStringLiteral("inCutSafe")).toBool());
+    QVERIFY(!res.value(QStringLiteral("keyframes")).toArray().isEmpty());
+}
+
+void McpTest::chaptersImportAndConversionTools()
+{
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty())
+        QSKIP("ffmpeg not available to generate a chaptered test video");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString metaPath = dir.filePath(QStringLiteral("chapters.txt"));
+    {
+        QFile f(metaPath);
+        QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        f.write(";FFMETADATA1\n"
+                "[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=Intro\n"
+                "[CHAPTER]\nTIMEBASE=1/1000\nSTART=1000\nEND=2000\ntitle=Middle\n"
+                "[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=3000\ntitle=Outro\n");
+    }
+
+    const QString src = dir.filePath(QStringLiteral("chaptered.mp4"));
+    QProcess make;
+    make.start(ffmpeg,
+               {QStringLiteral("-y"), QStringLiteral("-f"), QStringLiteral("lavfi"),
+                QStringLiteral("-i"), QStringLiteral("testsrc=size=128x72:rate=24:duration=3.0"),
+                QStringLiteral("-f"), QStringLiteral("lavfi"),
+                QStringLiteral("-i"), QStringLiteral("sine=frequency=440:sample_rate=48000:duration=3.0"),
+                QStringLiteral("-f"), QStringLiteral("ffmetadata"),
+                QStringLiteral("-i"), metaPath,
+                QStringLiteral("-map"), QStringLiteral("0:v:0"),
+                QStringLiteral("-map"), QStringLiteral("1:a:0"),
+                QStringLiteral("-map_chapters"), QStringLiteral("2"),
+                QStringLiteral("-c:v"), QStringLiteral("libx264"),
+                QStringLiteral("-g"), QStringLiteral("24"),
+                QStringLiteral("-keyint_min"), QStringLiteral("24"),
+                QStringLiteral("-sc_threshold"), QStringLiteral("0"),
+                QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+                QStringLiteral("-c:a"), QStringLiteral("aac"),
+                src});
+    QVERIFY(make.waitForFinished(30000));
+    if (make.exitCode() != 0)
+        QSKIP("libx264/aac/chapter muxing failed in ffmpeg");
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clipId = importAndPlace(dispatcher, src, 0.0);
+    QVERIFY(!clipId.isEmpty());
+
+    // Placing the first clip on an empty timeline auto-imports its 3 chapters as bookmarks.
+    QCOMPARE(state.bookmarks().size(), 3);
+    const QVariantMap midSlice = state.virtualChapterSliceAtBookmark(1);
+    QVERIFY(midSlice.value(QStringLiteral("valid")).toBool());
+    QCOMPARE(midSlice.value(QStringLiteral("label")).toString(), QStringLiteral("Middle"));
+    QVERIFY(midSlice.value(QStringLiteral("losslessEligible")).toBool());
+
+    const QJsonObject listed = dispatcher.applyOne(
+        QStringLiteral("list_chapters"), {{QStringLiteral("clip"), clipId}});
+    QVERIFY2(listed.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(listed).toJson()));
+    QCOMPARE(listed.value(QStringLiteral("container_chapters")).toArray().size(), 3);
+    QCOMPARE(listed.value(QStringLiteral("bookmark_slices")).toArray().size(), 3);
+
+    // Convert bookmarks -> regions in one undo step without cutting the video clip.
+    const QJsonObject converted = dispatcher.applyOne(QStringLiteral("bookmarks_to_regions"), {});
+    QVERIFY(converted.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(converted.value(QStringLiteral("created")).toInt(), 3);
+    QCOMPARE(state.regions().size(), 3);
+
+    // Clear bookmarks, then convert regions -> bookmarks.
+    state.clearBookmarks();
+    QCOMPARE(state.bookmarks().size(), 0);
+    const QJsonObject back = dispatcher.applyOne(QStringLiteral("regions_to_bookmarks"), {});
+    QVERIFY(back.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(back.value(QStringLiteral("created")).toInt(), 3);
+    QCOMPARE(state.bookmarks().size(), 3);
+
+    // Deduplicated re-import returns 0.
+    const QJsonObject dupImport = dispatcher.applyOne(
+        QStringLiteral("import_chapters"),
+        {{QStringLiteral("clip"), clipId}, {QStringLiteral("mode"), QStringLiteral("regions")}});
+    QVERIFY(dupImport.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(dupImport.value(QStringLiteral("imported")).toInt(), 0);
+
+    // Batch-export the 3 virtual bookmark slices losslessly to MP4 files.
+    const QString outDir = dir.filePath(QStringLiteral("slices"));
+    QSignalSpy batchDone(&state, &AppController::batchExportFinished);
+    QVERIFY(state.batchExportBookmarkSlices(
+        QUrl::fromLocalFile(outDir),
+        QStringLiteral("{Chapter}_{Index}.{ext}"),
+        {{QStringLiteral("streamCopy"), true}, {QStringLiteral("keyframeCutMode"), QStringLiteral("previous")}}));
+    QVERIFY(batchDone.wait(20000));
+    QCOMPARE(batchDone.at(0).at(0).toInt(), 3);
+    QCOMPARE(batchDone.at(0).at(1).toInt(), 3);
+}
+
+void McpTest::exportMetadataToolAllFormatsAndScopes()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    state.addBookmark(0.0, QStringLiteral("Intro"));
+    state.addBookmark(12.5, QStringLiteral("Main Part"));
+    QCOMPARE(state.bookmarks().size(), 2);
+
+    // Inline preview without writing to disk
+    const QJsonObject preview = dispatcher.applyOne(
+        QStringLiteral("export_metadata"),
+        {{QStringLiteral("format"), QStringLiteral("youtube_txt")},
+         {QStringLiteral("scope"), QStringLiteral("bookmarks")}});
+    QVERIFY2(preview.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(preview).toJson()));
+    QCOMPARE(preview.value(QStringLiteral("entry_count")).toInt(), 2);
+    QVERIFY(preview.value(QStringLiteral("content")).toString().contains(QStringLiteral("00:00 Intro")));
+    QVERIFY(preview.value(QStringLiteral("content")).toString().contains(QStringLiteral("00:12 Main Part")));
+
+    // Write each metadata format to disk
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QStringList fmts = {
+        QStringLiteral("csv"),
+        QStringLiteral("json"),
+        QStringLiteral("ffmetadata"),
+        QStringLiteral("matroska_xml"),
+        QStringLiteral("ogm"),
+        QStringLiteral("vegas_tsv"),
+    };
+    const QStringList exts = {
+        QStringLiteral("csv"),
+        QStringLiteral("json"),
+        QStringLiteral("ffmeta"),
+        QStringLiteral("xml"),
+        QStringLiteral("ogm"),
+        QStringLiteral("tsv"),
+    };
+    for (int i = 0; i < fmts.size(); ++i) {
+        const QString outPath = dir.filePath(QStringLiteral("meta.%1").arg(exts.at(i)));
+        const QJsonObject res = dispatcher.applyOne(
+            QStringLiteral("export_metadata"),
+            {{QStringLiteral("format"), fmts.at(i)},
+             {QStringLiteral("scope"), QStringLiteral("bookmarks")},
+             {QStringLiteral("path"), outPath}});
+        QVERIFY2(res.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(res).toJson()));
+        QVERIFY(QFileInfo::exists(outPath));
+        QVERIFY(res.value(QStringLiteral("bytes")).toInteger() > 0);
+    }
+
+    // Invalid format rejected cleanly
+    const QJsonObject bad = dispatcher.applyOne(
+        QStringLiteral("export_metadata"), {{QStringLiteral("format"), QStringLiteral("bogus")}});
+    QVERIFY(!bad.value(QStringLiteral("ok")).toBool());
+}
+
+void McpTest::extractSequenceAndProjectTools()
+{
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty())
+        QSKIP("ffmpeg not available to generate test videos");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    auto makeTone = [&](const QString &name, const QString &color) -> QString {
+        const QString out = dir.filePath(name);
+        QProcess p;
+        p.start(ffmpeg,
+                {QStringLiteral("-y"),
+                 QStringLiteral("-f"), QStringLiteral("lavfi"),
+                 QStringLiteral("-i"), QStringLiteral("color=c=%1:s=128x72:r=24:d=2.0").arg(color),
+                 QStringLiteral("-c:v"), QStringLiteral("libx264"),
+                 QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+                 out});
+        if (!p.waitForFinished(20000) || p.exitCode() != 0)
+            return {};
+        return out;
+    };
+
+    const QString clipAPath = makeTone(QStringLiteral("clipA.mp4"), QStringLiteral("blue"));
+    const QString clipBPath = makeTone(QStringLiteral("clipB.mp4"), QStringLiteral("red"));
+    if (clipAPath.isEmpty() || clipBPath.isEmpty())
+        QSKIP("ffmpeg fixture generation failed");
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    const QString clipA = importAndPlace(dispatcher, clipAPath, 0.0);
+    const QString clipB = importAndPlace(dispatcher, clipBPath, 5.0);
+    QVERIFY(!clipA.isEmpty() && !clipB.isEmpty());
+    QCOMPARE(state.project()->assets().size(), 2);
+
+    // 1. Extract clipB ([5s, 7s)) into a new independent sequence tab
+    const QJsonObject seqRes = dispatcher.applyOne(
+        QStringLiteral("extract_sequence"),
+        {{QStringLiteral("source"), QStringLiteral("clip")},
+         {QStringLiteral("clip"), clipB},
+         {QStringLiteral("name"), QStringLiteral("Scene B")}});
+    QVERIFY2(seqRes.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(seqRes).toJson()));
+    const QString seqId = seqRes.value(QStringLiteral("sequence_id")).toString();
+    QVERIFY(!seqId.isEmpty());
+    QCOMPARE(state.activeSequenceId(), seqId);
+    QCOMPARE(seqRes.value(QStringLiteral("clip_count")).toInt(), 1);
+    QVERIFY(qAbs(seqRes.value(QStringLiteral("duration")).toDouble() - 2.0) < 0.1);
+
+    // Switch back to main timeline: both clips remain untouched.
+    state.openSequence(QString());
+    QCOMPARE(state.project()->tracks().at(0).clips.size(), 2);
+
+    // 2. Extract range [5.5s, 7.0s] (inside clipB only) to a standalone .drift project bundle
+    const QString extractedPath = dir.filePath(QStringLiteral("scene_b.drift"));
+    const QJsonObject projRes = dispatcher.applyOne(
+        QStringLiteral("extract_project"),
+        {{QStringLiteral("path"), extractedPath},
+         {QStringLiteral("source"), QStringLiteral("range")},
+         {QStringLiteral("in"), 5.5},
+         {QStringLiteral("out"), 7.0},
+         {QStringLiteral("name"), QStringLiteral("Scene B Cut")}});
+    QVERIFY2(projRes.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(projRes).toJson()));
+    QVERIFY(QFileInfo::exists(extractedPath));
+    // clipA's asset must have been pruned!
+    QCOMPARE(projRes.value(QStringLiteral("asset_count")).toInt(), 1);
+    QCOMPARE(projRes.value(QStringLiteral("clip_count")).toInt(), 1);
+
+    QString readErr;
+    const auto bundleInfo = drift::bundle::readManifest(extractedPath, &readErr);
+    QVERIFY2(bundleInfo.has_value(), qPrintable(readErr));
+    QCOMPARE(bundleInfo->title, QStringLiteral("Scene B Cut"));
+    QCOMPARE(bundleInfo->media.size(), 1);
+    QCOMPARE(bundleInfo->media.at(0).embedded, false); // external ref kept by default
+
+    const drift::Project reloaded = drift::Project::fromJson(bundleInfo->document, &readErr);
+    QVERIFY2(readErr.isEmpty(), qPrintable(readErr));
+    QCOMPARE(reloaded.assets().size(), 1);
+    QCOMPARE(reloaded.tracks().at(0).clips.size(), 1);
+    QCOMPARE(reloaded.tracks().at(0).clips.at(0).timelineStart, drift::TimeUs(0));
+    QVERIFY(qAbs(drift::usToSeconds(reloaded.tracks().at(0).clips.at(0).timelineDuration) - 1.5) < 0.05);
+}
+
+void McpTest::batchQueueLosslessFallbackAndScenesTools()
+{
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty())
+        QSKIP("ffmpeg not available to generate test videos");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString src = dir.filePath(QStringLiteral("src_batch.mp4"));
+    QProcess make;
+    make.start(ffmpeg,
+               {QStringLiteral("-y"),
+                QStringLiteral("-f"), QStringLiteral("lavfi"),
+                QStringLiteral("-i"), QStringLiteral("testsrc=size=128x72:rate=24:duration=2.0"),
+                QStringLiteral("-f"), QStringLiteral("lavfi"),
+                QStringLiteral("-i"), QStringLiteral("sine=frequency=440:sample_rate=48000:duration=2.0"),
+                QStringLiteral("-c:v"), QStringLiteral("libx264"),
+                QStringLiteral("-g"), QStringLiteral("24"),
+                QStringLiteral("-keyint_min"), QStringLiteral("24"),
+                QStringLiteral("-sc_threshold"), QStringLiteral("0"),
+                QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+                QStringLiteral("-c:a"), QStringLiteral("aac"),
+                src});
+    QVERIFY(make.waitForFinished(30000));
+    if (make.exitCode() != 0)
+        QSKIP("libx264/aac encode failed in ffmpeg");
+
+    const bool wasTestMode = QStandardPaths::isTestModeEnabled();
+    QStandardPaths::setTestModeEnabled(true);
+    QSettings().remove(QStringLiteral("renderQueue/jobs"));
+    auto restoreQueueSettings = qScopeGuard([wasTestMode] {
+        QSettings().remove(QStringLiteral("renderQueue/jobs"));
+        QStandardPaths::setTestModeEnabled(wasTestMode);
+    });
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    QVERIFY(dispatcher.applyOne(QStringLiteral("set_project_setup"),
+                                {{QStringLiteral("width"), 128},
+                                 {QStringLiteral("height"), 72},
+                                 {QStringLiteral("fps"), 24}})
+                .value(QStringLiteral("ok"))
+                .toBool());
+
+    const QString clipA = importAndPlace(dispatcher, src, 0.0);
+    const QString clipB = importAndPlace(dispatcher, src, 3.0);
+    QVERIFY(!clipA.isEmpty() && !clipB.isEmpty());
+
+    // Make clipB modified (opacity 0.5) so Lossless stream-copy falls back to Smart/Video on clipB!
+    QVERIFY(dispatcher.applyOne(QStringLiteral("set_transform"),
+                                {{QStringLiteral("clip"), clipB}, {QStringLiteral("opacity"), 0.5}})
+                .value(QStringLiteral("ok"))
+                .toBool());
+
+    const QString batchDir = dir.filePath(QStringLiteral("batch_out"));
+    const QJsonObject queued = dispatcher.applyOne(
+        QStringLiteral("queue_batch_export"),
+        {{QStringLiteral("source"), QStringLiteral("selection")},
+         {QStringLiteral("ids"), QJsonArray{clipA, clipB}},
+         {QStringLiteral("output_dir"), batchDir},
+         {QStringLiteral("template"), QStringLiteral("{Index}_{Clip}.{ext}")},
+         {QStringLiteral("settings"), QJsonObject{
+              {QStringLiteral("stream_copy"), true},
+              {QStringLiteral("lossless_fallback"), true},
+              {QStringLiteral("keyframe_cut_mode"), QStringLiteral("previous")},
+          }},
+         {QStringLiteral("run"), false}});
+    QVERIFY2(queued.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(queued).toJson()));
+    QCOMPARE(queued.value(QStringLiteral("queued")).toInt(), 2);
+
+    const QJsonObject status0 = dispatcher.applyOne(QStringLiteral("render_queue_status"), {});
+    QVERIFY(status0.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(status0.value(QStringLiteral("jobs")).toArray().size(), 2);
+
+    // Run queued jobs: clipA takes Lossless stream-copy, clipB automatically falls back cleanly!
+    QVERIFY(state.startRenderQueue());
+    QTRY_VERIFY_WITH_TIMEOUT(!state.renderQueueRunning(), 60000);
+    const QJsonObject status1 = dispatcher.applyOne(QStringLiteral("render_queue_status"), {});
+    const QJsonArray jobs1 = status1.value(QStringLiteral("jobs")).toArray();
+    QCOMPARE(jobs1.size(), 2);
+    for (const QJsonValue &jv : jobs1) {
+        const QJsonObject jo = jv.toObject();
+        QCOMPARE(jo.value(QStringLiteral("status")).toString(), QStringLiteral("done"));
+        QVERIFY(QFileInfo::exists(jo.value(QStringLiteral("outputPath")).toString()));
+        QVERIFY(QFileInfo(jo.value(QStringLiteral("outputPath")).toString()).size() > 0);
+    }
+
+    // Scene boundary adjustment + batch queue for detected scenes
+    drift::SceneAnalysis sa;
+    sa.scenes = {
+        {0, 800'000, 200'000, 0.8, 0.2, 0.7, {}, {}},
+        {800'000, 1'400'000, 1'000'000, 0.9, 0.3, 0.8, {}, {}},
+        {1'400'000, 2'000'000, 1'600'000, 0.6, 0.1, 0.5, {}, {}},
+    };
+    state.scenes()->applySceneAnalysis(sa, clipA, src, 0);
+    QCOMPARE(state.batchSourceCount(QStringLiteral("scenes")), 3);
+
+    // Nudge cut between scene 0 and scene 1 by +0.2s
+    const QJsonObject adjNudge = dispatcher.applyOne(
+        QStringLiteral("adjust_scene"),
+        {{QStringLiteral("action"), QStringLiteral("nudge")},
+         {QStringLiteral("scene_index"), 1},
+         {QStringLiteral("adjust_end"), false},
+         {QStringLiteral("delta_seconds"), 0.2}});
+    QVERIFY(adjNudge.value(QStringLiteral("ok")).toBool());
+    QVERIFY(qAbs(adjNudge.value(QStringLiteral("scenes")).toArray().at(1).toObject()
+                     .value(QStringLiteral("sourceStart")).toDouble() - 1.0) < 0.01);
+
+    // Set end of scene 1 to playhead (1.2s)
+    state.setPlayheadSeconds(1.2);
+    const QJsonObject adjPlayhead = dispatcher.applyOne(
+        QStringLiteral("adjust_scene"),
+        {{QStringLiteral("action"), QStringLiteral("set_playhead")},
+         {QStringLiteral("scene_index"), 1},
+         {QStringLiteral("adjust_end"), true}});
+    QVERIFY(adjPlayhead.value(QStringLiteral("ok")).toBool());
+    QVERIFY(qAbs(adjPlayhead.value(QStringLiteral("scenes")).toArray().at(1).toObject()
+                     .value(QStringLiteral("sourceEnd")).toDouble() - 1.2) < 0.01);
+
+    // Toggle scene 2 off, then merge scenes 0 & 1
+    QVERIFY(dispatcher.applyOne(
+        QStringLiteral("adjust_scene"),
+        {{QStringLiteral("action"), QStringLiteral("toggle")},
+         {QStringLiteral("scene_index"), 2}}).value(QStringLiteral("ok")).toBool());
+    QCOMPARE(state.batchSourceCount(QStringLiteral("scenes")), 2);
+
+    const QJsonObject adjMerge = dispatcher.applyOne(
+        QStringLiteral("adjust_scene"),
+        {{QStringLiteral("action"), QStringLiteral("merge")},
+         {QStringLiteral("scene_index"), 0}});
+    QVERIFY(adjMerge.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(adjMerge.value(QStringLiteral("scene_count")).toInt(), 2);
+
+    const QString sceneDir = dir.filePath(QStringLiteral("scene_out"));
+    const QJsonObject qScenes = dispatcher.applyOne(
+        QStringLiteral("queue_batch_export"),
+        {{QStringLiteral("source"), QStringLiteral("scenes")},
+         {QStringLiteral("output_dir"), sceneDir},
+         {QStringLiteral("template"), QStringLiteral("{Scene}_{Index}.{ext}")},
+         {QStringLiteral("run"), false}});
+    QVERIFY2(qScenes.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(qScenes).toJson()));
+    QCOMPARE(qScenes.value(QStringLiteral("queued")).toInt(), 1);
+}
+
+void McpTest::rippleDeleteNonContiguousMcpTool()
+{
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty())
+        QSKIP("ffmpeg not available to generate test video");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString src = dir.filePath(QStringLiteral("clip2s.mp4"));
+    QProcess p;
+    p.start(ffmpeg,
+            {QStringLiteral("-y"),
+             QStringLiteral("-f"), QStringLiteral("lavfi"),
+             QStringLiteral("-i"), QStringLiteral("color=c=green:s=128x72:r=24:d=2.0"),
+             QStringLiteral("-c:v"), QStringLiteral("libx264"),
+             QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+             src});
+    QVERIFY(p.waitForFinished(20000));
+    if (p.exitCode() != 0)
+        QSKIP("ffmpeg libx264 fixture creation failed");
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    const QString c0 = importAndPlace(dispatcher, src, 0.0);
+    const QString c1 = importAndPlace(dispatcher, src, 2.0);
+    const QString c2 = importAndPlace(dispatcher, src, 4.0);
+    const QString c3 = importAndPlace(dispatcher, src, 6.0);
+    QVERIFY(!c0.isEmpty() && !c1.isEmpty() && !c2.isEmpty() && !c3.isEmpty());
+
+    state.setRippleMode(drift::RippleMode::AllTracksMarkersRegions);
+    state.addBookmark(7.0, QStringLiteral("TailMark"));
+    state.project()->regions().append(
+        {QStringLiteral("reg-tail"), drift::secondsToUs(6.5), drift::secondsToUs(7.5), QStringLiteral("TailReg")});
+
+    const QJsonObject del = dispatcher.applyOne(
+        QStringLiteral("delete_clips"),
+        {{QStringLiteral("clips"), QJsonArray{c0, c2}}, {QStringLiteral("ripple"), true}});
+    QVERIFY2(del.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(del).toJson()));
+
+    // Both 2s non-contiguous gaps closed: c1 -> 0s, c3 -> 2s, TailMark 7s -> 3s, TailReg 6.5..7.5 -> 2.5..3.5
+    QCOMPARE(state.project()->tracks().at(0).clips.size(), 2);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).id, c1);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).timelineStart, drift::secondsToUs(0.0));
+    QCOMPARE(state.project()->tracks().at(0).clips.at(1).id, c3);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(1).timelineStart, drift::secondsToUs(2.0));
+    QCOMPARE(state.project()->bookmarks().at(0).timeUs, drift::secondsToUs(3.0));
+    QCOMPARE(state.project()->regions().at(0).startUs, drift::secondsToUs(2.5));
+    QCOMPARE(state.project()->regions().at(0).endUs, drift::secondsToUs(3.5));
+
+    // One undo step restores all 4 clips, marker, and region cleanly.
+    state.undo();
+    QCOMPARE(state.project()->tracks().at(0).clips.size(), 4);
+    QCOMPARE(state.project()->bookmarks().at(0).timeUs, drift::secondsToUs(7.0));
+    QCOMPARE(state.project()->regions().at(0).startUs, drift::secondsToUs(6.5));
+}
+
+void McpTest::smartRenderPlanTool()
+{
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty())
+        QSKIP("ffmpeg not available to generate a test video");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString src = dir.filePath(QStringLiteral("src_smart.mp4"));
+    QProcess make;
+    make.start(ffmpeg,
+               {QStringLiteral("-y"), QStringLiteral("-f"), QStringLiteral("lavfi"),
+                QStringLiteral("-i"), QStringLiteral("testsrc=size=128x72:rate=24:duration=3.0"),
+                QStringLiteral("-f"), QStringLiteral("lavfi"),
+                QStringLiteral("-i"), QStringLiteral("sine=frequency=440:sample_rate=48000:duration=3.0"),
+                QStringLiteral("-c:v"), QStringLiteral("libx264"),
+                QStringLiteral("-g"), QStringLiteral("24"),
+                QStringLiteral("-keyint_min"), QStringLiteral("24"),
+                QStringLiteral("-sc_threshold"), QStringLiteral("0"),
+                QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+                QStringLiteral("-c:a"), QStringLiteral("aac"),
+                src});
+    QVERIFY(make.waitForFinished(30000));
+    if (make.exitCode() != 0)
+        QSKIP("libx264/aac encode failed in ffmpeg");
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QJsonObject setupRes = dispatcher.applyOne(
+        QStringLiteral("set_project_setup"),
+        {{QStringLiteral("width"), 128},
+         {QStringLiteral("height"), 72},
+         {QStringLiteral("fps"), 24}});
+    QVERIFY2(setupRes.value(QStringLiteral("ok")).toBool(),
+             qPrintable(QJsonDocument(setupRes).toJson()));
+    const QString clipId = importAndPlace(dispatcher, src, 0.0);
+    QVERIFY(!clipId.isEmpty());
+
+    const QJsonObject plan = dispatcher.applyOne(
+        QStringLiteral("smart_render_plan"), {{QStringLiteral("video"), QStringLiteral("h264")}});
+    QVERIFY2(plan.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(plan).toJson()));
+    QVERIFY2(plan.value(QStringLiteral("eligible")).toBool(), qPrintable(QJsonDocument(plan).toJson()));
+    QVERIFY(plan.value(QStringLiteral("isLongGop")).toBool());
+    QCOMPARE(plan.value(QStringLiteral("codecFamily")).toString(), QStringLiteral("h264"));
+    QVERIFY(plan.value(QStringLiteral("copiedGopCount")).toInt() >= 3);
+    QVERIFY(plan.value(QStringLiteral("copiedPercent")).toDouble() > 90.0);
+}
+
+void McpTest::losslessPlanAndStreamCopyExport()
+{
+    const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty())
+        QSKIP("ffmpeg not available to generate a test video");
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString src = dir.filePath(QStringLiteral("src_lossless.mp4"));
+    QProcess make;
+    make.start(ffmpeg,
+               {QStringLiteral("-y"), QStringLiteral("-f"), QStringLiteral("lavfi"),
+                QStringLiteral("-i"), QStringLiteral("testsrc=size=128x72:rate=24:duration=2.0"),
+                QStringLiteral("-f"), QStringLiteral("lavfi"),
+                QStringLiteral("-i"), QStringLiteral("sine=frequency=440:sample_rate=48000:duration=2.0"),
+                QStringLiteral("-c:v"), QStringLiteral("libx264"),
+                QStringLiteral("-g"), QStringLiteral("12"),
+                QStringLiteral("-keyint_min"), QStringLiteral("12"),
+                QStringLiteral("-sc_threshold"), QStringLiteral("0"),
+                QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+                QStringLiteral("-c:a"), QStringLiteral("aac"),
+                src});
+    QVERIFY(make.waitForFinished(30000));
+    if (make.exitCode() != 0)
+        QSKIP("libx264/aac encode failed in ffmpeg");
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clipId = importAndPlace(dispatcher, src, 0.0);
+    QVERIFY(!clipId.isEmpty());
+
+    const QJsonObject plan = dispatcher.applyOne(QStringLiteral("lossless_plan"), {});
+    QVERIFY2(plan.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(plan).toJson()));
+    QVERIFY(plan.value(QStringLiteral("eligible")).toBool());
+    QVERIFY(plan.value(QStringLiteral("streamCopyAudio")).toBool());
+    QCOMPARE(plan.value(QStringLiteral("container")).toString(), QStringLiteral("mp4"));
+
+    const QString outPath = dir.filePath(QStringLiteral("out_copy.mp4"));
+    QSignalSpy finished(&state, &AppController::exportFinished);
+    const QJsonObject started = dispatcher.applyOne(
+        QStringLiteral("export_video"),
+        {{QStringLiteral("path"), outPath},
+         {QStringLiteral("stream_copy"), true},
+         {QStringLiteral("keyframe_cut_mode"), QStringLiteral("previous")}});
+    QVERIFY2(started.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(started).toJson()));
+    QVERIFY(finished.wait(15000));
+    QVERIFY(finished.at(0).at(0).toBool());
+    QVERIFY(QFileInfo::exists(outPath));
+    QVERIFY(QFileInfo(outPath).size() > 0);
 }
 
 QTEST_MAIN(McpTest)

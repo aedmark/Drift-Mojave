@@ -63,6 +63,7 @@ Item {
 
     function closeTopDialog() {
         const dialogs = [unsavedDialog, exportDialogLoader.item, exportProgressDialogLoader.item,
+                         metadataExportDialogLoader.item,
                          projectPropertiesDialogLoader.item, projectHealthDialogLoader.item, agentAccessDialog, videoSizeDialogLoader.item, bakesDialogLoader.item, renderQueueDialogLoader.item,
                          languageChooserDialogLoader.item, packageProgressDialog]
         for (var i = 0; i < dialogs.length; ++i) {
@@ -255,6 +256,18 @@ Item {
                 exportProgressDialogLoader.item.close()
             }
         }
+
+        function onExportRangeDialogRequested() {
+            exportDialogLoader.ensure().openDialog(true)
+        }
+
+        function onMetadataExportDialogRequested(scope, format) {
+            metadataExportDialogLoader.ensure().openDialog(scope, format)
+        }
+
+        function onBatchExportDialogRequested(sourceMode) {
+            exportDialogLoader.ensure().openBatchDialog(sourceMode)
+        }
     }
 
     Connections {
@@ -310,6 +323,11 @@ Item {
     LazyLoader {
         id: exportDialogLoader
         sourceComponent: Component { ExportDialog { } }
+    }
+
+    LazyLoader {
+        id: metadataExportDialogLoader
+        sourceComponent: Component { MetadataExportDialog { } }
     }
 
     LazyLoader {
@@ -424,6 +442,7 @@ Item {
                 onSaveJsonRequested: root.saveProjectJson()
                 onOpenJsonRequested: root.openProjectJson()
                 onExportInterchangeRequested: root.exportTimelineInterchange()
+                onExportMetadataRequested: EditorState.requestExportMetadata("auto", "youtube_txt")
                 onImportNestedRequested: root.importNestedProject()
                 onOpenFolderRequested: root.openProjectFolder()
                 onSaveFolderRequested: root.saveProjectAsFolder()

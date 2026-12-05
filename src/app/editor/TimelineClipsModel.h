@@ -86,6 +86,7 @@ public:
         RemixEnabledRole,
         RemixBpmRole,
         RemixCutsRole,
+        ReverseRole,
     };
     Q_ENUM(Role)
 
@@ -151,6 +152,7 @@ public:
         bool remixEnabled = false;
         double remixBpm = 0.0;
         QList<double> remixCuts;
+        bool reverse = false;
 
         // Not roles: typed copies for the scene-graph renderer, derived from the fields above so
         // any change to them already arrives as a changed row.

@@ -787,6 +787,12 @@ QJsonObject assetToJson(const MediaAsset &asset)
             markers.append(drift::toJson(marker));
         object.insert(QStringLiteral("markers"), markers);
     }
+    if (!asset.chapters.isEmpty()) {
+        QJsonArray chapters;
+        for (const drift::MediaChapter &chapter : asset.chapters)
+            chapters.append(drift::toJson(chapter));
+        object.insert(QStringLiteral("chapters"), chapters);
+    }
     if (!asset.effects.isEmpty())
         object.insert(QStringLiteral("effects"), effectsToJson(asset.effects));
     if (!asset.audioEffects.isEmpty())
@@ -830,6 +836,8 @@ MediaAsset assetFromJsonV2(const QJsonObject &object)
         asset.ranges.append(drift::sourceRangeFromJson(value.toObject()));
     for (const QJsonValue &value : object.value(QStringLiteral("markers")).toArray())
         asset.markers.append(drift::sourceMarkerFromJson(value.toObject()));
+    for (const QJsonValue &value : object.value(QStringLiteral("chapters")).toArray())
+        asset.chapters.append(drift::mediaChapterFromJson(value.toObject()));
     if (object.contains(QStringLiteral("effects")))
         asset.effects = effectsFromJson(object.value(QStringLiteral("effects")).toArray());
     if (object.contains(QStringLiteral("audioEffects")))
