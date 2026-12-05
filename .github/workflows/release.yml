@@ -66,9 +66,12 @@ jobs:
 
   package:
     name: Package desktop builds
+    # package.yml's docker job declares packages: write, and GitHub refuses reusable-workflow
+    # calls when any nested job requests more than the caller grants (even with platforms: desktop).
     permissions:
       contents: read
       actions: write
+      packages: write
     needs: verify
     uses: ./.github/workflows/package.yml
     with:
