@@ -58,17 +58,27 @@ bool vaapiLoadable()
 
 namespace {
 
-QMutex g_renderVendorMutex;
-QString g_renderVendor;
+struct RenderVendorState
+{
+    QMutex mutex;
+    QString vendor;
+};
+
+RenderVendorState &renderVendorState()
+{
+    static RenderVendorState state;
+    return state;
+}
 
 } // namespace
 
 QString renderVendor()
 {
     {
-        QMutexLocker lock(&g_renderVendorMutex);
-        if (!g_renderVendor.isEmpty())
-            return g_renderVendor;
+        auto &state = renderVendorState();
+        QMutexLocker lock(&state.mutex);
+        if (!state.vendor.isEmpty())
+            return state.vendor;
     }
     // Nothing seeded yet: fall back to whatever the compositor last reported. A snapshot,
     // so this stays empty until GL has actually been brought up somewhere.
@@ -77,8 +87,9 @@ QString renderVendor()
 
 void setRenderVendor(const QString &vendor)
 {
-    QMutexLocker lock(&g_renderVendorMutex);
-    g_renderVendor = vendor;
+    auto &state = renderVendorState();
+    QMutexLocker lock(&state.mutex);
+    state.vendor = vendor;
 }
 
 QList<Backend> decodeBackendOrder()
