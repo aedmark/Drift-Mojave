@@ -94,7 +94,7 @@ rm -rf "$OUT"
     --enable-gpl --enable-version3 --enable-libx264 --enable-libdav1d --enable-libvidstab \
     --enable-videotoolbox --enable-audiotoolbox \
     --extra-cflags="-I$DEPS/include" --extra-ldflags="-L$DEPS/lib" \
-    --disable-doc --disable-ffplay --disable-avdevice \
+    --disable-doc --disable-ffplay --enable-avdevice --disable-devices --enable-indev=lavfi \
     --disable-sdl2 --disable-xlib --disable-libxcb \
     --enable-avfilter --enable-swscale --enable-swresample
   make -j"$JOBS" && make install )
