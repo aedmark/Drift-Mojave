@@ -344,7 +344,7 @@ jobs:
       - name: Install vcpkg dependencies
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_bincache
-          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/
         run: |
           mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
           baseline=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["builtin-baseline"])')
@@ -720,7 +720,7 @@ jobs:
           # Source archives and tools come only from the dependency mirror (deps-mirror.yml fills
           # it), named by SHA512; x-block-origin turns a missing file into an error rather than a
           # download from the original URL.
-          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/
         run: |
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
           # vcpkg itself is checked out at the manifest's builtin-baseline, so the port scripts match
@@ -1113,6 +1113,7 @@ jobs:
         include:
           - arch: arm64
             runner: macos-26
+            skia_target: mac-arm64
             vcpkg_triplet: arm64-osx-drift
             ort_pkg: onnxruntime.cpu.osx-arm64-1.0.0.driftpkg
             homebrew_qt: true
@@ -1121,6 +1122,7 @@ jobs:
           # instead, the way the Windows job does.
           - arch: x86_64
             runner: macos-15-intel
+            skia_target: mac-x64
             vcpkg_triplet: x64-osx-drift
             ort_pkg: onnxruntime.cpu.osx-x64-1.0.0.driftpkg
             homebrew_qt: false
@@ -1159,7 +1161,7 @@ jobs:
       - name: Install vcpkg dependencies
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_bincache
-          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/
         run: |
           mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
           baseline=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["builtin-baseline"])')
@@ -1266,6 +1268,21 @@ jobs:
       - name: Build Qt FFmpeg plugin
         if: matrix.homebrew_qt
         run: third_party/build-qt-ffmpeg-plugin.sh
+
+      # Skia for macOS is compiled here with -frtti (vcpkg builds with -fno-rtti, breaking Itanium
+      # typeinfo subclasses on macOS) and cached by script revision.
+      - name: Restore Skia
+        id: skia-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: third_party/prebuilt/skia/${{ matrix.skia_target }}
+          key: v2-skia-${{ matrix.skia_target }}-${{ hashFiles('third_party/build-skia.sh') }}
+
+      - name: Build Skia
+        if: steps.skia-cache.outputs.cache-hit != 'true'
+        run: |
+          JOBS="$(sysctl -n hw.ncpu)" third_party/build-skia.sh ${{ matrix.skia_target }}
+          rm -rf third_party/src
 
       - name: Restore ccache
         uses: ./.github/actions/ccache

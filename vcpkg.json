@@ -14,7 +14,7 @@
       "name": "skia",
       "default-features": false,
       "features": ["freetype", "gl", "harfbuzz", "icu", "png"],
-      "platform": "windows | osx"
+      "platform": "windows"
     }
   ],
   "builtin-baseline": "ce8bee37fe721f950c78224cda5983aef6626ad5"

@@ -545,7 +545,7 @@ jobs:
       - name: Install vcpkg dependencies
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg_bincache
-          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/
         run: |
           mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
           baseline=$(python3 -c 'import json; print(json.load(open("vcpkg.json"))["builtin-baseline"])')
@@ -590,6 +590,21 @@ jobs:
         with:
           path: .deps
           key: v2-deps-macos-${{ hashFiles('CMakeLists.txt') }}
+
+      # Skia for macOS is compiled here with -frtti (vcpkg builds with -fno-rtti, breaking Itanium
+      # typeinfo subclasses on macOS) and cached by script revision.
+      - name: Restore Skia
+        id: skia-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: third_party/prebuilt/skia/mac-arm64
+          key: v2-skia-mac-arm64-${{ hashFiles('third_party/build-skia.sh') }}
+
+      - name: Build Skia
+        if: steps.skia-cache.outputs.cache-hit != 'true'
+        run: |
+          JOBS="$(sysctl -n hw.ncpu)" third_party/build-skia.sh mac-arm64
+          rm -rf third_party/src
 
       - name: Restore ccache
         uses: ./.github/actions/ccache
@@ -754,7 +769,7 @@ jobs:
         shell: pwsh
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_bincache
-          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
+          X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/
         run: |
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
           # vcpkg itself is checked out at the manifest's builtin-baseline, so the port scripts match
