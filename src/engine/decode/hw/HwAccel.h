@@ -101,6 +101,11 @@ const char *scaleFilter(Backend backend);
 bool deviceAvailable(AVHWDeviceType type);
 bool deviceAvailable(AVHWDeviceType type, const QByteArray &device);
 
+// Cached: av_hwdevice_ctx_create(AV_HWDEVICE_TYPE_VIDEOTOOLBOX) succeeds even inside macOS
+// VMs with no GPU encoder, where avcodec_open2 later fails with -12908. Probes a throwaway
+// compression session once with allow_sw=0. Always returns enc != nullptr off macOS.
+bool videoToolboxEncoderAvailable(const AVCodec *enc, AVPixelFormat pixFmt);
+
 // DRIFT_NO_HWACCEL is the escape hatch for a driver that decodes garbage or crashes.
 bool disabledByEnv();
 

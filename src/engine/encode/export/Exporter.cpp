@@ -595,6 +595,8 @@ QVariantMap videoDefToMap(const VideoCodecDef &def)
 #endif
             available = available && drift::hwaccel::deviceAvailable(type, device);
         }
+        if (def.hw == HwBackend::VideoToolbox && available)
+            available = drift::hwaccel::videoToolboxEncoderAvailable(enc, def.pixFmt);
     }
 
     QVariantMap m;

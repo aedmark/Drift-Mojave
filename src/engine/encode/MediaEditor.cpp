@@ -1,6 +1,7 @@
 #include "engine/encode/MediaEditor.h"
 
 #include "engine/audio/analysis/LoudnessMeter.h"
+#include "engine/decode/hw/HwAccel.h"
 #include "engine/decode/probe/MediaProbe.h"
 #include "engine/decode/readers/ClipReaderPool.h"
 #include "engine/encode/writers/AudioFileWriter.h"
@@ -2300,8 +2301,14 @@ QStringList availableVideoCodecs()
     QStringList codecs;
     if (avcodec_find_encoder(AV_CODEC_ID_H264))
         codecs << QStringLiteral("h264");
-    if (avcodec_find_encoder(AV_CODEC_ID_HEVC))
-        codecs << QStringLiteral("hevc");
+    if (const AVCodec *hevc = avcodec_find_encoder(AV_CODEC_ID_HEVC)) {
+        // Without libx265, avcodec_find_encoder picks hevc_videotoolbox; check that a session
+        // actually opens (e.g. Intel macOS VMs lack hardware HEVC) before advertising it.
+        if (std::strstr(hevc->name, "videotoolbox") == nullptr
+            || drift::hwaccel::videoToolboxEncoderAvailable(hevc, AV_PIX_FMT_YUV420P)) {
+            codecs << QStringLiteral("hevc");
+        }
+    }
     if (avcodec_find_encoder(AV_CODEC_ID_PRORES))
         codecs << QStringLiteral("prores");
     return codecs;

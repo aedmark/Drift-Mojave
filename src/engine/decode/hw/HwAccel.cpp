@@ -14,6 +14,9 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavcodec/codec.h>
 #include <libavutil/log.h>
+#ifdef Q_OS_MACOS
+#include <libavutil/opt.h>
+#endif
 }
 
 #if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS) && !defined(Q_OS_WASM)
@@ -399,6 +402,41 @@ bool deviceAvailable(AVHWDeviceType type, const QByteArray &device)
     const bool ok = err >= 0;
     cache.insert(key, ok);
     return ok;
+}
+
+bool videoToolboxEncoderAvailable(const AVCodec *enc, AVPixelFormat pixFmt)
+{
+    if (!enc)
+        return false;
+#ifndef Q_OS_MACOS
+    Q_UNUSED(pixFmt);
+    return true;
+#else
+    static QMutex mutex;
+    static QHash<QString, bool> cache;
+    const QString key = QStringLiteral("%1:%2").arg(QString::fromUtf8(enc->name)).arg(int(pixFmt));
+    QMutexLocker lock(&mutex);
+    if (const auto it = cache.constFind(key); it != cache.cend())
+        return it.value();
+
+    AVCodecContext *ctx = avcodec_alloc_context3(enc);
+    bool ok = false;
+    if (ctx) {
+        ctx->width = 320;
+        ctx->height = 240;
+        ctx->pix_fmt = pixFmt;
+        ctx->time_base = AVRational{1, 25};
+        if (ctx->priv_data)
+            av_opt_set_int(ctx->priv_data, "allow_sw", 0, 0);
+        const int previousLog = av_log_get_level();
+        av_log_set_level(AV_LOG_QUIET);
+        ok = avcodec_open2(ctx, enc, nullptr) >= 0;
+        av_log_set_level(previousLog);
+        avcodec_free_context(&ctx);
+    }
+    cache.insert(key, ok);
+    return ok;
+#endif
 }
 
 bool disabledByEnv()
