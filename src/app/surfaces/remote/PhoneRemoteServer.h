@@ -91,7 +91,7 @@ private:
     QString m_error;
     bool m_enabled = false;
     double m_lastPlayhead = -1.0;
-    int m_lastPlaying = -1;
+    int m_lastPlaying = -2;
 };
 
 } // namespace drift

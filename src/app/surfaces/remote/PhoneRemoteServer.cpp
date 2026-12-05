@@ -341,7 +341,11 @@ void PhoneRemoteServer::hello(Connection &c, const QJsonObject &message)
     m_manager->registerDevice(device);
     send(c.socket, {{"t", "welcome"}, {"name", QHostInfo::localHostName()}});
     send(c.socket, {{"t", "labels"}, {"names", QJsonArray::fromStringList(m_manager->stripLabels())}});
-    m_lastPlaying = -1;
+    // Force an immediate state push for the newly connected phone; -2 never collides with
+    // current("playPause") returning NaN (-1), 0, or 1 even if the timer ticked before auth.
+    m_lastPlayhead = -1.0;
+    m_lastPlaying = -2;
+    sendState();
     emit changed();
 }
 
