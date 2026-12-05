@@ -511,12 +511,15 @@ bool PortalScreenCapture::active() const
 void PortalScreenCapture::start(const CaptureRequest &request)
 {
     if (d->starting || d->running) {
-        emit failed(tr("A screen recording is already starting."));
+        emit failed(QCoreApplication::translate("PortalScreenCapture",
+                                                "A screen recording is already starting."));
         return;
     }
     if (!available()) {
-        emit failed(tr("This desktop has no screen-sharing portal, so Drift cannot record the "
-                       "screen. Install xdg-desktop-portal and a backend for your desktop."));
+        emit failed(QCoreApplication::translate(
+            "PortalScreenCapture",
+            "This desktop has no screen-sharing portal, so Drift cannot record the "
+            "screen. Install xdg-desktop-portal and a backend for your desktop."));
         return;
     }
 
@@ -530,7 +533,8 @@ void PortalScreenCapture::start(const CaptureRequest &request)
     d->call(QStringLiteral("CreateSession"), {options}, token, [this](const QVariantMap &results) {
         d->sessionHandle = results.value(QStringLiteral("session_handle")).toString();
         if (d->sessionHandle.isEmpty()) {
-            d->fail(tr("The screen-sharing portal returned no session."));
+            d->fail(QCoreApplication::translate("PortalScreenCapture",
+                                                "The screen-sharing portal returned no session."));
             return;
         }
 
