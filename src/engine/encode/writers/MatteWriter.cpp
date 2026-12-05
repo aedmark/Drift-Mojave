@@ -21,6 +21,7 @@ struct MatteWriter::Impl
     AVCodecContext *ctx = nullptr;
     AVStream *stream = nullptr;
     AVFrame *frame = nullptr;
+    AVFrame *rgbFrame = nullptr; // Colour mode staging: guarantees swscale AVX2 tail padding
     AVPacket *pkt = nullptr;
 
     QString path;
@@ -67,6 +68,8 @@ void MatteWriter::Impl::teardown()
     }
     if (frame)
         av_frame_free(&frame);
+    if (rgbFrame)
+        av_frame_free(&rgbFrame);
     if (pkt)
         av_packet_free(&pkt);
     if (ctx)
@@ -196,6 +199,15 @@ bool MatteWriter::open(const QString &path, const QSize &size, int fpsNum, int f
         // that says otherwise.
         const int *coeff = sws_getCoefficients(SWS_CS_ITU709);
         sws_setColorspaceDetails(d->sws, coeff, 1, coeff, 1, 0, 1 << 16, 1 << 16);
+
+        d->rgbFrame = av_frame_alloc();
+        if (!d->rgbFrame)
+            return fail(QStringLiteral("Could not allocate the matte colour input frame"));
+        d->rgbFrame->format = AV_PIX_FMT_RGB24;
+        d->rgbFrame->width = size.width();
+        d->rgbFrame->height = size.height();
+        if (av_frame_get_buffer(d->rgbFrame, 0) < 0)
+            return fail(QStringLiteral("Could not allocate the matte colour input buffer"));
     }
 
     return true;
@@ -233,10 +245,18 @@ bool MatteWriter::writeFrame(const QImage &image, QString *errorOut)
                        size_t((d->size.width() + 1) / 2));
         }
     } else {
-        const uint8_t *planes[1] = {src.constBits()};
-        const int strides[1] = {int(src.bytesPerLine())};
-        sws_scale(d->sws, planes, strides, 0, d->size.height(), d->frame->data,
-                  d->frame->linesize);
+        if (av_frame_make_writable(d->rgbFrame) < 0) {
+            if (errorOut)
+                *errorOut = QStringLiteral("Could not make the matte colour buffer writable");
+            return false;
+        }
+        const int rowBytes = d->size.width() * 3;
+        for (int y = 0; y < d->size.height(); ++y) {
+            memcpy(d->rgbFrame->data[0] + y * d->rgbFrame->linesize[0], src.constScanLine(y),
+                   size_t(rowBytes));
+        }
+        sws_scale(d->sws, d->rgbFrame->data, d->rgbFrame->linesize, 0, d->size.height(),
+                  d->frame->data, d->frame->linesize);
     }
     d->frame->pts = d->nextPts++;
     d->frame->duration = 1; // one tick of the encoder time base
