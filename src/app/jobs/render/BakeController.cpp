@@ -76,9 +76,9 @@ bool overlapsAny(const drift::Bake &bake, const QList<QPair<drift::TimeUs, drift
 {
     if (bake.fps <= 0)
         return !spans.isEmpty();
-    const auto [start, end] = bakeSpanUs(bake);
+    const auto target = bakeSpanUs(bake);
     return std::any_of(spans.begin(), spans.end(),
-                       [&](const auto &span) { return span.first < end && start < span.second; });
+                       [&](const auto &span) { return span.first < target.second && target.first < span.second; });
 }
 
 QString qualityLabel(int preset)
