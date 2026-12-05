@@ -300,8 +300,9 @@ Item {
                         EditorState.rippleMode === "allTracksMarkersRegions" ? qsTr("All Tracks, Markers, and Regions") :
                         EditorState.rippleMode === "affectedTracksMarkersRegions" ? qsTr("Affected Tracks, Markers, and Regions") :
                         qsTr("Affected Tracks");
-                    return toolbar.withShortcut(qsTr("Auto-Ripple: %1").arg(modeText), "toggleAutoRipple");
+                    return qsTr("Auto-Ripple: %1").arg(modeText);
                 }
+                tooltipActionId: "toggleAutoRipple"
                 active: EditorState.rippleEnabled
                 onClicked: EditorState.toggleAutoRipple()
             }
@@ -364,9 +365,10 @@ Item {
 
         TimelineToolbarToolButton {
             glyph: EditorState.ignoreGrouping ? Theme.icons.unlink : Theme.icons.link
-            tooltip: toolbar.withShortcut(EditorState.ignoreGrouping
+            tooltip: EditorState.ignoreGrouping
                 ? qsTr("Ignore Event Grouping: ON (Clips move independently)")
-                : qsTr("Ignore Event Grouping: OFF (Grouped clips move together)"), "toggleIgnoreGrouping")
+                : qsTr("Ignore Event Grouping: OFF (Grouped clips move together)")
+            tooltipActionId: "toggleIgnoreGrouping"
             active: EditorState.ignoreGrouping
             onClicked: EditorState.toggleIgnoreGrouping()
         }

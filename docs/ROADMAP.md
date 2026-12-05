@@ -221,3 +221,16 @@ Status: **Shipped in `v2.0.0`**
    - `Project::extractSelection` re-zeros extracted selections, work areas, regions, or virtual chapter slices onto a standalone pruned `.drift` project (`extract_project` MCP tool) or independent non-nested sequence tab (`extract_sequence` MCP tool).
 7. **Tier 12G (`P13-07`–`P13-08`, `D-036`–`D-037`) — Unified Batch Export Queue, Interactive Scene Boundaries & Non-Contiguous Ripple Hardening**:
    - Unified `batchExport`/`enqueueBatch` (`regions`/`chapters`/`selection`/`scenes` with `{Project}`/`{Region}`/`{Chapter}`/`{Scene}`/`{Clip}`/`{Index}`/`{ext}`), per-item Lossless-to-Smart-Render fallback, interactive `SceneDetectController` shot boundary editing (`adjust_scene`, `queue_batch_export`, `render_queue_status`), plus verified simultaneous non-contiguous multi-track ripple delete (`drift::rippleBookmarks` region shifting + unified `deleteSelection`).
+
+---
+
+## Tier 13 — Upstream Parity Sync (`CutWire-Studios/Drift @ f29037f6`) (`v2.1.0`)
+
+Status: **Shipped in `v2.1.0`**
+
+1. **Upstream Engine, Shutdown & Rendering Stability (`f29037f6`)**:
+   - Merged 85 upstream commits covering ORT exit teardown safety, controller worker joins, shared HW device map lifetime, GL context teardown on its own thread, non-GL scene-graph preview readback, and background blur preview/export parity (`#646`).
+2. **UI, QML & Build Polish**:
+   - Preview Fit button and canvas recentering (`#641`), anchored crop drag without readout overlap (`#647`), exact typed speed entry (`#637`), text sketch boil reseeding (`#620`), Qt 6.12 `append` fixes (`#654`), `Drift` QML module C++ type registration, and synced translations (`#636`).
+3. **Headless MCP & System Addons**:
+   - Workspace-confined `list_files` and `import_url` headless MCP ops, `--mcp-host` binding and HTTP request size caps, `--install-addons` CLI, and read-only system addon root merging.

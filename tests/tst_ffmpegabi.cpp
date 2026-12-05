@@ -85,5 +85,14 @@ private slots:
     }
 };
 
-QTEST_GUILESS_MAIN(TestFFmpegAbi)
+int main(int argc, char **argv)
+{
+    // Ask Qt Multimedia for its FFmpeg backend so platforms that default to a native backend
+    // (macOS darwin) still exercise ffmpegmediaplugin and detect libavcodec ABI mismatches.
+    if (!qEnvironmentVariableIsSet("QT_MEDIA_BACKEND"))
+        qputenv("QT_MEDIA_BACKEND", "ffmpeg");
+    QCoreApplication app(argc, argv);
+    TestFFmpegAbi tc;
+    return QTest::qExec(&tc, argc, argv);
+}
 #include "tst_ffmpegabi.moc"

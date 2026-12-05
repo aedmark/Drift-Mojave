@@ -89,6 +89,18 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="2.1.0" date="2026-12-04">
+      <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.1.0</url>
+      <description>
+        <p>Drift Mojave 2.1.0 merges full upstream CutWire-Studios/Drift parity (f29037f6) on top of v2.0.0's Phase 13 lossless/archival feature set:</p>
+        <ul>
+          <li>Shutdown, GPU, and worker lifecycle hardening (ORT exit teardown guard, worker join before controller destruction, shared HW device map lifetime, GL context thread destruction, and non-GL preview readback)</li>
+          <li>Preview canvas recentering with Fit button, anchored crop handle drag without readout overlap, exact clip speed typing, and sketch boil text reseed</li>
+          <li>Background blur preview/export parity, Qt 6.12 QML element append fixes, QML module type registration, and vid.stab availability guard</li>
+          <li>Headless MCP improvements: list_files and import_url workspace ops, --mcp-host binding and HTTP size limits, --install-addons CLI, and read-only system addon root support</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.0.0" date="2026-12-04">
       <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.0.0</url>
       <description>

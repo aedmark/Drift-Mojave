@@ -85,7 +85,7 @@ Rectangle {
                 ThemedButton {
                     text: qsTr("Undo")
                     variant: "text"
-                    enabled: EditorState.canUndo
+                    enabled: EditorState.undoAvailable
                     tooltip: qsTr("Undo last angle cut")
                     onClicked: EditorState.undo()
                 }

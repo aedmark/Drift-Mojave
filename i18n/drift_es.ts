@@ -125,6 +125,10 @@
         <translation>WebGPU (cualquier tarjeta gráfica)</translation>
     </message>
     <message>
+        <source>%1 is part of this Drift installation and cannot be removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Could not open that file.</source>
         <translation>No se pudo abrir ese archivo.</translation>
     </message>
@@ -1750,14 +1754,6 @@
         <translation>Cerrar hueco después del clip</translation>
     </message>
     <message>
-        <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Close the gap after the clip on every free track</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Audio</source>
         <translation>Audio</translation>
     </message>
@@ -1856,6 +1852,14 @@
     <message>
         <source>Analyzing…</source>
         <translation>Analizando…</translation>
+    </message>
+    <message>
+        <source>Close gap on all tracks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close the gap after the clip on every free track</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -2408,10 +2412,6 @@
         <translation>Guardar ajuste predeterminado de efecto</translation>
     </message>
     <message>
-        <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Convert to subtitle?</source>
         <translation>¿Convertir en subtítulo?</translation>
     </message>
@@ -2510,6 +2510,10 @@
     <message>
         <source>Close gap</source>
         <translation>Cerrar hueco</translation>
+    </message>
+    <message>
+        <source>Close gap on all tracks</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -2748,10 +2752,6 @@
         <translation>Medio eliminado</translation>
     </message>
     <message>
-        <source>A locked track would be changed or deleted. Unlock it first</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Rename media</source>
         <translation>Cambiar nombre del medio</translation>
     </message>
@@ -2792,18 +2792,6 @@
         <translation>Eliminar la selección con sus efectos</translation>
     </message>
     <message>
-        <source>Ripple delete selection</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Next Take</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Previous Take</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Undo</source>
         <translation>Deshacer</translation>
     </message>
@@ -2834,6 +2822,10 @@
     <message>
         <source>Split selected clip at current time</source>
         <translation>Dividir el clip seleccionado en la posición actual</translation>
+    </message>
+    <message>
+        <source>Split every track at current time</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Add transition at playhead</source>
@@ -2888,6 +2880,10 @@
         <translation>Ocultar/mostrar la pista del clip seleccionado</translation>
     </message>
     <message>
+        <source>Add speed point at playhead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add/remove bookmark at current time</source>
         <translation>Añadir/eliminar marcador en la posición actual</translation>
     </message>
@@ -2902,6 +2898,18 @@
     <message>
         <source>Mark work area in</source>
         <translation>Marcar entrada del área de trabajo</translation>
+    </message>
+    <message>
+        <source>Render queue…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to previous video keyframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to next video keyframe</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Mark work area out</source>
@@ -2924,23 +2932,15 @@
         <translation>Reproducir en bucle el área de trabajo</translation>
     </message>
     <message>
-        <source>Select tool</source>
-        <translation>Herramienta de selección</translation>
-    </message>
-    <message>
-        <source>Search…</source>
-        <translation>Buscar…</translation>
-    </message>
-    <message>
-        <source>Go to previous video keyframe</source>
+        <source>Rename bookmark at playhead</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Go to next video keyframe</source>
+        <source>Delete bookmark at playhead</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add speed point at playhead</source>
+        <source>Delete all bookmarks</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3076,10 +3076,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Lock selected clip&apos;s track</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Add video track</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3100,8 +3096,8 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cut tool</source>
-        <translation type="unfinished"></translation>
+        <source>Select tool</source>
+        <translation>Herramienta de selección</translation>
     </message>
     <message>
         <source>Zoom timeline to fit project</source>
@@ -3146,54 +3142,6 @@
     <message>
         <source>Toggle preview fullscreen</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Restore Workspace Windows</source>
-        <translation>Restaurar ventanas del espacio de trabajo</translation>
-    </message>
-    <message>
-        <source>Next workspace</source>
-        <translation>Espacio de trabajo siguiente</translation>
-    </message>
-    <message>
-        <source>Previous workspace</source>
-        <translation>Espacio de trabajo anterior</translation>
-    </message>
-    <message>
-        <source>Workspace 1</source>
-        <translation>Espacio de trabajo 1</translation>
-    </message>
-    <message>
-        <source>Workspace 2</source>
-        <translation>Espacio de trabajo 2</translation>
-    </message>
-    <message>
-        <source>Workspace 3</source>
-        <translation>Espacio de trabajo 3</translation>
-    </message>
-    <message>
-        <source>Workspace 4</source>
-        <translation>Espacio de trabajo 4</translation>
-    </message>
-    <message>
-        <source>Workspace 5</source>
-        <translation>Espacio de trabajo 5</translation>
-    </message>
-    <message>
-        <source>Workspace 6</source>
-        <translation>Espacio de trabajo 6</translation>
-    </message>
-    <message>
-        <source>Workspace 7</source>
-        <translation>Espacio de trabajo 7</translation>
-    </message>
-    <message>
-        <source>Workspace 8</source>
-        <translation>Espacio de trabajo 8</translation>
-    </message>
-    <message>
-        <source>Workspace 9</source>
-        <translation>Espacio de trabajo 9</translation>
     </message>
     <message>
         <source>Add or remove keyframe at playhead</source>
@@ -3256,6 +3204,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Brush mask tool</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lasso mask tool</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Intelligent scissors mask tool</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Magic wand mask tool</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Decrease brush hardness</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3277,10 +3241,6 @@
     </message>
     <message>
         <source>Delete point without keeping the curve</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Tracker tool</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3396,27 +3356,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Orbit left</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Orbit right</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Orbit up</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Orbit down</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Dolly in</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Dolly out</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3528,6 +3472,130 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Search…</source>
+        <translation>Buscar…</translation>
+    </message>
+    <message>
+        <source>Import media to timeline…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export…</source>
+        <translation type="unfinished">Exportar…</translation>
+    </message>
+    <message>
+        <source>Open settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open keyboard shortcuts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ask (editing command)…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Deselect all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select clip at playhead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select next clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select previous clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ripple delete selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove all effects from clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename clip…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop and reset speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Step back five frames</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Step forward five frames</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mark work area to selected clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock selected clip&apos;s track</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cut tool</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restore Workspace Windows</source>
+        <translation>Restaurar ventanas del espacio de trabajo</translation>
+    </message>
+    <message>
+        <source>Next workspace</source>
+        <translation>Espacio de trabajo siguiente</translation>
+    </message>
+    <message>
+        <source>Previous workspace</source>
+        <translation>Espacio de trabajo anterior</translation>
+    </message>
+    <message>
+        <source>Workspace 1</source>
+        <translation>Espacio de trabajo 1</translation>
+    </message>
+    <message>
+        <source>Workspace 2</source>
+        <translation>Espacio de trabajo 2</translation>
+    </message>
+    <message>
+        <source>Workspace 3</source>
+        <translation>Espacio de trabajo 3</translation>
+    </message>
+    <message>
+        <source>Workspace 4</source>
+        <translation>Espacio de trabajo 4</translation>
+    </message>
+    <message>
+        <source>Workspace 5</source>
+        <translation>Espacio de trabajo 5</translation>
+    </message>
+    <message>
+        <source>Workspace 6</source>
+        <translation>Espacio de trabajo 6</translation>
+    </message>
+    <message>
+        <source>Workspace 7</source>
+        <translation>Espacio de trabajo 7</translation>
+    </message>
+    <message>
+        <source>Workspace 8</source>
+        <translation>Espacio de trabajo 8</translation>
+    </message>
+    <message>
+        <source>Workspace 9</source>
+        <translation>Espacio de trabajo 9</translation>
+    </message>
+    <message>
         <source>System default</source>
         <translation>Valor por defecto del sistema</translation>
     </message>
@@ -3538,6 +3606,10 @@
     <message>
         <source>Select a clip to normalize</source>
         <translation>Selecciona un clip para normalizar</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Quantize to Frames enabled</source>
@@ -3608,10 +3680,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Slip clip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Clip media slipped</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3638,60 +3706,6 @@
     <message>
         <source>Trim updated</source>
         <translation>Recorte actualizado</translation>
-    </message>
-    <message>
-        <source>%1 is an adjustment track; its clips follow the clips they apply to</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No gap at %1 s</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>a clip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Track %1 is locked</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is locked</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clip %1 sits in the gap on track %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 sits in the gap on %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Closing would push clip %1 onto another</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Closing would push %1 onto another clip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Close gap on all tracks</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>Gap closed on %n track(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Gap closed on %n track(s). Not moved: %1</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
     </message>
     <message>
         <source>Clip duplicated</source>
@@ -3933,8 +3947,44 @@
         <translation>Creando subtítulos…</translation>
     </message>
     <message>
+        <source>Next Take</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous Take</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set Active Take</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Take</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Active Take</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Angle %1</source>
         <translation>Ángulo %1</translation>
+    </message>
+    <message>
+        <source>Create multicamera track</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Multicamera track created</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cut multicam angle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Multicam angle cut</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Set up multicam</source>
@@ -4067,6 +4117,10 @@
         <translation>%1 dB</translation>
     </message>
     <message>
+        <source>A locked track would be changed or deleted. Unlock it first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Media rotated</source>
         <translation>Medio rotado</translation>
     </message>
@@ -4077,6 +4131,10 @@
     <message>
         <source>Paste attributes…</source>
         <translation>Pegar atributos…</translation>
+    </message>
+    <message>
+        <source>Split selection, or every track, at current time</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Go to previous cut point</source>
@@ -4091,68 +4149,8 @@
         <translation>Retroceder un fotograma</translation>
     </message>
     <message>
-        <source>Import media to timeline…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Export…</source>
-        <translation type="unfinished">Exportar…</translation>
-    </message>
-    <message>
-        <source>Render queue…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open settings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open keyboard shortcuts</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ask (editing command)…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Deselect all</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Select clip at playhead</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Select next clip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Select previous clip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remove all effects from clip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Rename clip…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stop and reset speed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Step forward one frame</source>
         <translation>Avanzar un fotograma</translation>
-    </message>
-    <message>
-        <source>Step back five frames</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Step forward five frames</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Jump back 1 second</source>
@@ -4175,38 +4173,6 @@
         <translation>Ir al inicio de la línea de tiempo</translation>
     </message>
     <message>
-        <source>Mark work area to selected clip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clear work area in</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clear work area out</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Rename bookmark at playhead</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Delete bookmark at playhead</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Delete all bookmarks</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Split selection, or every track, at current time</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Split every track at current time</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Delete left of the playhead</source>
         <translation>Eliminar a la izquierda del cabezal de reproducción</translation>
     </message>
@@ -4227,22 +4193,6 @@
         <translation>Herramienta de máscara poligonal</translation>
     </message>
     <message>
-        <source>Brush mask tool</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Lasso mask tool</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Intelligent scissors mask tool</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Magic wand mask tool</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>AI object mask tool</source>
         <translation>Herramienta de máscara de objetos por IA</translation>
     </message>
@@ -4253,6 +4203,10 @@
     <message>
         <source>Increase brush size</source>
         <translation>Aumentar tamaño de pincel</translation>
+    </message>
+    <message>
+        <source>Tracker tool</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Track forward</source>
@@ -4359,6 +4313,10 @@
         <translation>Huecos cerrados</translation>
     </message>
     <message>
+        <source>Slip clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clips swapped</source>
         <translation>Clips intercambiados</translation>
     </message>
@@ -4406,6 +4364,21 @@
         <source>Transition curve updated</source>
         <translation>Curva de transición actualizada</translation>
     </message>
+    <message numerus="yes">
+        <source>Imported “%1” (%n sticker(s))</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Sticker pack removed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>My shapes</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Shape added</source>
         <translation>Forma añadida</translation>
@@ -4421,21 +4394,6 @@
     <message>
         <source>Add adjustment layer</source>
         <translation>Añadir capa de ajuste</translation>
-    </message>
-    <message numerus="yes">
-        <source>Imported “%1” (%n sticker(s))</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Sticker pack removed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>My shapes</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Adjustment layer added</source>
@@ -4502,6 +4460,14 @@
         <translation>La cámara usa su propia rotación</translation>
     </message>
     <message>
+        <source>Dolly in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dolly out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Push in (zoom)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4539,6 +4505,14 @@
     </message>
     <message>
         <source>Crane down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Orbit left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Orbit right</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6724,6 +6698,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Chapter %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip contains no embedded chapters</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6766,6 +6744,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Intro</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>All bookmark slices already exist as regions</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6798,50 +6780,6 @@
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Camera</source>
-        <translation type="unfinished">Cámara</translation>
-    </message>
-    <message>
-        <source>Audio FX</source>
-        <translation type="unfinished">Efectos de audio</translation>
-    </message>
-    <message>
-        <source>Mask</source>
-        <translation type="unfinished">Máscara</translation>
-    </message>
-    <message>
-        <source>Effects</source>
-        <translation type="unfinished">Efectos</translation>
-    </message>
-    <message>
-        <source>Transform %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Video %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Audio %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Text %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Subtitle %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Graphic %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Adjustment %1</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Track folder</source>
@@ -7015,7 +6953,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Clear work area in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Work area in cleared</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear work area out</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7104,7 +7050,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>No %1 available for batch render</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Could not create output folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch rendering %1 %2…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7112,19 +7066,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Batch render complete (%1 %2: %3 stream-copied, %4 smart/re-encoded)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch render complete (%1 %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Batch render finished with %1 failures</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>regions</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>chapters</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Batch render complete (%1 %2: %3 stream-copied, %4 smart/re-encoded)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7133,6 +7087,10 @@
     </message>
     <message>
         <source>scenes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>regions</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7209,14 +7167,6 @@
     </message>
     <message>
         <source>Audio-only PCM WAV normalized to -16 LUFS</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Chapter %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Intro</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7554,18 +7504,6 @@
         <translation>Preparando tu vídeo para compartir…</translation>
     </message>
     <message>
-        <source>No %1 available for batch render</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Batch rendering %1 %2…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Batch render complete (%1 %2)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Nothing on this device can share that file</source>
         <translation>Nada en este dispositivo puede compartir ese archivo</translation>
     </message>
@@ -7780,44 +7718,102 @@
         <translation>Clip etiquetado</translation>
     </message>
     <message>
-        <source>Set Active Take</source>
+        <source>%1 is an adjustment track; its clips follow the clips they apply to</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add Take</source>
+        <source>No gap at %1 s</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Delete Active Take</source>
+        <source>a clip</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Create multicamera track</source>
+        <source>Track %1 is locked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Multicamera track created</source>
+        <source>%1 is locked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cut multicam angle</source>
+        <source>Clip %1 sits in the gap on track %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Multicam angle cut</source>
+        <source>%1 sits in the gap on %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Group Events</source>
+        <source>Closing would push clip %1 onto another</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Ungroup Events</source>
+        <source>Closing would push %1 onto another clip</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Clear Group</source>
+        <source>Close gap on all tracks</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Camera</source>
+        <translation type="unfinished">Cámara</translation>
+    </message>
+    <message>
+        <source>Audio FX</source>
+        <translation type="unfinished">Efectos de audio</translation>
+    </message>
+    <message>
+        <source>Mask</source>
+        <translation type="unfinished">Máscara</translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation type="unfinished">Efectos</translation>
+    </message>
+    <message>
+        <source>Transform %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Video %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Subtitle %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Graphic %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adjustment %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Gap closed on %n track(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Gap closed on %n track(s). Not moved: %1</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>Edit shape path</source>
@@ -7895,6 +7891,18 @@
         <source>Insert %1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Group Events</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ungroup Events</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear Group</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AppSettingsMenu</name>
@@ -7920,7 +7928,7 @@
     </message>
     <message>
         <source>About Drift</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Acerca de Drift</translation>
     </message>
 </context>
 <context>
@@ -8157,20 +8165,20 @@
         </translation>
     </message>
     <message>
-        <source>Couldn’t save to the proxy folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Couldn’t save files next to the media</source>
         <translation>No se pudieron guardar los archivos junto a los medios</translation>
     </message>
     <message>
-        <source>OK</source>
-        <translation>Aceptar</translation>
+        <source>Couldn’t save to the proxy folder</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Drift can’t write to the proxy folder below. It may be unplugged or read-only. New proxies and reversed clips go to Drift’s cache until it’s back.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>Aceptar</translation>
     </message>
     <message>
         <source>Drift can’t write to the folders listed below, because of their permissions or because they are on a read-only network share. The proxies or reversed clips were saved to Drift’s cache instead.</source>
@@ -9279,6 +9287,10 @@
         <translation>%1 palabras por subtítulo</translation>
     </message>
     <message>
+        <source>Mixer ↗</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Pan</source>
         <translation>Panorámica</translation>
     </message>
@@ -9301,10 +9313,6 @@
     <message>
         <source>Centre</source>
         <translation>Centro</translation>
-    </message>
-    <message>
-        <source>Mixer ↗</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Pitch shift</source>
@@ -10066,6 +10074,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Baking…</source>
+        <translation>Haciendo bake…</translation>
+    </message>
+    <message>
         <source>Pre-render cancelled</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10080,10 +10092,6 @@
     <message>
         <source>Set work area to pre-render</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Baking…</source>
-        <translation>Haciendo bake…</translation>
     </message>
     <message>
         <source>Work area set</source>
@@ -10602,14 +10610,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>That microphone could not be opened, so this recording has no sound.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Recording</source>
-        <translation type="unfinished">Grabando</translation>
-    </message>
-    <message>
         <source>The recording did not produce a file.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10632,22 +10632,6 @@
     <message>
         <source>There is nowhere to save the recording.</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Waiting for you to choose what to share…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Starting…</source>
-        <translation type="unfinished">Iniciando…</translation>
-    </message>
-    <message>
-        <source>No camera is connected.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Camera</source>
-        <translation type="unfinished">Cámara</translation>
     </message>
     <message>
         <source>This clip has no recorded mouse activity to zoom to. Only screen recordings Drift made carry it.</source>
@@ -10675,6 +10659,30 @@
     <message>
         <source>The clip&apos;s own position and scale keyframes were replaced. Undo brings them back.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That microphone could not be opened, so this recording has no sound.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Recording</source>
+        <translation type="unfinished">Grabando</translation>
+    </message>
+    <message>
+        <source>Waiting for you to choose what to share…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Starting…</source>
+        <translation type="unfinished">Iniciando…</translation>
+    </message>
+    <message>
+        <source>No camera is connected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Camera</source>
+        <translation type="unfinished">Cámara</translation>
     </message>
 </context>
 <context>
@@ -13696,7 +13704,35 @@
         <translation>Personalizado…</translation>
     </message>
     <message>
+        <source>Timeline Regions (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chapters / Bookmarks (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selected Clips (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Detected Scenes (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Folder picker is unavailable on this platform.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose folder for Batch Export</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch export started…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Batch export cancelled.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -13724,79 +13760,7 @@
         <translation>Exportación cancelada.</translation>
     </message>
     <message>
-        <source>Re-baking. Export again when it finishes.</source>
-        <translation>Haciendo nuevo bake. Vuelve a exportar cuando termine.</translation>
-    </message>
-    <message>
-        <source>Render them live</source>
-        <translation>Renderizarlos en directo</translation>
-    </message>
-    <message>
-        <source>Export as is</source>
-        <translation>Exportar tal como está</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancelar</translation>
-    </message>
-    <message>
-        <source>+ Region from Work Area</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Preview: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Smart Render — copy untouched GOPs without re-encoding</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stream-copy untouched interior H.264/HEVC GOPs or ProRes segments and re-encode only partial boundary GOPs and modified spans</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1% stream-copied (%2 GOP(s)) · %3% re-encoded (%4 boundary GOP(s))</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1% ProRes pass-through (%2 segment(s)) · %3% rendered</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No eligible untouched GOPs — full re-encode will be used</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Sent to the render farm</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Timeline Regions (%1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Chapters / Bookmarks (%1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Selected Clips (%1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Detected Scenes (%1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose folder for Batch Export</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Batch export started…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Batch export cancelled.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -13843,6 +13807,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>+ Region from Work Area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Auto-fallback to Smart Render if a segment cannot stream-copy</source>
         <translation type="unfinished"></translation>
     </message>
@@ -13851,12 +13819,32 @@
         <translation type="unfinished">Segmento</translation>
     </message>
     <message>
+        <source>Preview: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Use pre-rendered sections</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Read pre-rendered ranges instead of compositing them again</source>
-        <translation>Leer intervalos prerrenderizados en lugar de componerlos de nuevo</translation>
+        <source>Smart Render — copy untouched GOPs without re-encoding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stream-copy untouched interior H.264/HEVC GOPs or ProRes segments and re-encode only partial boundary GOPs and modified spans</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1% stream-copied (%2 GOP(s)) · %3% re-encoded (%4 boundary GOP(s))</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1% ProRes pass-through (%2 segment(s)) · %3% rendered</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No eligible untouched GOPs — full re-encode will be used</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Export Multi-Track &amp; Bus WAV Stems…</source>
@@ -13911,10 +13899,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Remove from queue</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Queue Render Output</source>
         <translation type="unfinished"></translation>
     </message>
@@ -13933,6 +13917,30 @@
     <message>
         <source>Clear Queue</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove from queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Re-baking. Export again when it finishes.</source>
+        <translation>Haciendo nuevo bake. Vuelve a exportar cuando termine.</translation>
+    </message>
+    <message>
+        <source>Render them live</source>
+        <translation>Renderizarlos en directo</translation>
+    </message>
+    <message>
+        <source>Export as is</source>
+        <translation>Exportar tal como está</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Read pre-rendered ranges instead of compositing them again</source>
+        <translation>Leer intervalos prerrenderizados en lugar de componerlos de nuevo</translation>
     </message>
 </context>
 <context>
@@ -14133,12 +14141,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1×%2</source>
-        <translation type="unfinished">%1×%2</translation>
-    </message>
-    <message>
         <source>%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1×%2</source>
+        <translation type="unfinished">%1×%2</translation>
     </message>
     <message>
         <source>Choose layout…</source>
@@ -14559,17 +14567,17 @@
     </message>
     <message>
         <source>Download all extras?</source>
-        <translation type="unfinished"></translation>
+        <translation>¿Descargar todos los complementos?</translation>
     </message>
     <message>
         <source>Download</source>
-        <translation type="unfinished">Descargar</translation>
+        <translation>Descargar</translation>
     </message>
     <message numerus="yes">
         <source>%n add-on(s) will be downloaded, %1 in total. Once they are installed, everything in Drift works without an internet connection.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Se descargará %n complemento, %1 en total. Una vez instalado, todo en Drift funciona sin conexión a internet.</numerusform>
+            <numerusform>Se descargarán %n complementos, %1 en total. Una vez instalados, todo en Drift funciona sin conexión a internet.</numerusform>
         </translation>
     </message>
     <message>
@@ -14582,11 +14590,11 @@
     </message>
     <message>
         <source>Download all…</source>
-        <translation type="unfinished"></translation>
+        <translation>Descargar todo…</translation>
     </message>
     <message>
         <source>Install every add-on so Drift works offline</source>
-        <translation type="unfinished"></translation>
+        <translation>Instala todos los complementos para que Drift funcione sin conexión</translation>
     </message>
     <message>
         <source>Install from file…</source>
@@ -15279,7 +15287,7 @@
     </message>
     <message>
         <source>Description</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Descripción</translation>
     </message>
     <message>
         <source>Author</source>
@@ -16693,62 +16701,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>OpenTimelineIO</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Marker colours are dropped.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Effects other than a constant speed change are dropped.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Nested stacks and generator references are left as gaps.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Only the first stack is read.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Resolution and frame rate are guessed when the file does not say.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Effects, transitions and keyframes are not written.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Speed changes and text clips are not written.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Nested sequences and other sequences are not written.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Final Cut Pro XML</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Disabled clips are dropped.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Only markers, chapters, regions, or segment metadata are written; media and effects are not exported.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>VEGAS markers (TSV)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Only markers and regions are written; clips are not exported.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>YouTube / Plain Chapters (TXT)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -16814,6 +16766,62 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     </message>
     <message>
         <source>Only the open timeline is written; other sequences are left out.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OpenTimelineIO</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Marker colours are dropped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Effects other than a constant speed change are dropped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nested stacks and generator references are left as gaps.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only the first stack is read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Resolution and frame rate are guessed when the file does not say.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Effects, transitions and keyframes are not written.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speed changes and text clips are not written.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nested sequences and other sequences are not written.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Final Cut Pro XML</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Disabled clips are dropped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only markers, chapters, regions, or segment metadata are written; media and effects are not exported.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>VEGAS markers (TSV)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only markers and regions are written; clips are not exported.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -17830,7 +17838,7 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     </message>
     <message>
         <source>Drift</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">Drift</translation>
     </message>
 </context>
 <context>
@@ -19484,6 +19492,18 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>Pincel</translation>
     </message>
     <message>
+        <source>Lasso</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scissors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Magic wand</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>AI object</source>
         <translation>Objeto por IA</translation>
     </message>
@@ -19494,6 +19514,42 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Off</source>
         <translation>Desactivado</translation>
+    </message>
+    <message>
+        <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tolerance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wand tolerance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contiguous</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click adds to the mask. Shift also adds</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click removes from the mask. Alt or right-click also subtracts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 brush: %2 % size, %3 % hardness</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Size</source>
@@ -19520,6 +19576,14 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>Opacidad del pincel</translation>
     </message>
     <message>
+        <source>Smoothing</source>
+        <translation type="unfinished">Suavizado</translation>
+    </message>
+    <message>
+        <source>Brush smoothing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Paint</source>
         <translation>Pintura</translation>
     </message>
@@ -19534,6 +19598,10 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Left-drag erases</source>
         <translation>Arrastrar con clic izquierdo borra</translation>
+    </message>
+    <message>
+        <source>Fill closed loops</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Pressure changes size</source>
@@ -19636,6 +19704,10 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Refine selected mask</source>
         <translation>Perfeccionar máscara seleccionada</translation>
+    </message>
+    <message>
+        <source>Needs AI Engine</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Invert</source>
@@ -19782,23 +19854,11 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Lasso</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Draw around an object freehand to select it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Scissors</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Click along an edge and it snaps to the outline.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Magic wand</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -19814,60 +19874,8 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Tolerance</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Wand tolerance</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Contiguous</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Click adds to the mask. Shift also adds</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Subtract</source>
         <translation>Restar</translation>
-    </message>
-    <message>
-        <source>Click removes from the mask. Alt or right-click also subtracts</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 brush: %2 % size, %3 % hardness</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Smoothing</source>
-        <translation type="unfinished">Suavizado</translation>
-    </message>
-    <message>
-        <source>Brush smoothing</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Fill closed loops</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Needs AI Engine</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Intersect</source>
@@ -20163,12 +20171,12 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>Sujeto</translation>
     </message>
     <message>
-        <source>Trace the subject and pin the result as a mask layer</source>
-        <translation>Traza el sujeto y fija el resultado como capa de máscara</translation>
-    </message>
-    <message>
         <source>Remove background…</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Trace the subject and pin the result as a mask layer</source>
+        <translation>Traza el sujeto y fija el resultado como capa de máscara</translation>
     </message>
     <message>
         <source>Select a video or image clip first</source>
@@ -20372,20 +20380,8 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>Añadir a la línea de tiempo</translation>
     </message>
     <message>
-        <source>Select timeline events using media</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Trim, crop and upscale…</source>
-        <translation>Ajustar extremos, recortar y escalar…</translation>
-    </message>
-    <message>
         <source>Preview and edit…</source>
         <translation>Vista previa y editar…</translation>
-    </message>
-    <message>
-        <source>Media FX…</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rename…</source>
@@ -20444,6 +20440,18 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
             <numerusform>Mover %n elemento a la carpeta…</numerusform>
             <numerusform>Mover %n elementos a la carpeta…</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Select timeline events using media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Trim, crop and upscale…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Media FX…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Move to folder…</source>
@@ -20839,10 +20847,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>ProRes transcoding failed: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The project was closed before the replace landed</source>
         <translation>El proyecto se cerró antes de que se aplicara el reemplazo</translation>
     </message>
@@ -20910,6 +20914,10 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>ProRes transcoding failed: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Could not refresh “%1”: %2</source>
@@ -21088,16 +21096,16 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>Enderezar</translation>
     </message>
     <message>
+        <source>Level (0°)</source>
+        <translation>Nivelar (0°)</translation>
+    </message>
+    <message>
         <source>Auto-fit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The crop box shrinks to stay inside the straightened picture</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Level (0°)</source>
-        <translation>Nivelar (0°)</translation>
     </message>
     <message>
         <source>Pause</source>
@@ -22644,6 +22652,18 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A screen recording is already starting.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The screen-sharing portal returned no session.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The desktop shared nothing to record.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -22655,6 +22675,10 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
 <context>
     <name>PreferencesController</name>
     <message>
+        <source>Choosing a folder isn’t supported on this device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Choose a folder by its full path.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -22663,15 +22687,11 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Drift can’t write to that folder.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choosing a folder isn’t supported on this device.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>That is Drift’s own cache. Choose another folder, or pick “In Drift’s cache”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drift can’t write to that folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -23064,6 +23084,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Zoom in</source>
         <translation>Acercar zoom</translation>
+    </message>
+    <message>
+        <source>Fit and centre</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -23738,9 +23762,12 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <source>Still opening a project — try again in a moment.</source>
         <translation>Todavía se está abriendo un proyecto — inténtalo de nuevo en un momento.</translation>
     </message>
-    <message>
-        <source>Failed to open VEGAS Pro project</source>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>Relinked %n clip(s) to ProRes transcodes</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message numerus="yes">
         <source>Project JSON loaded, but %n media file(s) could not be found</source>
@@ -23752,10 +23779,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Project JSON loaded</source>
         <translation>JSON del proyecto cargado</translation>
-    </message>
-    <message>
-        <source>Failed to open Premiere Pro project</source>
-        <translation>Error al abrir el proyecto de Premiere Pro</translation>
     </message>
     <message>
         <source>This project uses %1 effects, transitions or animations that aren’t installed (%2%3) — they won’t show. Open Extras to install them.</source>
@@ -23786,60 +23809,64 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>No se pudo leer %1</translation>
     </message>
     <message>
+        <source>Failed to open Premiere Pro project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Premiere Pro project imported: %1</source>
-        <translation>Proyecto de Premiere Pro importado: %1</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>That template location isn’t valid</source>
-        <translation>Esa ubicación de la plantilla no es válida</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to unpack Motion Graphics Template</source>
-        <translation>Error al desempaquetar la plantilla de gráficos animados</translation>
+        <translation type="unfinished">Error al desempaquetar la plantilla de gráficos animados</translation>
     </message>
     <message>
         <source>Failed to apply template to project</source>
-        <translation>Error al aplicar la plantilla al proyecto</translation>
+        <translation type="unfinished">Error al aplicar la plantilla al proyecto</translation>
     </message>
     <message>
         <source>Import template: %1</source>
-        <translation>Importar plantilla: %1</translation>
+        <translation type="unfinished">Importar plantilla: %1</translation>
     </message>
     <message>
         <source>Template imported: %1</source>
-        <translation>Plantilla importada: %1</translation>
+        <translation type="unfinished">Plantilla importada: %1</translation>
     </message>
     <message>
         <source>Failed to open Kdenlive / MLT project</source>
-        <translation>Error al abrir el proyecto de Kdenlive / MLT</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Kdenlive project imported: %1</source>
-        <translation>Proyecto de Kdenlive importado: %1</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to open DaVinci Resolve project / timeline</source>
-        <translation>Error al abrir el proyecto / línea de tiempo de DaVinci Resolve</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>DaVinci Resolve project imported: %1</source>
-        <translation>Proyecto de DaVinci Resolve importado: %1</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to open Edit Decision List (.edl)</source>
-        <translation>Error al abrir la lista de decisiones de edición (.edl)</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>EDL imported: %1</source>
-        <translation>EDL importada: %1</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to open OpenTimelineIO (.otio) sequence</source>
-        <translation>Error al abrir la secuencia OpenTimelineIO (.otio)</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>OpenTimelineIO imported: %1</source>
-        <translation>OpenTimelineIO importado: %1</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>That folder isn’t valid</source>
@@ -23867,66 +23894,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Media copied and relinked</source>
         <translation>Medios copiados y revinculados</translation>
-    </message>
-    <message>
-        <source>%1 files open from File › Import/Export…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>Relinked %n clip(s) to ProRes transcodes</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Imported %1 — %n item(s) left out. See Import/Export for details.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Imported %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%n media file(s) could not be found.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>%1 isn’t a project folder (there is no project.json in it)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>Project folder loaded, but %n media file(s) could not be found</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Project folder loaded</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Detach generated items</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Detach clip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Exported %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Output path is empty</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>All project media is already online</source>
@@ -23980,6 +23947,47 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Esa ubicación de proyecto no es válida</translation>
     </message>
     <message numerus="yes">
+        <source>Project loaded, but %n media file(s) could not be found</source>
+        <translation>
+            <numerusform>Proyecto cargado, pero no se pudo encontrar %n archivo de medios</numerusform>
+            <numerusform>Proyecto cargado, pero no se pudieron encontrar %n archivos de medios</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Project loaded</source>
+        <translation>Proyecto cargado</translation>
+    </message>
+    <message>
+        <source>Unpacking project media…</source>
+        <translation>Desempaquetando medios del proyecto…</translation>
+    </message>
+    <message>
+        <source>%1 files open from File › Import/Export…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to open VEGAS Pro project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %1 — %n item(s) left out. See Import/Export for details.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Imported %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n media file(s) could not be found.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>VEGAS Pro project imported, but %n media file(s) could not be found</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -23994,20 +24002,36 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <source>VEGAS Pro project imported: %1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1 isn’t a project folder (there is no project.json in it)</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message numerus="yes">
-        <source>Project loaded, but %n media file(s) could not be found</source>
-        <translation>
-            <numerusform>Proyecto cargado, pero no se pudo encontrar %n archivo de medios</numerusform>
-            <numerusform>Proyecto cargado, pero no se pudieron encontrar %n archivos de medios</numerusform>
+        <source>Project folder loaded, but %n media file(s) could not be found</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
-        <source>Project loaded</source>
-        <translation>Proyecto cargado</translation>
+        <source>Project folder loaded</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Unpacking project media…</source>
-        <translation>Desempaquetando medios del proyecto…</translation>
+        <source>Detach generated items</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Detach clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exported %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output path is empty</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No recovery file found</source>
@@ -25051,10 +25075,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished">Entrada %1 → Salida %2</translation>
     </message>
     <message>
-        <source>ZIP archive is empty</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Note %1 (ch %2)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -25148,6 +25168,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     </message>
     <message>
         <source>Gyro pitch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ZIP archive is empty</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -25839,18 +25863,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Export video…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Render queue…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Save as…</source>
-        <translation>Guardar como…</translation>
-    </message>
-    <message>
         <source>Save milestone snapshot</source>
         <translation type="unfinished"></translation>
     </message>
@@ -25859,8 +25871,12 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Save with media…</source>
-        <translation>Guardar con medios…</translation>
+        <source>Export video…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Render queue…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Export timeline (.fcpxml / .edl / .otio / .txt)…</source>
@@ -25923,12 +25939,20 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Project properties…</source>
-        <translation>Propiedades del proyecto…</translation>
-    </message>
-    <message>
         <source>Check for missing media…</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as…</source>
+        <translation>Guardar como…</translation>
+    </message>
+    <message>
+        <source>Save with media…</source>
+        <translation>Guardar con medios…</translation>
+    </message>
+    <message>
+        <source>Project properties…</source>
+        <translation>Propiedades del proyecto…</translation>
     </message>
     <message>
         <source>Close project</source>
@@ -26739,30 +26763,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
 <context>
     <name>SearchIndex</name>
     <message>
-        <source>Not available now</source>
-        <translation>No disponible ahora</translation>
-    </message>
-    <message>
-        <source>Export video</source>
-        <translation>Exportar vídeo</translation>
-    </message>
-    <message>
-        <source>Marketplace</source>
-        <translation>Marketplace</translation>
-    </message>
-    <message>
-        <source>Downloads</source>
-        <translation>Descargas</translation>
-    </message>
-    <message>
-        <source>Language…</source>
-        <translation>Idioma…</translation>
-    </message>
-    <message>
-        <source>Video size and layout</source>
-        <translation>Tamaño y diseño del vídeo</translation>
-    </message>
-    <message>
         <source>Ask: “%1”</source>
         <translation type="unfinished"></translation>
     </message>
@@ -26823,8 +26823,36 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Not available now</source>
+        <translation>No disponible ahora</translation>
+    </message>
+    <message>
+        <source>Export video</source>
+        <translation>Exportar vídeo</translation>
+    </message>
+    <message>
+        <source>Marketplace</source>
+        <translation>Marketplace</translation>
+    </message>
+    <message>
+        <source>Downloads</source>
+        <translation>Descargas</translation>
+    </message>
+    <message>
+        <source>Language…</source>
+        <translation>Idioma…</translation>
+    </message>
+    <message>
+        <source>Video size and layout</source>
+        <translation>Tamaño y diseño del vídeo</translation>
+    </message>
+    <message>
         <source>Pre-rendered sections</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Install</source>
+        <translation type="unfinished">Instalar</translation>
     </message>
     <message>
         <source>Crop video</source>
@@ -26905,10 +26933,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Select a video, image, text or shape clip</source>
         <translation>Selecciona un clip de vídeo, imagen, texto o forma</translation>
-    </message>
-    <message>
-        <source>Install</source>
-        <translation type="unfinished">Instalar</translation>
     </message>
 </context>
 <context>
@@ -27206,7 +27230,7 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     </message>
     <message>
         <source>Show about dialog</source>
-        <translation>Mostrar diálogo Acerca de</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Debug info</source>
@@ -28481,7 +28505,7 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     </message>
     <message>
         <source>Not set</source>
-        <translation type="unfinished">No establecido</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>YouTube videos</source>
@@ -28858,18 +28882,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>In this folder…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No folder chosen</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Until the project is saved, recordings go to your Movies folder.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -28891,6 +28903,18 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     </message>
     <message>
         <source>In Drift’s cache</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In this folder…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No folder chosen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -29134,6 +29158,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Lo que mueve la rueda del ratón en la línea de tiempo. Mantén Mayús para la otra dirección; arrastrar con clic central también desplaza.</translation>
     </message>
     <message>
+        <source>Tracks, or time when they fit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Time (left and right)</source>
         <translation>Tiempo (izquierda y derecha)</translation>
     </message>
@@ -29158,6 +29186,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Selecciona el clip bajo el cabezal de reproducción conforme este se mueve.</translation>
     </message>
     <message>
+        <source>Animation</source>
+        <translation type="unfinished">Animación</translation>
+    </message>
+    <message>
         <source>Auto keyframes</source>
         <translation>Fotogramas clave automáticos</translation>
     </message>
@@ -29166,12 +29198,16 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Arrastrar un control deslizante también crea fotogramas clave.</translation>
     </message>
     <message>
-        <source>Tracks, or time when they fit</source>
+        <source>Toolbar</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Animation</source>
-        <translation type="unfinished">Animación</translation>
+        <source>Toolbar layout</source>
+        <translation type="unfinished">Diseño de la barra de herramientas</translation>
+    </message>
+    <message>
+        <source>Choose which actions appear on the toolbar above the timeline and which go in its overflow menu.</source>
+        <translation type="unfinished">Elige qué acciones aparecen en la barra de herramientas sobre la línea de tiempo y cuáles van a su menú adicional.</translation>
     </message>
     <message>
         <source>Defaults</source>
@@ -29212,18 +29248,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Show the audio mixer strip beside the timeline.</source>
         <translation>Muestra la franja del mezclador de audio junto a la línea de tiempo.</translation>
-    </message>
-    <message>
-        <source>Toolbar</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Toolbar layout</source>
-        <translation type="unfinished">Diseño de la barra de herramientas</translation>
-    </message>
-    <message>
-        <source>Choose which actions appear on the toolbar above the timeline and which go in its overflow menu.</source>
-        <translation type="unfinished">Elige qué acciones aparecen en la barra de herramientas sobre la línea de tiempo y cuáles van a su menú adicional.</translation>
     </message>
 </context>
 <context>
@@ -29519,6 +29543,18 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Seed</source>
         <translation>Semilla</translation>
+    </message>
+    <message>
+        <source>Boil</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>frames</source>
+        <translation type="unfinished">fotogramas</translation>
     </message>
     <message>
         <source>Colour</source>
@@ -30183,11 +30219,11 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Buscar formas</translation>
     </message>
     <message>
-        <source>Draw a line or custom shape</source>
+        <source>Draw</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Draw</source>
+        <source>Draw a line or custom shape</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -32006,6 +32042,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Stabilize</source>
         <translation>Estabilizar</translation>
+    </message>
+    <message>
+        <source>Stabilization isn&apos;t available in this build of Drift (its FFmpeg has no vid.stab).</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
@@ -34490,6 +34530,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Desviación del boceto</translation>
     </message>
     <message>
+        <source>Sketch seed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Red</source>
         <translation>Rojo</translation>
     </message>
@@ -34932,6 +34976,10 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Sync by Audio &amp; Start Multicamera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Exit Inline Multicamera Mode (Alt+Shift+C)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -34944,184 +34992,20 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Paste at current time</source>
+        <translation type="unfinished">Pegar en la posición actual</translation>
+    </message>
+    <message>
+        <source>Detach from %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Properties</source>
         <translation>Propiedades</translation>
     </message>
     <message>
         <source>Select multiple</source>
         <translation>Selección múltiple</translation>
-    </message>
-    <message>
-        <source>Detach audio</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Detach all audio tracks</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Unlink video and audio</source>
-        <translation type="unfinished">Desvincular vídeo y audio</translation>
-    </message>
-    <message>
-        <source>Remove all effects</source>
-        <translation type="unfinished">Eliminar todos los efectos</translation>
-    </message>
-    <message>
-        <source>Effects</source>
-        <translation type="unfinished">Efectos</translation>
-    </message>
-    <message>
-        <source>Blur area</source>
-        <translation type="unfinished">Área de desenfoque</translation>
-    </message>
-    <message>
-        <source>Audio</source>
-        <translation type="unfinished">Audio</translation>
-    </message>
-    <message>
-        <source>Auto duck…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Generate captions</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add beat markers: every beat</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add beat markers: every 2 beats</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add beat markers: every bar</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Auto-cut to beat…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remix to duration…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Revert music remix</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Transform</source>
-        <translation type="unfinished">Transformar</translation>
-    </message>
-    <message>
-        <source>Crop on canvas</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Auto reframe…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stabilize…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>More</source>
-        <translation type="unfinished">Más</translation>
-    </message>
-    <message>
-        <source>Split on beats</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Snap clips to beats</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Swap with previous clip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Swap with next clip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open composite</source>
-        <translation>Abrir composición</translation>
-    </message>
-    <message>
-        <source>Flatten composite</source>
-        <translation>Acoplar composición</translation>
-    </message>
-    <message>
-        <source>Dissolve composite</source>
-        <translation>Disolver composición</translation>
-    </message>
-    <message>
-        <source>Make composite</source>
-        <translation>Crear composición</translation>
-    </message>
-    <message>
-        <source>Transform together</source>
-        <translation>Transformar conjuntamente</translation>
-    </message>
-    <message>
-        <source>Add transform layer</source>
-        <translation>Añadir capa de transformación</translation>
-    </message>
-    <message>
-        <source>Select transform layer</source>
-        <translation>Seleccionar capa de transformación</translation>
-    </message>
-    <message>
-        <source>Covers…</source>
-        <translation>Cubre…</translation>
-    </message>
-    <message>
-        <source>Select covered clips</source>
-        <translation>Seleccionar clips cubiertos</translation>
-    </message>
-    <message>
-        <source>Split at current time</source>
-        <translation>Dividir en la posición actual</translation>
-    </message>
-    <message>
-        <source>Separate all audio tracks</source>
-        <translation>Separar todas las pistas de audio</translation>
-    </message>
-    <message>
-        <source>Unlock event (Alt+Shift+L)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Lock event (Alt+Shift+L)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Unmute / Enable event (Alt+Shift+Q)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Sync by Audio &amp; Start Multicamera</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Paste at current time</source>
-        <translation type="unfinished">Pegar en la posición actual</translation>
-    </message>
-    <message>
-        <source>Enable clip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Disable clip</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Detach from %1</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Speed and reverse…</source>
@@ -35136,7 +35020,23 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished">Congelar fotograma</translation>
     </message>
     <message>
+        <source>Separate all audio tracks</source>
+        <translation type="unfinished">Separar todas las pistas de audio</translation>
+    </message>
+    <message>
+        <source>Unmute / Enable event (Alt+Shift+Q)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mute / Disable event (Alt+Shift+Q)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlock event (Alt+Shift+L)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock event (Alt+Shift+L)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -35146,14 +35046,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Subclip added to Media Bin</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stop looping</source>
-        <translation>Detener bucle</translation>
-    </message>
-    <message>
-        <source>Loop</source>
-        <translation>Bucle</translation>
     </message>
     <message>
         <source>Audio Switches</source>
@@ -35232,10 +35124,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Remove silence</source>
-        <translation>Eliminar silencio</translation>
-    </message>
-    <message>
         <source>Standard (-34 dB, 0.5s)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -35264,10 +35152,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sync by audio</source>
-        <translation>Sincronizar por audio</translation>
-    </message>
-    <message>
         <source>Align clips</source>
         <translation type="unfinished"></translation>
     </message>
@@ -35278,22 +35162,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Align, Group, and Mute Camera Scratch Audio</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cancel audio analysis</source>
-        <translation>Cancelar análisis de audio</translation>
-    </message>
-    <message>
-        <source>Convert to mask</source>
-        <translation>Convertir en máscara</translation>
-    </message>
-    <message>
-        <source>Use as mask (nested timeline)</source>
-        <translation>Usar como máscara (línea de tiempo anidada)</translation>
-    </message>
-    <message>
-        <source>Open mask timeline</source>
-        <translation>Abrir línea de tiempo de máscara</translation>
     </message>
     <message>
         <source>Import %1 Container Chapter(s) as Bookmarks</source>
@@ -35324,22 +35192,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Convert to Apple ProRes 422…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Convert to edit-friendly format</source>
-        <translation>Convertir a formato optimizado para edición</translation>
-    </message>
-    <message>
-        <source>Crop…</source>
-        <translation>Recortar…</translation>
-    </message>
-    <message>
-        <source>Enhance video…</source>
-        <translation>Mejorar vídeo…</translation>
-    </message>
-    <message>
         <source>Group</source>
         <translation type="unfinished"></translation>
     </message>
@@ -35365,7 +35217,219 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     </message>
     <message>
         <source>Unlink</source>
-        <translation>Desvincular</translation>
+        <translation type="unfinished">Desvincular</translation>
+    </message>
+    <message>
+        <source>Paste Event Attributes…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply FX Chain Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Media FX…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove velocity envelope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Insert velocity envelope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Detach audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Detach all audio tracks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlink video and audio</source>
+        <translation type="unfinished">Desvincular vídeo y audio</translation>
+    </message>
+    <message>
+        <source>Ripple Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation type="unfinished">Efectos</translation>
+    </message>
+    <message>
+        <source>Blur area</source>
+        <translation type="unfinished">Área de desenfoque</translation>
+    </message>
+    <message>
+        <source>Audio</source>
+        <translation type="unfinished">Audio</translation>
+    </message>
+    <message>
+        <source>Generate captions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add beat markers: every beat</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add beat markers: every 2 beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add beat markers: every bar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto-cut to beat…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remix to duration…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Revert music remix</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform</source>
+        <translation type="unfinished">Transformar</translation>
+    </message>
+    <message>
+        <source>Crop on canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stabilize…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation type="unfinished">Más</translation>
+    </message>
+    <message>
+        <source>Open composite</source>
+        <translation>Abrir composición</translation>
+    </message>
+    <message>
+        <source>Flatten composite</source>
+        <translation>Acoplar composición</translation>
+    </message>
+    <message>
+        <source>Dissolve composite</source>
+        <translation>Disolver composición</translation>
+    </message>
+    <message>
+        <source>Make composite</source>
+        <translation>Crear composición</translation>
+    </message>
+    <message>
+        <source>Transform together</source>
+        <translation>Transformar conjuntamente</translation>
+    </message>
+    <message>
+        <source>Add transform layer</source>
+        <translation>Añadir capa de transformación</translation>
+    </message>
+    <message>
+        <source>Select transform layer</source>
+        <translation>Seleccionar capa de transformación</translation>
+    </message>
+    <message>
+        <source>Covers…</source>
+        <translation>Cubre…</translation>
+    </message>
+    <message>
+        <source>Select covered clips</source>
+        <translation>Seleccionar clips cubiertos</translation>
+    </message>
+    <message>
+        <source>Split at current time</source>
+        <translation>Dividir en la posición actual</translation>
+    </message>
+    <message>
+        <source>Split on beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Snap clips to beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Swap with previous clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Swap with next clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enable clip</source>
+        <translation>Activar clip</translation>
+    </message>
+    <message>
+        <source>Disable clip</source>
+        <translation>Desactivar clip</translation>
+    </message>
+    <message>
+        <source>Stop looping</source>
+        <translation>Detener bucle</translation>
+    </message>
+    <message>
+        <source>Loop</source>
+        <translation>Bucle</translation>
+    </message>
+    <message>
+        <source>Remove silence</source>
+        <translation>Eliminar silencio</translation>
+    </message>
+    <message>
+        <source>Auto duck…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sync by audio</source>
+        <translation>Sincronizar por audio</translation>
+    </message>
+    <message>
+        <source>Cancel audio analysis</source>
+        <translation>Cancelar análisis de audio</translation>
+    </message>
+    <message>
+        <source>Convert to mask</source>
+        <translation>Convertir en máscara</translation>
+    </message>
+    <message>
+        <source>Use as mask (nested timeline)</source>
+        <translation>Usar como máscara (línea de tiempo anidada)</translation>
+    </message>
+    <message>
+        <source>Open mask timeline</source>
+        <translation>Abrir línea de tiempo de máscara</translation>
+    </message>
+    <message>
+        <source>Convert to Apple ProRes 422…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert to edit-friendly format</source>
+        <translation>Convertir a formato optimizado para edición</translation>
+    </message>
+    <message>
+        <source>Crop…</source>
+        <translation>Recortar…</translation>
+    </message>
+    <message>
+        <source>Auto reframe…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enhance video…</source>
+        <translation>Mejorar vídeo…</translation>
     </message>
     <message>
         <source>Link</source>
@@ -35420,36 +35484,20 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Pegar efectos</translation>
     </message>
     <message>
-        <source>Paste Event Attributes…</source>
-        <translation type="unfinished"></translation>
+        <source>Remove all effects</source>
+        <translation type="unfinished">Eliminar todos los efectos</translation>
     </message>
     <message>
         <source>Save effects as preset…</source>
         <translation>Guardar efectos como ajuste predeterminado…</translation>
     </message>
     <message>
-        <source>Apply FX Chain Preset</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Color grade…</source>
         <translation>Corregir color…</translation>
     </message>
     <message>
-        <source>Media FX…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Edit keyframes…</source>
         <translation>Editar fotogramas clave…</translation>
-    </message>
-    <message>
-        <source>Remove velocity envelope</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Insert velocity envelope</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Mask &amp; track…</source>
@@ -35466,10 +35514,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Delete</source>
         <translation>Eliminar</translation>
-    </message>
-    <message>
-        <source>Ripple Delete</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Delete with effects</source>
@@ -35739,10 +35783,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Pegar aquí</translation>
     </message>
     <message>
-        <source>Add bookmark here</source>
-        <translation>Añadir marcador aquí</translation>
-    </message>
-    <message>
         <source>Close gap</source>
         <translation type="unfinished">Cerrar hueco</translation>
     </message>
@@ -35757,18 +35797,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Close all gaps on track</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Select clips on track</source>
-        <translation>Seleccionar clips en la pista</translation>
-    </message>
-    <message>
-        <source>Select clips after here on track</source>
-        <translation>Seleccionar clips a partir de aquí en la pista</translation>
-    </message>
-    <message>
-        <source>Select all clips</source>
-        <translation>Seleccionar todos los clips</translation>
     </message>
     <message>
         <source>Add track</source>
@@ -35805,6 +35833,22 @@ Si la reproducción se corta, prueba con otra opción.</translation>
     <message>
         <source>Delete all empty tracks</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add bookmark here</source>
+        <translation>Añadir marcador aquí</translation>
+    </message>
+    <message>
+        <source>Select clips on track</source>
+        <translation>Seleccionar clips en la pista</translation>
+    </message>
+    <message>
+        <source>Select clips after here on track</source>
+        <translation>Seleccionar clips a partir de aquí en la pista</translation>
+    </message>
+    <message>
+        <source>Select all clips</source>
+        <translation>Seleccionar todos los clips</translation>
     </message>
     <message>
         <source>Rename bookmark</source>
@@ -36120,18 +36164,6 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation>Modo de corte</translation>
     </message>
     <message>
-        <source>Slip mode</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Roll edit mode</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Slide edit mode</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Show audio on separate track</source>
         <translation>Mostrar audio en pista separada</translation>
     </message>
@@ -36160,11 +36192,23 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Slip mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag within clip boundaries to shift media (Alt+drag).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Roll edit mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag a cut edge between touching clips to move the edit point.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Slide edit mode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -36898,38 +36942,6 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation>Contraer carriles secundarios</translation>
     </message>
     <message>
-        <source>Track Folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Expand Folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Collapse Folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Unmute Folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Mute Folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Unsolo Folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Solo Folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remove from Folder</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Unmute track</source>
         <translation>Reactivar audio de pista</translation>
     </message>
@@ -36967,6 +36979,38 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     </message>
     <message>
         <source>Show in clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Expand Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Collapse Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unmute Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mute Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsolo Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Solo Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove from Folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -37473,10 +37517,6 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tap the corners of a flat surface</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 corners · tap Done when you have four</source>
         <translation type="unfinished"></translation>
     </message>
@@ -37527,6 +37567,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Planar</source>
         <translation type="unfinished">Planar</translation>
+    </message>
+    <message>
+        <source>Tap the corners of a flat surface</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Done</source>
@@ -38351,6 +38395,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation>Seleccionar</translation>
     </message>
     <message>
+        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
         <translation>Muévete a una posición temporal, define un valor y haz clic en el rombo para añadir un fotograma clave. Con Fotogramas clave automáticos activado, arrastrar un control deslizante o la vista previa también los crea.</translation>
     </message>
@@ -38389,10 +38437,6 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Rotation Z</source>
         <translation>Rotación Z</translation>
-    </message>
-    <message>
-        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Position</source>
@@ -38707,6 +38751,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
 <context>
     <name>TransitionInspector</name>
     <message>
+        <source>Tap the + on the cut between two clips to add a transition.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Hover the cut between two clips and click + to add a transition.</source>
         <translation>Pasa el cursor sobre el corte entre dos clips y haz clic en + para añadir una transición.</translation>
     </message>
@@ -38723,12 +38771,12 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation>Añadir transición…</translation>
     </message>
     <message>
-        <source>Overlap transition. Drag another kind from Transitions to replace it.</source>
-        <translation>Transición de superposición. Arrastra otro tipo desde Transiciones para reemplazarla.</translation>
-    </message>
-    <message>
         <source>Overlap transition. Tap the type to replace it.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overlap transition. Drag another kind from Transitions to replace it.</source>
+        <translation>Transición de superposición. Arrastra otro tipo desde Transiciones para reemplazarla.</translation>
     </message>
     <message>
         <source>Transition to the next clip. Scrub across the cut to preview it.</source>
@@ -38741,10 +38789,6 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>One side has no media past the cut, so its sound fades through silence instead of crossfading.</source>
         <translation>Uno de los lados no tiene medios más allá del corte, por lo que su sonido se desvanece a través del silencio en lugar de hacer un fundido cruzado.</translation>
-    </message>
-    <message>
-        <source>Tap the + on the cut between two clips to add a transition.</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Type</source>
@@ -39662,23 +39706,11 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
 <context>
     <name>VegasTranscodeDialog</name>
     <message>
-        <source>Convert Media to Apple ProRes 422</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Cancel transcode</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Convert to ProRes 422</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Keep Original Media</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Transcoding to Apple ProRes 422</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert Media to Apple ProRes 422</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -39707,7 +39739,19 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Cancel transcode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep Original Media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Run in background</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert to ProRes 422</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -39940,10 +39984,6 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
 <context>
     <name>Viewport3dPanel</name>
     <message>
-        <source>3D viewport</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Perspective</source>
         <translation>Perspectiva</translation>
     </message>
@@ -39976,7 +40016,7 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
         <translation>Cámara de la escena</translation>
     </message>
     <message>
-        <source>Record: the next play keys the scene camera&apos;s flight, or the selected clip&apos;s stick-driven motion, as one undo step</source>
+        <source>3D viewport</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -40024,6 +40064,10 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
         <translation>Modo vuelo (WASD para mover, Q/E bajar/subir, dirigir hacia el cursor)</translation>
     </message>
     <message>
+        <source>Record: the next play keys the scene camera&apos;s flight, or the selected clip&apos;s stick-driven motion, as one undo step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Look through the scene camera</source>
         <translation>Mirar a través de la cámara de la escena</translation>
     </message>
@@ -40069,6 +40113,10 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
     <message>
         <source>A recording is already in progress</source>
         <translation>Ya hay una grabación en curso</translation>
+    </message>
+    <message>
+        <source>Microphone access is denied. Allow it in system settings to record audio.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Failed to start audio recording</source>

@@ -53,6 +53,12 @@ MediaBinController::MediaBinController(AppController *app, QObject *parent)
             Qt::QueuedConnection);
 }
 
+MediaBinController::~MediaBinController()
+{
+    m_editCancel.storeRelaxed(1);
+    m_workers.waitForDone();
+}
+
 void MediaBinController::setCurrentFolderId(const QString &folderId)
 {
     if (m_currentFolderId == folderId)
@@ -608,7 +614,7 @@ bool MediaBinController::saveAs(int assetIndex, const QUrl &url)
         return false;
     const bool disposable = writeTargetIsDisposable(url);
 
-    (void)QtConcurrent::run([this, sourcePath, destPath, url, contentUri, disposable, name]() {
+    (void)QtConcurrent::run(&m_workers, [this, sourcePath, destPath, url, contentUri, disposable, name]() {
         bool ok = false;
         if (contentUri) {
             constexpr qint64 kChunk = 1024 * 1024;
@@ -812,7 +818,7 @@ bool MediaBinController::renderCopy(int assetIndex, double inSeconds, double out
     m_editIsConversion = false;
     emit editChanged();
 
-    (void)QtConcurrent::run([this, spec, name, folderId]() {
+    (void)QtConcurrent::run(&m_workers, [this, spec, name, folderId]() {
         QString error;
         const bool ok = drift::editMedia(spec, &error, [this](double fraction) {
             if (m_editCancel.loadRelaxed() != 0)
@@ -932,7 +938,7 @@ void MediaBinController::startEditJob(const QString &assetId, const QString &nam
         return;
     }
 
-    (void)QtConcurrent::run([this, spec, assetId]() {
+    (void)QtConcurrent::run(&m_workers, [this, spec, assetId]() {
         QString error;
         const bool ok = drift::editMedia(spec, &error, [this](double fraction) {
             if (m_editCancel.loadRelaxed() != 0)

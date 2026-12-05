@@ -106,8 +106,8 @@ ThemedDialog {
             width: parent.width
             wrapMode: Text.WordWrap
             color: root.previewResult && root.previewResult.ok
-                   ? Theme.c.foreground
-                   : Theme.c.warning
+                   ? Theme.c.themedLabel.foreground
+                   : Theme.c.themedButton.destructiveForeground
             text: {
                 if (!root.previewResult)
                     return ""

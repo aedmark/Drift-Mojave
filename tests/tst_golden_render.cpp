@@ -26,7 +26,8 @@ namespace {
 
 constexpr double kMinPsnrDb = 45.0;
 constexpr int kMaxChannelAbsDiff = 12;
-constexpr int kMaxP99ChannelDiff = 2;
+// Multi-pass float shaders (grade + vignette + sharpen) vary by up to 3 LSBs at p99 between AMD RADV, Mesa llvmpipe, and Apple GPU.
+constexpr int kMaxP99ChannelDiff = 4;
 
 QImage makeSolidImage(int w, int h, const QColor &color)
 {
