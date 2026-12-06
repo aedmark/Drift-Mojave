@@ -2235,6 +2235,9 @@ public:
     Q_INVOKABLE void goToWorkAreaIn();
     Q_INVOKABLE void goToWorkAreaOut();
     Q_INVOKABLE void clearWorkArea();
+    // Ruler/body/handle drags preview locally, then commit both ends together on release so the
+    // project receives one coherent undo step rather than two transient half-ranges.
+    Q_INVOKABLE void setWorkArea(double inSeconds, double outSeconds);
     Q_INVOKABLE void toggleLoopWorkArea();
 
     // Timeline Regions & Batch Render by Regions (Tier 3A)
@@ -2387,6 +2390,9 @@ public:
     // the model still has it at its old position, so those two targets sit right under the
     // pointer at the start of every move.
     Q_INVOKABLE double snapTime(double seconds, const QString &excludeClipId = {}) const;
+    // Scrubbing updates m_playheadUs live, so snapping a playhead must omit that moving value as
+    // a target while retaining clip edges, bookmarks, beats, and work-area endpoints.
+    Q_INVOKABLE double snapPlayheadTime(double seconds) const;
     // Snapping pulls within a fixed on-screen distance, so the timeline reports its zoom here.
     Q_INVOKABLE void setSnapRadius(double pixels, double pxPerSecond);
     Q_INVOKABLE QVariantList waveformPeaks(const QString &path) const;

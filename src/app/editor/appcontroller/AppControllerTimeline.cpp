@@ -721,6 +721,17 @@ void AppController::setSnapToKeyframes(bool enabled)
     emit snapOptionsChanged();
 }
 
+double AppController::snapPlayheadTime(double seconds) const
+{
+    if (!m_snapEnabled)
+        return qMax(0.0, seconds);
+
+    drift::SnapTargets targets;
+    targets.build(m_project, m_playheadUs, extraSnapTargetsCached(), {}, m_snapToEvents, false);
+    return drift::usToSeconds(drift::snapTimeTo(targets, drift::secondsToUs(seconds), true,
+                                                m_snapThresholdUs));
+}
+
 void AppController::setSnapRadius(double pixels, double pxPerSecond)
 {
     if (pixels <= 0.0 || pxPerSecond <= 0.0)

@@ -31,12 +31,13 @@ void setImageClipDurationUs(TimeUs duration)
 
 void SnapTargets::build(const Project &project, TimeUs playheadUs,
                         const QList<TimeUs> &extraTargets, const QString &excludeClipId,
-                        bool includeClipEvents)
+                        bool includeClipEvents, bool includePlayhead)
 {
     sorted.clear();
     sorted.reserve(2 + extraTargets.size() + 2 * project.tracks().size());
     sorted.push_back(0);
-    sorted.push_back(playheadUs);
+    if (includePlayhead)
+        sorted.push_back(playheadUs);
     if (includeClipEvents) {
         for (const Track &track : project.tracks()) {
             for (const Clip &clip : track.clips) {
