@@ -316,6 +316,7 @@ void ClipReader::teardownVideoDecoder()
     m_hwFormatRequest = {};
     m_videoPositioned = false;
     m_lastVideoPtsUs = 0;
+    av_packet_free(&m_pendingVideoPacket);
     m_decodeW = 0;
     m_decodeH = 0;
     m_videoCache.clear();
@@ -1903,6 +1904,7 @@ bool ClipReader::seekVideoStream(drift::TimeUs sourceUs)
     const int64_t targetTs = av_rescale_q(sourceUs, {1, AV_TIME_BASE}, stream->time_base) + startTs;
     // A seek invalidates decoder surfaces held in the cover/peek cursor.
     clearVideoCursor();
+    av_packet_free(&m_pendingVideoPacket);
     if (av_seek_frame(m_fmt, m_videoStream, targetTs, AVSEEK_FLAG_BACKWARD) < 0) {
         if (sourceUs > 0)
             return false;
@@ -2145,7 +2147,10 @@ bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
 
     bool eof = false;
     while (!done) {
-        if (av_read_frame(m_fmt, packet) < 0) {
+        if (m_pendingVideoPacket) {
+            av_packet_move_ref(packet, m_pendingVideoPacket);
+            av_packet_free(&m_pendingVideoPacket);
+        } else if (av_read_frame(m_fmt, packet) < 0) {
             eof = true;
             break;
         }
@@ -2178,8 +2183,14 @@ bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
         // give up the sequential position so the next read seeks instead of decoding from a hole.
         if (sendRc == AVERROR(EAGAIN) && m_mediaCodecActive) {
             receiveFrames();
-            if (!done)
-                sendRc = avcodec_send_packet(m_videoCtx, packet);
+            if (done) {
+                // Routine, not a full queue: the frame this call wanted came out of the drain,
+                // so the packet simply has not had a turn yet.
+                m_pendingVideoPacket = packet;
+                packet = nullptr;
+                break;
+            }
+            sendRc = avcodec_send_packet(m_videoCtx, packet);
             if (sendRc == AVERROR(EAGAIN))
                 droppedPacket = true;
         }
