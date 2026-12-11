@@ -55,7 +55,7 @@ Column {
     }
     function chooseTexture() {
         const url = FileDialogs.openFile(qsTr("Texture Image"),
-                                         [qsTr("Images (*.png *.jpg *.jpeg *.webp)")])
+                                         [FileDialogs.extensionFilter(qsTr("Images (%1)"), ["png", "jpg", "jpeg", "webp"])])
         if (url != "")
             root.setPaint({ "texture": { "path": url.toString().replace(/^file:\/\//, "") } })
     }
