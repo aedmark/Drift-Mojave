@@ -1160,7 +1160,8 @@ void drawReliefGrid(QOpenGLExtraFunctions *gl, const QSize &depthSize)
 }
 
 // Straight alpha → premultiplied, so a mip chain can be averaged without the
-// transparent texels dragging the colour toward black.
+// transparent texels dragging the colour toward black. Fractional bilinear samples need
+// the same premultiplication to preserve coverage at soft edges.
 constexpr const char *kPremultiplyFragShader = R"(#version 330 core
 in vec2 v_texCoord;
 out vec4 fragColor;
@@ -1171,11 +1172,13 @@ void main() {
 }
 )";
 
-// A layer texture is bounded by the canvas, not by the clip's layout rect, so an overlay
-// drawn small minifies by a large factor. GL_LINEAR is a single 2x2 tap: it drops most of
-// the source pixels and aliases. Build a premultiplied mip chain instead and let the draw
-// sample it trilinearly.
-GlTarget mipmappedLayerCopy(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &src)
+struct LayerSampling
+{
+    GlTarget target;
+    bool hasMipmaps = false;
+};
+
+GlTarget premultipliedLayerCopy(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &src)
 {
     GlTarget copy = rt.acquireTarget(src.width, src.height);
     if (!copy.isValid())
@@ -1207,10 +1210,6 @@ GlTarget mipmappedLayerCopy(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTa
         copy.fbo->release();
     }
 
-    gl->glBindTexture(GL_TEXTURE_2D, copy.texture());
-    gl->glGenerateMipmap(GL_TEXTURE_2D);
-    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     return copy;
 }
 
@@ -1288,11 +1287,15 @@ enum class CanvasWrite { Over, Erase, Add };
 // `sharedMask`, when given, holds the composed coverage across calls: an empty one is filled by the
 // first draw and reused by the next, so the caller owns it and must release it. The mask view's
 // second pass uses this to avoid folding and blurring the same mask twice.
+//
+// `sharedSampling` reuses the premultiplied texture and mip levels across motion blur samples.
+// The caller releases it with the texture's filter put back to GL_LINEAR, as the pool expects.
 void drawLayerOnCanvas(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &canvas,
                        const GlTarget &layerTarget, const GpuLayer &layer, drift::BlendMode blend,
                        const QSize &canvasSize, const OcclusionDraw *occlusion = nullptr,
                        CanvasWrite write = CanvasWrite::Over, GLuint layerDepth = 0,
-                       ViewPass viewPass = ViewPass::None, GlTarget *sharedMask = nullptr);
+                       ViewPass viewPass = ViewPass::None, GlTarget *sharedMask = nullptr,
+                       LayerSampling *sharedSampling = nullptr);
 
 // Where a media mask's pixels land inside the coverage target. The mask's rect is normalized to
 // the clip frame; the fit mode then decides what happens when the media's aspect differs from it.
@@ -1637,7 +1640,7 @@ QSizeF drawnLayerSize(const GpuLayer &layer, const QSize &canvasSize, bool exact
 void drawLayerOnCanvas(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &canvas,
                        const GlTarget &layerTarget, const GpuLayer &layer, drift::BlendMode blend,
                        const QSize &canvasSize, const OcclusionDraw *occlusion, CanvasWrite write,
-                       GLuint layerDepth, ViewPass viewPass, GlTarget *sharedMask)
+                       GLuint layerDepth, ViewPass viewPass, GlTarget *sharedMask, LayerSampling *sharedSampling)
 {
     if (!layerTarget.isValid() || layer.rect.width() < 0.5 || layer.rect.height() < 0.5)
         return;
@@ -1692,20 +1695,34 @@ void drawLayerOnCanvas(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &canva
     if (viewPass == ViewPass::Removed)
         maskInvert = 1.f - maskInvert;
 
-    // Only worth it when the quad is actually smaller than the texture; at ~1:1 the
-    // single bilinear tap is already exact and the copy would be pure cost.
     const QSizeF drawnSize = drawnLayerSize(layer, canvasSize);
     const bool minifies = layerTarget.width > drawnSize.width() * 1.05
                           || layerTarget.height > drawnSize.height() * 1.05;
-    GlTarget mipTarget = minifies ? mipmappedLayerCopy(rt, gl, layerTarget) : GlTarget{};
-    const GLuint layerTex = mipTarget.isValid() ? mipTarget.texture() : layerTarget.texture();
-    const float layerPremul = mipTarget.isValid() || layerTarget.premultiplied ? 1.f : 0.f;
+    const auto fractional = [](double value) { return qAbs(value - std::round(value)) > 1e-6; };
+    const bool resamples = layer.hasParent || layer.pose3d.isActive() || layer.viewActive
+                           || !qFuzzyIsNull(layer.rotation)
+                           || qAbs(layerTarget.width - drawnSize.width()) > 1e-6
+                           || qAbs(layerTarget.height - drawnSize.height()) > 1e-6
+                           || fractional(layer.rect.x()) || fractional(layer.rect.y());
+    LayerSampling localSampling;
+    LayerSampling &sampling = sharedSampling ? *sharedSampling : localSampling;
+    // Filtering straight RGBA before multiplying by alpha darkens edges. Native-size,
+    // pixel-aligned layers and already premultiplied layers need no copy for bilinear sampling.
+    if ((minifies || (resamples && !layerTarget.premultiplied)) && !sampling.target.isValid())
+        sampling.target = premultipliedLayerCopy(rt, gl, layerTarget);
+    const GLuint layerTex = sampling.target.isValid() ? sampling.target.texture() : layerTarget.texture();
+    const float layerPremul = sampling.target.isValid() || layerTarget.premultiplied ? 1.f : 0.f;
 
-    // Targets are pooled and the filter lives on the texture, so another pass's NEAREST or a
-    // previous mip chain would otherwise decide how this layer is resampled.
+    gl->glActiveTexture(GL_TEXTURE0);
     gl->glBindTexture(GL_TEXTURE_2D, layerTex);
+    // One bilinear tap aliases when a layer shrinks. Motion blur may cross the mip threshold
+    // between poses, so generate levels on the first minified draw and reuse them afterward.
+    if (minifies && sampling.target.isValid() && !sampling.hasMipmaps) {
+        gl->glGenerateMipmap(GL_TEXTURE_2D);
+        sampling.hasMipmaps = true;
+    }
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
-                        mipTarget.isValid() ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+                        minifies && sampling.hasMipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
     // Targets are pooled by size: hand this one back with the default filter or the next
@@ -1724,7 +1741,7 @@ void drawLayerOnCanvas(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &canva
             gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
             rt.releaseTarget(std::move(target));
         }
-    } mipGuard{rt, gl, mipTarget};
+    } mipGuard{rt, gl, localSampling.target};
 
     if (isFixedFunctionBlend(blend)) {
         const bool ownDepth = layerDepth && layer.depthOcclude && canvas.hasDepth
@@ -1930,7 +1947,42 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
                                        canvasSize);
         whole.masks.clear();
         whole.maskMedia.clear();
+<<<<<<< HEAD
         drawLayerOnCanvas(rt, gl, isolated, source, whole, drift::BlendMode::Normal, canvasSize);
+=======
+    }
+    const GpuLayer &base = canvasMask ? whole : drawn;
+    if (blurred) {
+        const GpuMotionPath &path = *layer.motion;
+        // Each draw adds its share rounded to 1/255 in an 8-bit target, so without half floats
+        // fewer, evenly spread samples keep the rounding from banding the sum.
+        const int count = floatSum ? path.count : qMin(path.count, 8);
+        GpuLayer posed = base;
+        GlTarget mask;
+        LayerSampling sampling;
+        for (int k = 0; k < count; ++k) {
+            const GpuMotionSample &sample =
+                path.samples[size_t(count == path.count ? k : int((k + 0.5) * path.count / count))];
+            posed.rect = pad.isNull() ? sample.rect : paddedRect(sample.rect, source, pad);
+            posed.rotation = sample.rotation;
+            posed.pose3d = sample.pose3d;
+            posed.parent = sample.parent;
+            posed.hasParent = sample.hasParent;
+            posed.viewProj = sample.viewProj;
+            posed.viewActive = sample.viewActive;
+            posed.opacity = sample.opacity / count;
+            drawLayerOnCanvas(rt, gl, isolated, source, posed, drift::BlendMode::Normal, canvasSize, nullptr,
+                              CanvasWrite::Add, 0u, ViewPass::None, &mask, &sampling);
+        }
+        if (mask.isValid())
+            rt.releaseTarget(std::move(mask));
+        if (sampling.target.isValid()) {
+            gl->glBindTexture(GL_TEXTURE_2D, sampling.target.texture());
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            rt.releaseTarget(std::move(sampling.target));
+        }
+>>>>>>> 93ca21c7 (fix(compositor): premultiply fractional layer sampling)
     } else {
         drawLayerOnCanvas(rt, gl, isolated, source, drawn, drift::BlendMode::Normal, canvasSize);
     }
