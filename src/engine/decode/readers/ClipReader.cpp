@@ -2177,28 +2177,28 @@ bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
         }
 
         int sendRc = avcodec_send_packet(m_videoCtx, packet);
-        // MediaCodec's input queue is finite, so EAGAIN here is routine rather than the
-        // cannot-happen it is for a software decoder — and dropping the packet would corrupt
-        // every frame up to the next keyframe. Drain, resend, and if it still will not fit,
-        // give up the sequential position so the next read seeks instead of decoding from a hole.
-        if (sendRc == AVERROR(EAGAIN) && m_mediaCodecActive) {
+        // Receive can stop at the requested frame with more output still queued.
+        // EAGAIN means the decoder did not accept this packet. Dropping it can
+        // corrupt every frame that references it, including in software decoders.
+        if (sendRc == AVERROR(EAGAIN)) {
             receiveFrames();
             if (done) {
-                // Routine, not a full queue: the frame this call wanted came out of the drain,
-                // so the packet simply has not had a turn yet.
-                m_pendingVideoPacket = packet;
-                packet = nullptr;
+                if (!sawHwFailure) {
+                    m_pendingVideoPacket = packet;
+                    packet = nullptr;
+                }
                 break;
             }
             sendRc = avcodec_send_packet(m_videoCtx, packet);
-            if (sendRc == AVERROR(EAGAIN))
+            if (sendRc == AVERROR(EAGAIN)) {
+                // A stalled decoder made no room after draining. Re-seek on
+                // the next read instead of feeding it packets after a hole.
                 droppedPacket = true;
+                break;
+            }
         }
         av_packet_unref(packet);
-        if (sendRc == AVERROR(EAGAIN)) {
-            // Decoder is full; drain below then retry is handled by the next read.
-            // Fall through to receive.
-        } else if (sendRc < 0) {
+        if (sendRc < 0) {
             markHwFailure(QStringLiteral("sending a packet failed: %1").arg(avErrorText(sendRc)));
             continue;
         }
