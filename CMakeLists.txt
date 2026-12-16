@@ -1364,6 +1364,7 @@ endif()
 
 add_library(driftsurfaces STATIC
     src/app/surfaces/ControlSurfaceManager.h
+    src/app/surfaces/SurfaceGadgets.h
     src/app/surfaces/ControlSurfaceManager.cpp
     src/app/surfaces/FaderScale.h
     src/app/surfaces/SurfaceTargets.h
@@ -1410,8 +1411,10 @@ endif()
 add_library(driftapp STATIC)
 target_include_directories(driftapp PUBLIC src)
 # qmltyperegistrar reads the metatypes of linked libraries for the QML_FOREIGN wrappers in
-# src/app/QmlForeignTypes.h.
+# src/app/QmlForeignTypes.h, src/app/QmlValueTypes.h and src/ui/qmltypes/CoreValueTypes.h.
+qt_extract_metatypes(driftcore)
 qt_extract_metatypes(driftsurfaces)
+qt_extract_metatypes(driftengine)
 qt_extract_metatypes(driftapp)
 target_link_libraries(driftapp PUBLIC
     Qt6::Quick
@@ -1478,6 +1481,7 @@ qt_add_executable(drift
     src/app/jobs/vision/SegmentationPlan.h
     src/app/mcp/McpDetail.h
     src/app/editor/AppControllerDetail.h
+    src/app/editor/MaskView.h
     src/app/editor/EditorState.h
     src/app/editor/LayoutStore.h
     src/app/editor/LayoutStore.cpp
@@ -1486,6 +1490,7 @@ qt_add_executable(drift
     src/app/editor/SearchIndex.h
     src/app/editor/SearchIndex.cpp
     src/app/platform/FileDialogs.h
+    src/app/platform/LaunchIntent.h
     src/app/platform/FileDialogs.cpp
     src/app/platform/CrashHandler.h
     src/app/crash/CrashBundle.h
@@ -1581,6 +1586,8 @@ target_sources(driftapp PRIVATE
     src/app/online/CloudProviders.cpp
     src/app/online/marketplace/MarketplaceManifest.h
     src/app/online/marketplace/MarketplaceManifest.cpp
+    src/app/online/marketplace/MarketItem.h
+    src/app/online/marketplace/MarketItem.cpp
     src/app/online/marketplace/MarketInstall.h
     src/app/online/marketplace/MarketInstall.cpp
     src/app/online/marketplace/StockInstaller.h
@@ -1596,7 +1603,16 @@ target_sources(driftapp PRIVATE
     src/app/online/assets/SfxLibrary.h
     src/app/online/assets/SfxLibrary.cpp
     src/app/editor/AppController.h
+    src/app/editor/GuideViews.h
+    src/app/editor/EffectCatalogViews.h
+    src/app/editor/EffectViews.h
+    src/app/editor/TimelineViews.h
+    src/app/editor/AssetDropViews.h
+    src/app/editor/WaveformChannelPeaks.h
     src/app/editor/AppController.cpp
+    src/app/editor/TextCatalogViews.h
+    src/app/editor/TextStyleViews.h
+    src/app/editor/CameraState.h
     src/app/editor/appcontroller/AppControllerInternal.h
     src/app/editor/appcontroller/AppControllerClipModel.cpp
     src/app/editor/appcontroller/AppControllerInternal.cpp
@@ -1622,10 +1638,13 @@ target_sources(driftapp PRIVATE
     src/app/editor/appcontroller/AppControllerProject.cpp
     src/app/editor/appcontroller/AppControllerTextLayers.cpp
     src/app/mcp/AgentImageLog.h
+    src/app/mcp/ToolLogEntry.h
+    src/app/mcp/AudioResultViews.h
     src/app/mcp/AgentImageLog.cpp
     src/app/mcp/McpController.h
     src/app/mcp/McpController.cpp
     src/app/editor/PreferencesController.h
+    src/app/editor/LoudnessOutcome.h
     src/app/editor/PreferencesController.cpp
     src/app/GraphicsApiChoice.h
     src/app/GraphicsApiChoice.cpp
@@ -1643,6 +1662,8 @@ target_sources(driftapp PRIVATE
     src/app/editor/sessions/CurveEditorController.cpp
     src/app/editor/sessions/KeyframeController.h
     src/app/editor/sessions/KeyframeController.cpp
+    src/app/editor/sessions/KeyframePointView.h
+    src/app/editor/sessions/KeyframeViews.h
     src/app/editor/sessions/KeyframeRows.h
     src/app/editor/sessions/KeyframeRows.cpp
     src/app/editor/sessions/KeyframeRowsModel.h
@@ -1680,17 +1701,20 @@ target_sources(driftapp PRIVATE
     src/app/jobs/vision/SegmentationController.cpp
     src/app/jobs/vision/SceneDetectController.h
     src/app/jobs/vision/SceneDetectController.cpp
+    src/app/jobs/vision/SceneValues.h
     src/app/jobs/vision/DepthController.h
     src/app/jobs/vision/DepthController.cpp
     src/app/jobs/render/BakeController.h
     src/app/jobs/render/BakeController.cpp
     src/app/jobs/render/BakeFingerprint.h
+    src/app/jobs/render/BakeValues.h
     src/app/jobs/render/BakeFingerprint.cpp
     src/app/jobs/capture/CaptureController.h
     src/app/jobs/capture/CaptureController.cpp
     src/app/jobs/audio/DenoiseController.h
     src/app/jobs/audio/DenoiseController.cpp
     src/app/jobs/audio/AudioAlignController.h
+    src/app/jobs/audio/DuckValues.h
     src/app/jobs/audio/AudioAlignController.cpp
     src/app/jobs/vision/RestoreController.h
     src/app/jobs/vision/RestoreController.cpp
@@ -1700,6 +1724,7 @@ target_sources(driftapp PRIVATE
     src/app/jobs/vision/StabilizeController.cpp
     src/app/jobs/vision/TrackingController.h
     src/app/jobs/vision/TrackingController.cpp
+    src/app/jobs/vision/TrackingValues.h
     src/app/jobs/vision/TrackerListModel.h
     src/app/jobs/vision/TrackerListModel.cpp
     src/app/bin/MediaBinController.h
@@ -1712,6 +1737,9 @@ target_sources(driftapp PRIVATE
     src/app/jobs/audio/VoiceLibrary.cpp
     src/app/bin/AssetLibrary.h
     src/app/bin/AssetLibrary.cpp
+    src/app/bin/AssetView.h
+    src/app/bin/ImageSequenceView.h
+    src/app/bin/MediaBinHealth.h
     src/app/bin/BinFolderListModel.h
     src/app/bin/BinFolderListModel.cpp
     src/app/editor/TimelineClipsModel.h
@@ -1734,6 +1762,7 @@ target_sources(driftapp PRIVATE
     src/playback/stats/PerfLog.cpp
     src/ui/preview/Outliner3dModel.h
     src/ui/preview/Outliner3dModel.cpp
+    src/ui/preview/PreviewBox.h
     src/ui/preview/PreviewController.h
     src/ui/preview/PreviewController.cpp
     src/ui/timeline/ClipThumbnailStore.h
@@ -1780,6 +1809,16 @@ target_sources(driftapp PRIVATE
     src/app/mcp/tools/McpDispatcher.h
     src/app/mcp/tools/McpDispatcher.cpp
     src/app/mcp/tools/McpDispatcherExtended.cpp
+    src/app/mcp/GadgetJson.h
+    src/app/mcp/GadgetJson.cpp
+    src/app/qmldata/KeyValueEntry.h
+    src/app/qmldata/EasingViews.h
+    src/app/qmldata/KeyframePropDef.h
+    src/app/editor/CatalogViews.h
+    src/app/editor/GraphicClipViews.h
+    src/app/editor/ClipRefView.h
+    src/app/editor/ExportGadgets.h
+    src/app/editor/AudioDeviceGadgets.h
     src/app/forge/PackageInstaller.h
     src/app/forge/PackageInstaller.cpp
     src/app/forge/ForgeDraft.h
@@ -2136,14 +2175,42 @@ else()
     set(_drift_qml_cachegen_args NO_CACHEGEN)
 endif()
 
+# Typed theme tokens, written by scripts/gen-theme-tokens.py. The test targets that compile
+# ThemeManager.cpp need them too. The component groups are split so they compile in parallel.
+set(DRIFT_THEME_TOKEN_SOURCES
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeTokens.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeTokens.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponents.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponents.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups0.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups0.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups1.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups1.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups2.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups2.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups3.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups3.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups4.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups4.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups5.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups5.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups6.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups6.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups7.h
+    ${CMAKE_SOURCE_DIR}/src/ui/theme/ThemeComponentGroups7.cpp
+)
+
 qt_add_qml_module(drift
     URI Drift
     VERSION 1.0
     ${_drift_qml_cachegen_args}
     SOURCES
         src/app/QmlForeignTypes.h
+        src/app/QmlValueTypes.h
+        src/ui/qmltypes/CoreValueTypes.h
         src/ui/theme/ThemeManager.h
         src/ui/theme/ThemeManager.cpp
+        ${DRIFT_THEME_TOKEN_SOURCES}
         src/ui/theme/backdrop/WindowBackdrop.h
         src/ui/theme/backdrop/WindowBackdrop.cpp
         src/ui/nodes/NodeGridItem.h
@@ -2154,6 +2221,7 @@ qt_add_qml_module(drift
         src/ui/nodes/EdgeListModel.cpp
         src/ui/nodes/NodeGraphController.h
         src/ui/nodes/NodeGraphController.cpp
+        src/app/forge/ForgeViews.h
         src/app/forge/ForgeGraphMapping.h
         src/app/forge/ForgeGraphMapping.cpp
         src/app/forge/ForgeController.h
@@ -2826,6 +2894,8 @@ qt_add_qml_module(drift
         src/qml/components/controls/ThemedLabel.qml
         src/qml/components/controls/ThemedDialog.qml
         src/qml/components/shell/ToolWindow.qml
+        src/qml/components/shell/AppWindow.qml
+        src/qml/components/shell/EditorWindow.qml
         src/qml/components/shell/LazyLoader.qml
         src/qml/components/android/AndroidLifecycle.qml
         src/qml/components/dialogs/AccelerationFailedDialog.qml
@@ -3207,6 +3277,13 @@ qt_add_qml_module(drift
         ${DRIFT_LUCIDE_ICONS}
 )
 
+# qmlcachegen 6.12.0 segfaults in its AOT lookup validation (QQmlJSLookupSignaturesRecorder::cantDesync)
+# when a function reads a FINAL QVariantMap property into a local and tests `!x || !x.field`. The
+# validation code is new in 6.12 and the flag does not exist before it, so this keeps 6.11's output.
+if(Qt6Qml_VERSION VERSION_GREATER_EQUAL 6.12)
+    set_property(TARGET drift APPEND PROPERTY QT_QMLCACHEGEN_ARGUMENTS --no-aot-validation)
+endif()
+
 if(DRIFT_QML_PREVIEWS AND NOT ANDROID AND NOT EMSCRIPTEN)
     file(GLOB_RECURSE DRIFT_QML_PREVIEW_FIXTURES CONFIGURE_DEPENDS
         RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" src/qml/*_Preview.qml)
@@ -3346,7 +3423,7 @@ endif()
 target_include_directories(drift PRIVATE src)
 # qmltyperegistrar emits bare-basename includes (<ThemeManager.h>) for the qml module's headers.
 target_include_directories(drift PRIVATE src/app src/app/editor/sessions src/app/online/marketplace
-    src/ui/color src/ui/keyframes src/ui/nodes src/ui/preview src/ui/theme src/ui/theme/backdrop)
+    src/ui/color src/ui/keyframes src/ui/nodes src/ui/preview src/ui/qmltypes src/ui/theme src/ui/theme/backdrop)
 if(DRIFT_BACKDROP_PLATFORM_LIBS)
     target_link_libraries(drift PRIVATE ${DRIFT_BACKDROP_PLATFORM_LIBS})
 endif()

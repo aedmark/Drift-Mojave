@@ -54,7 +54,7 @@ Column {
         tooltip: qsTr("Pick a platform template (YouTube, Instagram, TikTok, …) and quality")
         enabled: !EditorState.preview.canvasCropMode
         onClicked: {
-            if (ShellBridge.main && ShellBridge.main.openLayoutChooser)
+            if (ShellBridge.main)
                 ShellBridge.main.openLayoutChooser()
             root.layoutChooserOpened()
         }

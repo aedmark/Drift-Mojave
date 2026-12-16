@@ -12,8 +12,8 @@ Rectangle {
     border.width: Theme.c.scenesShotRow.borderWidth
     border.color: rowMouse.containsMouse ? Theme.c.scenesShotRow.borderHover : "transparent"
 
-    required property var modelData
-    readonly property bool isSelected: modelData.selected !== false
+    required property sceneRow modelData
+    readonly property bool isSelected: modelData.selected
 
     MouseArea {
         id: rowMouse

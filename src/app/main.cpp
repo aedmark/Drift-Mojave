@@ -1072,7 +1072,6 @@ int main(int argc, char *argv[])
         QStringList forwarded = {args.constFirst()};
         for (int i = 1; i < args.size(); ++i) {
             const QString &arg = args.at(i);
-            const QUrl url(arg);
             forwarded.append(arg);
         }
         editorState.projectFile()->queueExternalProject(ProjectFileController::startupProjectUrlFromArguments(forwarded));

@@ -58,9 +58,7 @@ void SceneDetectController::seekTo(int sceneIndex)
             if (clip.id != m_sceneClipId)
                 continue;
 
-            const QVariantMap scene = m_scenes.at(sceneIndex).toMap();
-            const drift::TimeUs sourceUs =
-                drift::secondsToUs(scene.value(QStringLiteral("sourceStart")).toDouble());
+            const drift::TimeUs sourceUs = drift::secondsToUs(m_scenes.at(sceneIndex).sourceStart);
             // Scenes are in source time. Speed and reverse mean the clip's own mapping is the
             // only thing that knows where that lands on the timeline.
             const drift::TimeUs span = clip.sourceSpanUs();
@@ -83,13 +81,7 @@ void SceneDetectController::applySceneAnalysis(const drift::SceneAnalysis &analy
                                                const QString &clipId, const QString &clipPath,
                                                int rotationCorrection)
 {
-    QVariantList rows = sceneRowsFromAnalysis(analysis);
-    for (QVariant &v : rows) {
-        QVariantMap map = v.toMap();
-        map.insert(QStringLiteral("selected"), true);
-        v = map;
-    }
-    m_scenes = rows;
+    m_scenes = sceneRowsFromAnalysis(analysis);
     m_sceneClipId = clipId;
     m_sceneClipPath = clipPath;
     m_sceneClipRotationCorrection = rotationCorrection;
@@ -478,58 +470,50 @@ const drift::Clip *findAnalyzedClip(const drift::Project &project, const QString
     return nullptr;
 }
 
-void updateSceneRowTimings(QVariantMap &row, double startSec, double endSec)
+void updateSceneRowTimings(drift::SceneRow &row, double startSec, double endSec)
 {
-    row.insert(QStringLiteral("sourceStart"), startSec);
-    row.insert(QStringLiteral("sourceEnd"), endSec);
-    row.insert(QStringLiteral("duration"), qMax(0.0, endSec - startSec));
-    const QVariant thumbVar = row.value(QStringLiteral("thumbnailSeconds"));
-    const double thumb = qBound(startSec, thumbVar.isValid() ? thumbVar.toDouble() : startSec, endSec);
-    row.insert(QStringLiteral("thumbnailSeconds"), thumb);
+    row.sourceStart = startSec;
+    row.sourceEnd = endSec;
+    row.duration = qMax(0.0, endSec - startSec);
+    row.thumbnailSeconds = qBound(startSec, row.thumbnailSeconds, endSec);
 }
 
-bool setSceneBoundaryImpl(QVariantList &scenes, const drift::Clip *clip, int sceneIndex,
+bool setSceneBoundaryImpl(QList<drift::SceneRow> &scenes, const drift::Clip *clip, int sceneIndex,
                           bool adjustEnd, double newSrcSec)
 {
     if (sceneIndex < 0 || sceneIndex >= scenes.size())
         return false;
 
     constexpr double kMinShotSec = 0.05;
-    QVariantMap cur = scenes.at(sceneIndex).toMap();
+    drift::SceneRow &cur = scenes[sceneIndex];
     const double clipMin = clip ? drift::usToSeconds(clip->srcIn) : 0.0;
-    const double clipMax = clip ? drift::usToSeconds(clip->srcOut) : std::max(cur.value(QStringLiteral("sourceEnd")).toDouble(), newSrcSec + 1.0);
+    const double clipMax = clip ? drift::usToSeconds(clip->srcOut) : std::max(cur.sourceEnd, newSrcSec + 1.0);
 
     if (adjustEnd) {
-        const double curStart = cur.value(QStringLiteral("sourceStart")).toDouble();
+        const double curStart = cur.sourceStart;
         if (sceneIndex + 1 < scenes.size()) {
-            QVariantMap next = scenes.at(sceneIndex + 1).toMap();
-            const double nextEnd = next.value(QStringLiteral("sourceEnd")).toDouble();
+            drift::SceneRow &next = scenes[sceneIndex + 1];
+            const double nextEnd = next.sourceEnd;
             const double clamped = qBound(curStart + kMinShotSec, newSrcSec, nextEnd - kMinShotSec);
             updateSceneRowTimings(cur, curStart, clamped);
             updateSceneRowTimings(next, clamped, nextEnd);
-            scenes[sceneIndex] = cur;
-            scenes[sceneIndex + 1] = next;
         } else {
             const double clamped = qBound(curStart + kMinShotSec, newSrcSec, qMax(curStart + kMinShotSec, clipMax));
             updateSceneRowTimings(cur, curStart, clamped);
-            scenes[sceneIndex] = cur;
         }
         return true;
     }
 
-    const double curEnd = cur.value(QStringLiteral("sourceEnd")).toDouble();
+    const double curEnd = cur.sourceEnd;
     if (sceneIndex > 0) {
-        QVariantMap prev = scenes.at(sceneIndex - 1).toMap();
-        const double prevStart = prev.value(QStringLiteral("sourceStart")).toDouble();
+        drift::SceneRow &prev = scenes[sceneIndex - 1];
+        const double prevStart = prev.sourceStart;
         const double clamped = qBound(prevStart + kMinShotSec, newSrcSec, curEnd - kMinShotSec);
         updateSceneRowTimings(prev, prevStart, clamped);
         updateSceneRowTimings(cur, clamped, curEnd);
-        scenes[sceneIndex - 1] = prev;
-        scenes[sceneIndex] = cur;
     } else {
         const double clamped = qBound(qMin(clipMin, curEnd - kMinShotSec), newSrcSec, curEnd - kMinShotSec);
         updateSceneRowTimings(cur, clamped, curEnd);
-        scenes[sceneIndex] = cur;
     }
     return true;
 }
@@ -540,8 +524,8 @@ bool SceneDetectController::nudgeSceneBoundary(int sceneIndex, bool adjustEnd, d
 {
     if (sceneIndex < 0 || sceneIndex >= m_scenes.size() || qFuzzyIsNull(deltaSeconds))
         return false;
-    const QVariantMap cur = m_scenes.at(sceneIndex).toMap();
-    const double currentVal = cur.value(adjustEnd ? QStringLiteral("sourceEnd") : QStringLiteral("sourceStart")).toDouble();
+    const drift::SceneRow &cur = m_scenes.at(sceneIndex);
+    const double currentVal = adjustEnd ? cur.sourceEnd : cur.sourceStart;
     const drift::Clip *clip = findAnalyzedClip(m_app->m_project, m_sceneClipId);
     if (!setSceneBoundaryImpl(m_scenes, clip, sceneIndex, adjustEnd, currentVal + deltaSeconds))
         return false;
@@ -567,29 +551,22 @@ bool SceneDetectController::mergeSceneWithNext(int sceneIndex)
 {
     if (sceneIndex < 0 || sceneIndex + 1 >= m_scenes.size())
         return false;
-    QVariantMap cur = m_scenes.at(sceneIndex).toMap();
-    const QVariantMap next = m_scenes.at(sceneIndex + 1).toMap();
-    const double startSec = cur.value(QStringLiteral("sourceStart")).toDouble();
-    const double endSec = next.value(QStringLiteral("sourceEnd")).toDouble();
+    drift::SceneRow cur = m_scenes.at(sceneIndex);
+    const drift::SceneRow &next = m_scenes.at(sceneIndex + 1);
+    const double startSec = cur.sourceStart;
+    const double endSec = next.sourceEnd;
     updateSceneRowTimings(cur, startSec, qMax(startSec, endSec));
 
-    QStringList mergedLabels = cur.value(QStringLiteral("labels")).toStringList();
-    for (const QString &lbl : next.value(QStringLiteral("labels")).toStringList()) {
-        if (!mergedLabels.contains(lbl, Qt::CaseInsensitive))
-            mergedLabels.append(lbl);
+    for (const QString &lbl : next.labels) {
+        if (!cur.labels.contains(lbl, Qt::CaseInsensitive))
+            cur.labels.append(lbl);
     }
-    cur.insert(QStringLiteral("labels"), mergedLabels);
-    cur.insert(QStringLiteral("selected"),
-               cur.value(QStringLiteral("selected"), true).toBool()
-                   || next.value(QStringLiteral("selected"), true).toBool());
+    cur.selected = cur.selected || next.selected;
 
-    m_scenes[sceneIndex] = cur;
+    m_scenes[sceneIndex] = std::move(cur);
     m_scenes.removeAt(sceneIndex + 1);
-    for (int i = 0; i < m_scenes.size(); ++i) {
-        QVariantMap row = m_scenes.at(i).toMap();
-        row.insert(QStringLiteral("index"), i);
-        m_scenes[i] = row;
-    }
+    for (int i = 0; i < m_scenes.size(); ++i)
+        m_scenes[i].index = i;
     emit listChanged();
     return true;
 }
@@ -598,9 +575,7 @@ bool SceneDetectController::toggleSceneSelected(int sceneIndex)
 {
     if (sceneIndex < 0 || sceneIndex >= m_scenes.size())
         return false;
-    QVariantMap row = m_scenes.at(sceneIndex).toMap();
-    row.insert(QStringLiteral("selected"), !row.value(QStringLiteral("selected"), true).toBool());
-    m_scenes[sceneIndex] = row;
+    m_scenes[sceneIndex].selected = !m_scenes[sceneIndex].selected;
     emit listChanged();
     return true;
 }
@@ -609,19 +584,16 @@ void SceneDetectController::selectAllScenes(bool selected)
 {
     if (m_scenes.isEmpty())
         return;
-    for (int i = 0; i < m_scenes.size(); ++i) {
-        QVariantMap row = m_scenes.at(i).toMap();
-        row.insert(QStringLiteral("selected"), selected);
-        m_scenes[i] = row;
-    }
+    for (drift::SceneRow &row : m_scenes)
+        row.selected = selected;
     emit listChanged();
 }
 
 int SceneDetectController::selectedSceneCount() const
 {
     int count = 0;
-    for (const QVariant &v : m_scenes) {
-        if (v.toMap().value(QStringLiteral("selected"), true).toBool())
+    for (const drift::SceneRow &row : m_scenes) {
+        if (row.selected)
             ++count;
     }
     return count;
@@ -645,21 +617,20 @@ QList<drift::Region> SceneDetectController::timelineSlices(const QVariantList &s
     }
 
     for (int i = 0; i < m_scenes.size(); ++i) {
-        const QVariantMap row = m_scenes.at(i).toMap();
+        const drift::SceneRow &row = m_scenes.at(i);
         if (!filterIdx.isEmpty()) {
             if (!filterIdx.contains(i))
                 continue;
-        } else if (!row.value(QStringLiteral("selected"), true).toBool()) {
+        } else if (!row.selected) {
             continue;
         }
-        const double tlA = sourceToTimeline(*clip, row.value(QStringLiteral("sourceStart")).toDouble());
-        const double tlB = sourceToTimeline(*clip, row.value(QStringLiteral("sourceEnd")).toDouble());
+        const double tlA = sourceToTimeline(*clip, row.sourceStart);
+        const double tlB = sourceToTimeline(*clip, row.sourceEnd);
         const drift::TimeUs sUs = drift::secondsToUs(qMin(tlA, tlB));
         const drift::TimeUs eUs = drift::secondsToUs(qMax(tlA, tlB));
         if (eUs <= sUs + 10'000)
             continue;
-        const QStringList labels = row.value(QStringLiteral("labels")).toStringList();
-        const QString suffix = labels.isEmpty() ? QString() : QStringLiteral(" - %1").arg(labels.first());
+        const QString suffix = row.labels.isEmpty() ? QString() : QStringLiteral(" - %1").arg(row.labels.first());
         drift::Region reg;
         reg.id = QStringLiteral("scene_%1").arg(i + 1);
         reg.startUs = sUs;
@@ -670,13 +641,13 @@ QList<drift::Region> SceneDetectController::timelineSlices(const QVariantList &s
     return out;
 }
 
-bool SceneDetectController::sceneMatches(const QVariantMap &scene, const QString &label, double minScore)
+bool SceneDetectController::sceneMatches(const drift::SceneRow &scene, const QString &label, double minScore)
 {
-    if (scene.value(QStringLiteral("score")).toDouble() < minScore)
+    if (scene.score < minScore)
         return false;
     if (label.isEmpty())
         return true;
-    return scene.value(QStringLiteral("labels")).toStringList().contains(label, Qt::CaseInsensitive);
+    return scene.labels.contains(label, Qt::CaseInsensitive);
 }
 
 QList<double> SceneDetectController::cutTimes(double minScore, const QString &label) const
@@ -697,14 +668,13 @@ QList<double> SceneDetectController::cutTimes(double minScore, const QString &la
         return {};
 
     QList<double> times;
-    for (const QVariant &value : m_scenes) {
-        const QVariantMap scene = value.toMap();
+    for (const drift::SceneRow &scene : m_scenes) {
         // Scene 0 opens at the clip's own start, which is not a cut.
-        if (scene.value(QStringLiteral("index")).toInt() == 0)
+        if (scene.index == 0)
             continue;
         if (!sceneMatches(scene, label, minScore))
             continue;
-        times.append(sourceToTimeline(*clip, scene.value(QStringLiteral("sourceStart")).toDouble()));
+        times.append(sourceToTimeline(*clip, scene.sourceStart));
     }
     // Reverse playback maps later source times to earlier timeline ones.
     std::sort(times.begin(), times.end());

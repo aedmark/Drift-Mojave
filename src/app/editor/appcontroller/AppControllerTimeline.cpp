@@ -259,15 +259,18 @@ void splitLinkedAdjustmentsAt(drift::Project &project, int parentTrackIndex, con
 }
 } // namespace
 
-QVariantList AppController::audioOutputDevices() const
+QList<drift::AudioOutputDevice> AppController::audioOutputDevices() const
 {
-    QVariantList devices;
-    devices.append(QVariantMap{{QStringLiteral("id"), QString()},
-                               {QStringLiteral("label"), tr("System default")}});
+    QList<drift::AudioOutputDevice> devices;
+    drift::AudioOutputDevice systemDefault;
+    systemDefault.label = tr("System default");
+    devices.append(systemDefault);
     const QList<QAudioDevice> outputs = QMediaDevices::audioOutputs();
     for (const QAudioDevice &device : outputs) {
-        devices.append(QVariantMap{{QStringLiteral("id"), QString::fromUtf8(device.id())},
-                                   {QStringLiteral("label"), device.description()}});
+        drift::AudioOutputDevice item;
+        item.id = QString::fromUtf8(device.id());
+        item.label = device.description();
+        devices.append(item);
     }
     return devices;
 }
@@ -308,9 +311,18 @@ double AppController::audioRecordSeconds() const
     return m_audioRecorder.recordedSeconds();
 }
 
-QVariantList AppController::availableMicrophones() const
+QList<drift::MicrophoneDevice> AppController::availableMicrophones() const
 {
-    return m_audioRecorder.availableDevices();
+    QList<drift::MicrophoneDevice> out;
+    for (const QVariant &v : m_audioRecorder.availableDevices()) {
+        const QVariantMap map = v.toMap();
+        drift::MicrophoneDevice item;
+        item.id = map.value(QStringLiteral("id")).toString();
+        item.name = map.value(QStringLiteral("name")).toString();
+        item.isDefault = map.value(QStringLiteral("isDefault")).toBool();
+        out.append(item);
+    }
+    return out;
 }
 
 QString AppController::currentMicrophoneName() const
@@ -328,10 +340,9 @@ void AppController::startFocusedClipLoudness(bool normalize, double targetLufs)
     if (m_loudnessBusy)
         return;
     if (!isValidClipIndex(m_selectedTrack, m_selectedClip)) {
-        emit loudnessFinished({{QStringLiteral("ok"), false},
-                               {QStringLiteral("detail"),
-                                normalize ? tr("Select a clip to normalize")
-                                          : tr("Select a clip to measure")}});
+        emit loudnessFinished({.ok = false,
+                               .detail = normalize ? tr("Select a clip to normalize")
+                                                   : tr("Select a clip to measure")});
         return;
     }
     // The clip is tracked by id: the selection indices can move while the measurement runs.
@@ -377,27 +388,28 @@ void AppController::startFocusedClipLoudness(bool normalize, double targetLufs)
                 // A cancelled run stopped mid-file, so its numbers are partial and it reports nothing.
                 if (cancel->load())
                     return;
-                QVariantMap result;
+                drift::LoudnessOutcome result;
                 if (!measured.ok) {
-                    result = QVariantMap{{QStringLiteral("ok"), false},
-                                         {QStringLiteral("detail"), tr("No audio in range")}};
+                    result = {.ok = false, .detail = tr("No audio in range")};
                 } else if (!normalize) {
-                    result = QVariantMap{{QStringLiteral("ok"), true},
-                                         {QStringLiteral("lufs"), measured.integratedLufs},
-                                         {QStringLiteral("true_peak_db"), measured.truePeakDb},
-                                         {QStringLiteral("duration"), measured.durationSeconds}};
+                    result = {.ok = true,
+                              .lufs = measured.integratedLufs,
+                              .truePeakDb = measured.truePeakDb,
+                              .duration = measured.durationSeconds};
                 } else {
                     const QPair<int, int> at = self->m_mcpController->locateClip(clipId);
                     if (at.first < 0) {
-                        result = QVariantMap{{QStringLiteral("ok"), false},
-                                             {QStringLiteral("detail"),
-                                              tr("The clip is no longer in the timeline")}};
+                        result = {.ok = false, .detail = tr("The clip is no longer in the timeline")};
                     } else {
-                        result = self->m_mcpController
-                                     ->applyNormalizeGain(at.first, at.second,
-                                                          measured.integratedLufs,
-                                                          measured.truePeakDb, targetLufs)
-                                     .toVariantMap();
+                        const QJsonObject gain = self->m_mcpController
+                                                     ->applyNormalizeGain(at.first, at.second,
+                                                                          measured.integratedLufs,
+                                                                          measured.truePeakDb, targetLufs);
+                        result = {.ok = gain.value(QStringLiteral("ok")).toBool(),
+                                  .detail = gain.value(QStringLiteral("detail")).toString(),
+                                  .error = gain.value(QStringLiteral("error")).toString(),
+                                  .targetLufs = gain.value(QStringLiteral("target_lufs")).toDouble(),
+                                  .clipping = gain.value(QStringLiteral("clipping")).toBool()};
                     }
                 }
                 emit self->loudnessFinished(result);
@@ -432,7 +444,7 @@ int AppController::audioRecordLivePeakCount() const
     return m_audioRecorder.livePeakCount();
 }
 
-QVariantList AppController::audioRecordLivePeakColumns(double first, double count, int columns) const
+QList<float> AppController::audioRecordLivePeakColumns(double first, double count, int columns) const
 {
     return m_audioRecorder.livePeakColumns(first, count, columns);
 }
@@ -767,18 +779,6 @@ QMatrix4x4 liftHomography(const QTransform &t)
                       float(t.m13()), float(t.m23()), 0.f, float(t.m33()));
 }
 
-QTransform previewBoxParent(const QVariantMap &box)
-{
-    if (!box.value(QStringLiteral("parentActive")).toBool())
-        return {};
-    const QVariantList m = box.value(QStringLiteral("parent")).toList();
-    if (m.size() != 9)
-        return {};
-    return QTransform(m.at(0).toDouble(), m.at(1).toDouble(), m.at(2).toDouble(),
-                      m.at(3).toDouble(), m.at(4).toDouble(), m.at(5).toDouble(),
-                      m.at(6).toDouble(), m.at(7).toDouble(), m.at(8).toDouble());
-}
-
 } // namespace drift::appdetail
 namespace {
 
@@ -974,8 +974,7 @@ void AppController::finishEdit(const QString &message)
     syncLinkedAdjustments(m_project);
     normalizeSelection();
     if (m_selectedTransitionTrack >= 0) {
-        const QVariantMap selected = selectedTransitionData();
-        if (selected.isEmpty())
+        if (selectedTransitionData().id.isEmpty())
             clearTransitionSelection();
     }
     // During playback the engine clock owns the playhead. Seeking here would
@@ -1064,25 +1063,25 @@ void AppController::applyRippleShift(drift::Track &track, int fromClipIndex, dri
     }
 }
 
-bool AppController::compositeAssetPlaceable(const QVariantMap &asset) const
+bool AppController::compositeAssetPlaceable(const drift::AssetView &asset) const
 {
-    if (asset.value(QStringLiteral("kind")).toString() != QLatin1String("composite"))
+    if (asset.kind != QLatin1String("composite"))
         return true;
     // One level of nesting: a composite goes on the main timeline only. An empty one has no length
     // to place.
     return m_project.activeSequenceId().isEmpty()
-           && m_project.sequenceDurationUs(asset.value(QStringLiteral("sequenceId")).toString()) > 0;
+           && m_project.sequenceDurationUs(asset.sequenceId) > 0;
 }
 
 void AppController::addClipFromAsset(int assetIndex)
 {
-    const QVariantMap asset = m_assetLibrary ? m_assetLibrary->assetAt(assetIndex) : QVariantMap{};
-    if (asset.isEmpty())
+    const drift::AssetView asset = m_assetLibrary ? m_assetLibrary->assetAt(assetIndex) : drift::AssetView{};
+    if (asset.id.isEmpty())
         return;
     if (!compositeAssetPlaceable(asset))
         return;
 
-    const QString kind = asset.value(QStringLiteral("kind")).toString();
+    const QString kind = asset.kind;
     const drift::ClipType clipType = drift::clipTypeFromString(kind);
     const drift::Project before = m_project;
     int trackIndex = drift::defaultTrackForClipType(m_project, clipType);
@@ -1110,10 +1109,10 @@ void AppController::addClipFromAsset(int assetIndex)
     clip.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     clip.assetId = m_assetLibrary->assetIdAt(assetIndex);
     clip.type = clipType;
-    clip.name = asset.value(QStringLiteral("name")).toString();
-    clip.path = asset.value(QStringLiteral("path")).toString();
+    clip.name = asset.name;
+    clip.path = asset.path;
     attachAssetSource(clip);
-    clip.sequenceId = asset.value(QStringLiteral("sequenceId")).toString();
+    clip.sequenceId = asset.sequenceId;
     clip.thumbnailPath = thumbnailPath;
     clip.filmstripPath = filmstripPath;
     clip.timelineStart = start;
@@ -1153,11 +1152,11 @@ void AppController::addClipsFromAssets(const QStringList &assetIds)
         if (assetIndex < 0)
             continue;
 
-        const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
-        if (asset.isEmpty() || !compositeAssetPlaceable(asset))
+        const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
+        if (asset.id.isEmpty() || !compositeAssetPlaceable(asset))
             continue;
 
-        const drift::ClipType clipType = drift::clipTypeFromString(asset.value(QStringLiteral("kind")).toString());
+        const drift::ClipType clipType = drift::clipTypeFromString(asset.kind);
         int trackIndex = drift::defaultTrackForClipType(m_project, clipType);
         if (trackIndex < 0)
             trackIndex = drift::ensureTrackForClipType(m_project, clipType, false);
@@ -1182,10 +1181,10 @@ void AppController::addClipsFromAssets(const QStringList &assetIds)
         clip.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
         clip.assetId = m_assetLibrary->assetIdAt(assetIndex);
         clip.type = clipType;
-        clip.name = asset.value(QStringLiteral("name")).toString();
-        clip.path = asset.value(QStringLiteral("path")).toString();
+        clip.name = asset.name;
+        clip.path = asset.path;
         attachAssetSource(clip);
-        clip.sequenceId = asset.value(QStringLiteral("sequenceId")).toString();
+        clip.sequenceId = asset.sequenceId;
         clip.thumbnailPath = thumbnailPath;
         clip.filmstripPath = filmstripPath;
         clip.timelineStart = start;
@@ -1220,11 +1219,11 @@ bool AppController::trackAcceptsAsset(int trackIndex, int assetIndex) const
     if (!m_assetLibrary)
         return false;
 
-    const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
-    if (asset.isEmpty())
+    const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
+    if (asset.id.isEmpty())
         return false;
 
-    return trackAcceptsKind(trackIndex, asset.value(QStringLiteral("kind")).toString());
+    return trackAcceptsKind(trackIndex, asset.kind);
 }
 
 QString AppController::trackTypeForAsset(int assetIndex) const
@@ -1232,11 +1231,11 @@ QString AppController::trackTypeForAsset(int assetIndex) const
     if (!m_assetLibrary)
         return QStringLiteral("video");
 
-    const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
-    if (asset.isEmpty())
+    const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
+    if (asset.id.isEmpty())
         return QStringLiteral("video");
 
-    return trackTypeForKind(asset.value(QStringLiteral("kind")).toString());
+    return trackTypeForKind(asset.kind);
 }
 
 bool AppController::trackAcceptsKind(int trackIndex, const QString &mediaKind) const
@@ -1266,13 +1265,13 @@ void AppController::addClipFromAssetOnNewTrackAt(int assetIndex, int insertIndex
     if (!m_assetLibrary)
         return;
 
-    const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
-    if (asset.isEmpty())
+    const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
+    if (asset.id.isEmpty())
         return;
     if (!compositeAssetPlaceable(asset))
         return;
 
-    const drift::ClipType clipType = drift::clipTypeFromString(asset.value(QStringLiteral("kind")).toString());
+    const drift::ClipType clipType = drift::clipTypeFromString(asset.kind);
     const drift::Project before = m_project;
     const int trackIndex = drift::insertTrackAboveForClipType(m_project, insertIndex, clipType);
 
@@ -1292,10 +1291,10 @@ void AppController::addClipFromAssetOnNewTrackAt(int assetIndex, int insertIndex
     clip.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     clip.assetId = m_assetLibrary->assetIdAt(assetIndex);
     clip.type = clipType;
-    clip.name = asset.value(QStringLiteral("name")).toString();
-    clip.path = asset.value(QStringLiteral("path")).toString();
+    clip.name = asset.name;
+    clip.path = asset.path;
     attachAssetSource(clip);
-    clip.sequenceId = asset.value(QStringLiteral("sequenceId")).toString();
+    clip.sequenceId = asset.sequenceId;
     clip.thumbnailPath = thumbnailPath;
     clip.filmstripPath = filmstripPath;
     clip.timelineStart = start;
@@ -1317,8 +1316,8 @@ void AppController::addClipFromAssetAt(int assetIndex, int trackIndex, double at
     if (!m_assetLibrary || trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return;
 
-    const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
-    if (asset.isEmpty())
+    const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
+    if (asset.id.isEmpty())
         return;
     if (!compositeAssetPlaceable(asset))
         return;
@@ -1326,7 +1325,7 @@ void AppController::addClipFromAssetAt(int assetIndex, int trackIndex, double at
     m_assetLibrary->ensureMedia(assetIndex);
     const QString thumbnailPath = m_assetLibrary->thumbnailAt(assetIndex);
     const QString filmstripPath = m_assetLibrary->filmstripAt(assetIndex);
-    const QString kind = asset.value(QStringLiteral("kind")).toString();
+    const QString kind = asset.kind;
     const drift::ClipType clipType = drift::clipTypeFromString(kind);
 
     if (!m_project.tracks().at(trackIndex).allowsClipType(clipType))
@@ -1347,10 +1346,10 @@ void AppController::addClipFromAssetAt(int assetIndex, int trackIndex, double at
     clip.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     clip.assetId = m_assetLibrary->assetIdAt(assetIndex);
     clip.type = clipType;
-    clip.name = asset.value(QStringLiteral("name")).toString();
-    clip.path = asset.value(QStringLiteral("path")).toString();
+    clip.name = asset.name;
+    clip.path = asset.path;
     attachAssetSource(clip);
-    clip.sequenceId = asset.value(QStringLiteral("sequenceId")).toString();
+    clip.sequenceId = asset.sequenceId;
     clip.thumbnailPath = thumbnailPath;
     clip.filmstripPath = filmstripPath;
     clip.timelineStart = start;
@@ -1378,12 +1377,12 @@ Expected<> AppController::buildClipFromAsset(int assetIndex, int trackIndex, dri
         return fail("not_found", QStringLiteral("No media bin"));
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return fail("not_found", QStringLiteral("No such track"));
-    const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
-    if (asset.isEmpty())
+    const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
+    if (asset.id.isEmpty())
         return fail("not_found", QStringLiteral("No such asset"));
     if (!compositeAssetPlaceable(asset))
         return fail("type_mismatch", QStringLiteral("A composite goes on the main timeline only"));
-    const drift::ClipType clipType = drift::clipTypeFromString(asset.value(QStringLiteral("kind")).toString());
+    const drift::ClipType clipType = drift::clipTypeFromString(asset.kind);
     if (!m_project.tracks().at(trackIndex).allowsClipType(clipType))
         return fail("type_mismatch", QStringLiteral("This track does not take that kind of clip"));
 
@@ -1394,9 +1393,9 @@ Expected<> AppController::buildClipFromAsset(int assetIndex, int trackIndex, dri
     clip = drift::Clip();
     clip.type = clipType;
     clip.assetId = m_assetLibrary->assetIdAt(assetIndex);
-    clip.name = asset.value(QStringLiteral("name")).toString();
-    clip.path = asset.value(QStringLiteral("path")).toString();
-    clip.sequenceId = asset.value(QStringLiteral("sequenceId")).toString();
+    clip.name = asset.name;
+    clip.path = asset.path;
+    clip.sequenceId = asset.sequenceId;
     m_assetLibrary->ensureMedia(assetIndex);
     attachAssetSource(clip);
     const drift::TimeUs fullUs = clipDurationForAssetIndex(assetIndex);
@@ -1625,7 +1624,7 @@ int AppController::placeGeneratedAudioOnNewTracks(const QList<GeneratedAudioPlac
         const int assetIndex = m_assetLibrary->indexOfPath(item.path);
         if (assetIndex < 0)
             continue;
-        const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
+        const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
         const drift::TimeUs duration = clipDurationForAssetIndex(assetIndex);
         const drift::TimeUs placementDuration = trimmedClipDurationUs(asset, duration);
         const drift::TimeUs start = qMax<drift::TimeUs>(0, drift::secondsToUs(item.atSeconds));
@@ -1647,8 +1646,8 @@ int AppController::placeGeneratedAudioOnNewTracks(const QList<GeneratedAudioPlac
         clip.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
         clip.assetId = m_assetLibrary->assetIdAt(assetIndex);
         clip.type = drift::ClipType::Audio;
-        clip.name = asset.value(QStringLiteral("name")).toString();
-        clip.path = asset.value(QStringLiteral("path")).toString();
+        clip.name = asset.name;
+        clip.path = asset.path;
         attachAssetSource(clip);
         clip.thumbnailPath = m_assetLibrary->thumbnailAt(assetIndex);
         clip.filmstripPath = m_assetLibrary->filmstripAt(assetIndex);
@@ -5141,7 +5140,7 @@ AppController::ReorderResult AppController::moveClipNextTo(const QString &clipId
     const drift::Project before = m_project;
     bool clamped = false;
     QString clampedId;
-    drift::TimeUs newStart = s;
+    drift::TimeUs newStart = 0;
     if (target > e) {
         drift::shiftWindow(m_project, tracks, e, target, -length, carried, &clamped, &clampedId);
         newStart = target - length;
@@ -5567,12 +5566,12 @@ QVariantList AppController::replaceCandidatesForClip(int trackIndex, int clipInd
         const drift::MediaAsset *asset = m_project.asset(m_assetLibrary->assetIdAt(i));
         if (!asset || !replacementClipType(m_project, m_assetLibrary, track, clip, *asset))
             continue;
-        const QVariantMap info = m_assetLibrary->assetAt(i);
+        const drift::AssetView info = m_assetLibrary->assetAt(i);
         result.append(QVariantMap{
             {QStringLiteral("assetIndex"), i},
             {QStringLiteral("name"), asset->name},
-            {QStringLiteral("kind"), info.value(QStringLiteral("kind"))},
-            {QStringLiteral("duration"), info.value(QStringLiteral("duration"))},
+            {QStringLiteral("kind"), info.kind},
+            {QStringLiteral("duration"), info.duration},
             {QStringLiteral("thumbnail"), asset->thumbnailPath},
         });
     }
@@ -5619,7 +5618,7 @@ bool AppController::rebindClipMedia(int trackIndex, int clipIndex, int assetInde
 
     m_assetLibrary->ensureMedia(assetIndex);
     const drift::MediaAsset assetCopy = *asset;
-    const QVariantMap info = m_assetLibrary->assetAt(assetIndex);
+    const drift::AssetView info = m_assetLibrary->assetAt(assetIndex);
     const bool newHasAudio = assetHasAudioStreams(m_project, m_assetLibrary, assetCopy.id);
 
     const QString oldAssetId = target.assetId;
@@ -5637,8 +5636,8 @@ bool AppController::rebindClipMedia(int trackIndex, int clipIndex, int assetInde
         clip.type = type;
         clip.audioStreamIndex = 0;
         if (type != drift::ClipType::Audio) {
-            clip.sourceFrame = info.value(QStringLiteral("sourceFrame"), QRectF(0, 0, 1, 1)).toRectF();
-            clip.rotationCorrection = info.value(QStringLiteral("rotationCorrection")).toInt();
+            clip.sourceFrame = info.sourceFrame;
+            clip.rotationCorrection = info.rotationCorrection;
             refreshClipFrame(m_project, clip);
         }
         // The landmarks and depth maps were made from the old pixels.

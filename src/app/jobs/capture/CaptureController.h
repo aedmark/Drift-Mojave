@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/capture/CaptureDevices.h"
 #include "engine/capture/CaptureRequest.h"
 
 #include <QRectF>
@@ -23,9 +24,9 @@ class AppController;
 class CaptureController : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
-    Q_PROPERTY(double recordedSeconds READ recordedSeconds NOTIFY recordedSecondsChanged)
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(double recordedSeconds READ recordedSeconds NOTIFY recordedSecondsChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
 
 public:
     explicit CaptureController(AppController *app, QObject *parent = nullptr);
@@ -46,8 +47,8 @@ public:
     // the second answer, so it must show one "Choose what to share…" action instead.
     Q_INVOKABLE bool platformChoosesScreen() const;
 
-    Q_INVOKABLE QVariantList cameras() const;
-    Q_INVOKABLE QVariantList audioInputs() const;
+    Q_INVOKABLE QList<drift::CameraDevice> cameras() const;
+    Q_INVOKABLE QList<drift::AudioInputDevice> audioInputs() const;
     // The audio input that records the computer's own sound through Qt's device list, or empty
     // when it lists none — which is the usual answer, since Qt hides monitor sources. Prefer
     // systemAudioAvailable(), which goes to the platform directly.

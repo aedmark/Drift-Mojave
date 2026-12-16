@@ -118,19 +118,15 @@ void CurveEditorController::endFade()
     emit fadeChanged();
 }
 
-QVariantList CurveEditorController::fadePoints() const
+QList<FadeCurvePoint> CurveEditorController::fadePoints() const
 {
-    QVariantList out;
-    for (const QPointF &pt : m_fadeShape.points()) {
-        out.append(QVariantMap{
-            {QStringLiteral("t"), pt.x()},
-            {QStringLiteral("g"), pt.y()},
-        });
-    }
+    QList<FadeCurvePoint> out;
+    for (const QPointF &pt : m_fadeShape.points())
+        out.append(FadeCurvePoint{pt.x(), pt.y()});
     return out;
 }
 
-void CurveEditorController::setFadePoints(const QVariantList &points)
+void CurveEditorController::setFadePoints(const QList<FadeCurvePoint> &points)
 {
     if (!m_fadeActive)
         return;
@@ -145,11 +141,8 @@ void CurveEditorController::setFadePoints(const QVariantList &points)
 
     QList<QPointF> parsed;
     parsed.reserve(points.size());
-    for (const QVariant &entry : points) {
-        const QVariantMap map = entry.toMap();
-        parsed.append(QPointF(map.value(QStringLiteral("t")).toDouble(),
-                              map.value(QStringLiteral("g")).toDouble()));
-    }
+    for (const FadeCurvePoint &point : points)
+        parsed.append(QPointF(point.t, point.g));
     m_fadeShape.setPoints(parsed);
     m_fadeMode = drift::FadeCurve::Custom;
     edgeCurve(clip, m_fadeIn, m_fadeAnim) = drift::FadeCurve::Custom;
@@ -243,19 +236,15 @@ void CurveEditorController::endTransition()
     emit transitionChanged();
 }
 
-QVariantList CurveEditorController::transitionPoints() const
+QList<FadeCurvePoint> CurveEditorController::transitionPoints() const
 {
-    QVariantList out;
-    for (const QPointF &pt : m_transitionShape.points()) {
-        out.append(QVariantMap{
-            {QStringLiteral("t"), pt.x()},
-            {QStringLiteral("g"), pt.y()},
-        });
-    }
+    QList<FadeCurvePoint> out;
+    for (const QPointF &pt : m_transitionShape.points())
+        out.append(FadeCurvePoint{pt.x(), pt.y()});
     return out;
 }
 
-void CurveEditorController::setTransitionPoints(const QVariantList &points)
+void CurveEditorController::setTransitionPoints(const QList<FadeCurvePoint> &points)
 {
     if (!m_transitionActive)
         return;
@@ -268,11 +257,8 @@ void CurveEditorController::setTransitionPoints(const QVariantList &points)
 
     QList<QPointF> parsed;
     parsed.reserve(points.size());
-    for (const QVariant &entry : points) {
-        const QVariantMap map = entry.toMap();
-        parsed.append(QPointF(map.value(QStringLiteral("t")).toDouble(),
-                              map.value(QStringLiteral("g")).toDouble()));
-    }
+    for (const FadeCurvePoint &point : points)
+        parsed.append(QPointF(point.t, point.g));
     m_transitionShape.setPoints(parsed);
     m_transitionMode = drift::FadeCurve::Custom;
     transition->easingCurve = drift::FadeCurve::Custom;
@@ -287,7 +273,7 @@ QString CurveEditorController::transitionMode() const
                                                              : QStringLiteral("points");
 }
 
-QVariantList CurveEditorController::transitionHandles() const
+QList<double> CurveEditorController::transitionHandles() const
 {
     return {m_transitionShape.handle1().x(), m_transitionShape.handle1().y(),
             m_transitionShape.handle2().x(), m_transitionShape.handle2().y()};
@@ -329,14 +315,7 @@ void CurveEditorController::resetTransitionPreset(const QString &preset)
     else
         m_transitionShape = drift::FadeShape::smoothPreset();
 
-    QVariantList points;
-    for (const QPointF &pt : m_transitionShape.points()) {
-        points.append(QVariantMap{
-            {QStringLiteral("t"), pt.x()},
-            {QStringLiteral("g"), pt.y()},
-        });
-    }
-    setTransitionPoints(points);
+    setTransitionPoints(transitionPoints());
 }
 
 void CurveEditorController::applyTransition()
@@ -391,7 +370,7 @@ QString CurveEditorController::fadeMode() const
                                                        : QStringLiteral("points");
 }
 
-QVariantList CurveEditorController::fadeHandles() const
+QList<double> CurveEditorController::fadeHandles() const
 {
     return {m_fadeShape.handle1().x(), m_fadeShape.handle1().y(),
             m_fadeShape.handle2().x(), m_fadeShape.handle2().y()};
@@ -436,14 +415,7 @@ void CurveEditorController::resetFadePreset(const QString &preset)
     else
         m_fadeShape = drift::FadeShape::smoothPreset();
 
-    QVariantList points;
-    for (const QPointF &pt : m_fadeShape.points()) {
-        points.append(QVariantMap{
-            {QStringLiteral("t"), pt.x()},
-            {QStringLiteral("g"), pt.y()},
-        });
-    }
-    setFadePoints(points);
+    setFadePoints(fadePoints());
 }
 
 void CurveEditorController::applyFade()

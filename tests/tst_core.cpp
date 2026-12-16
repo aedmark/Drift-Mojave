@@ -302,6 +302,8 @@ private slots:
     void analyzeExportTsvDropsClips();
     void timelineExporterRoundTripsFcpxmlEdlOtioAndTsv();
     void mogrtAnalyzeReadsWithoutWritingFiles();
+    void kdenliveIgnoresOutOfRangeTimes();
+    void otioIgnoresOutOfRangeFrameRate();
     void zipRejectsEntryLargerThanFile();
     void zipTruncatedDeflateTerminates();
     void kdenliveIgnoresOutOfRangeFrameRate();
@@ -311,8 +313,6 @@ private slots:
     void resolveIgnoresOutOfRangeFrameRates();
     void mogrtClampsOutOfRangeFrameRate();
     void zipRejectsCentralDirectoryPastEnd();
-    void kdenliveIgnoresOutOfRangeTimes();
-    void otioIgnoresOutOfRangeFrameRate();
 };
 
 void CoreTest::timeConversion()
@@ -2988,6 +2988,57 @@ void CoreTest::mogrtAnalyzeReadsWithoutWritingFiles()
     QVERIFY(!junkAnalyzed.error().isEmpty());
 }
 
+namespace {
+
+QByteArray fuzzRegression(const char *name)
+{
+    QFile f(QStringLiteral(DRIFT_TEST_DATA_DIR "/fuzz-regressions/") + QLatin1String(name));
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+}
+
+} // namespace
+
+void CoreTest::kdenliveIgnoresOutOfRangeTimes()
+{
+    // Fuzzer find: in="00:00:999...902.000" made parseMltTime return INT64_MIN and out - in overflow.
+    const QByteArray data = fuzzRegression("kdenlive-huge-in-point.mlt");
+    QVERIFY(!data.isEmpty());
+    const auto proj = drift::kdenlive::readProjectData(data, QString(), nullptr);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+
+    // The bad in-point counts as unparseable (0), so the entry spans in=0..out=5.96 s plus a frame.
+    bool found = false;
+    for (const drift::Track &track : proj->tracks()) {
+        for (const drift::Clip &clip : track.clips) {
+            QVERIFY(clip.srcIn >= 0);
+            QVERIFY(clip.timelineDuration > 0);
+            if (track.name == QStringLiteral("V1") && clip.timelineStart == 0) {
+                QCOMPARE(clip.srcIn, drift::TimeUs(0));
+                QCOMPARE(clip.timelineDuration, drift::TimeUs(6000000));
+                found = true;
+            }
+        }
+    }
+    QVERIFY(found);
+}
+
+void CoreTest::otioIgnoresOutOfRangeFrameRate()
+{
+    // Fuzzer find: a global_start_time rate of 3.1e102 reached qRound(), which overflowed int.
+    using drift::interchange::InterchangeIssue;
+    const QByteArray data = fuzzRegression("otio-huge-rate.otio");
+    QVERIFY(!data.isEmpty());
+    drift::interchange::InterchangeReport report;
+    const auto proj = drift::otio::readProjectData(data, QString(), &report);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QCOMPARE(proj->fps(), 24);
+    bool assumed = false;
+    for (const InterchangeIssue &issue : report.issues)
+        assumed = assumed || (issue.severity == InterchangeIssue::Severity::Degraded && issue.category == QStringLiteral("format")
+                              && issue.message.contains(QStringLiteral("24 fps")));
+    QVERIFY(assumed);
+}
+
 void CoreTest::zipRejectsEntryLargerThanFile()
 {
     // Fuzzer find: a 115-byte zip whose entry claims ~4 GiB compressed; read() allocated it up front.
@@ -3188,57 +3239,6 @@ void CoreTest::zipRejectsCentralDirectoryPastEnd()
     const auto entries = drift::zip::readEntries(file);
     QVERIFY(!entries.has_value());
     QVERIFY(!entries.error().isEmpty());
-}
-
-namespace {
-
-QByteArray fuzzRegression(const char *name)
-{
-    QFile f(QStringLiteral(DRIFT_TEST_DATA_DIR "/fuzz-regressions/") + QLatin1String(name));
-    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
-}
-
-} // namespace
-
-void CoreTest::kdenliveIgnoresOutOfRangeTimes()
-{
-    // Fuzzer find: in="00:00:999...902.000" made parseMltTime return INT64_MIN and out - in overflow.
-    const QByteArray data = fuzzRegression("kdenlive-huge-in-point.mlt");
-    QVERIFY(!data.isEmpty());
-    const auto proj = drift::kdenlive::readProjectData(data, QString(), nullptr);
-    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
-
-    // The bad in-point counts as unparseable (0), so the entry spans in=0..out=5.96 s plus a frame.
-    bool found = false;
-    for (const drift::Track &track : proj->tracks()) {
-        for (const drift::Clip &clip : track.clips) {
-            QVERIFY(clip.srcIn >= 0);
-            QVERIFY(clip.timelineDuration > 0);
-            if (track.name == QStringLiteral("V1") && clip.timelineStart == 0) {
-                QCOMPARE(clip.srcIn, drift::TimeUs(0));
-                QCOMPARE(clip.timelineDuration, drift::TimeUs(6000000));
-                found = true;
-            }
-        }
-    }
-    QVERIFY(found);
-}
-
-void CoreTest::otioIgnoresOutOfRangeFrameRate()
-{
-    // Fuzzer find: a global_start_time rate of 3.1e102 reached qRound(), which overflowed int.
-    using drift::interchange::InterchangeIssue;
-    const QByteArray data = fuzzRegression("otio-huge-rate.otio");
-    QVERIFY(!data.isEmpty());
-    drift::interchange::InterchangeReport report;
-    const auto proj = drift::otio::readProjectData(data, QString(), &report);
-    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
-    QCOMPARE(proj->fps(), 24);
-    bool assumed = false;
-    for (const InterchangeIssue &issue : report.issues)
-        assumed = assumed || (issue.severity == InterchangeIssue::Severity::Degraded && issue.category == QStringLiteral("format")
-                              && issue.message.contains(QStringLiteral("24 fps")));
-    QVERIFY(assumed);
 }
 
 void CoreTest::vectorClipIsSyntheticOnGraphicTracks()
