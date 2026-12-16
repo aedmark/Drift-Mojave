@@ -16160,13 +16160,13 @@ void EngineTest::retimedAudioPreservesPitch()
         drift::Project project = makeRetimedToneProject(path, speed, false);
         drift::Clip &clip = project.tracks()[0].clips[0];
         QVERIFY(!drift::clipJson(clip).contains(QStringLiteral("lockPitchToStretch")));
-        const drift::Project legacy = drift::Project::fromJson(project.toJson()).value();
+        const drift::Project legacy = drift::Project::fromJson(project.toJson());
         QVERIFY(!legacy.tracks().at(0).clips.at(0).lockPitchToStretch);
 
         const auto duration = clip.timelineDuration;
         clip.lockPitchToStretch = true;
         QCOMPARE(drift::clipJson(clip).value(QStringLiteral("lockPitchToStretch")), QJsonValue(true));
-        const drift::Project loaded = drift::Project::fromJson(project.toJson()).value();
+        const drift::Project loaded = drift::Project::fromJson(project.toJson());
         QVERIFY(loaded.tracks().at(0).clips.at(0).lockPitchToStretch);
         QCOMPARE(loaded.tracks().at(0).clips.at(0).timelineDuration, duration);
 
