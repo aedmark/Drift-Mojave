@@ -543,9 +543,9 @@ void McpGoldenTest::effectParamRows()
     for (const char *effect : {"color.grade", "key.chroma", "builtin.effects.privacy_blur", "stylize.outline",
                                "depth.occlude", "face_props"})
         apply(QStringLiteral("add_effect"), {{QStringLiteral("clip"), clip}, {QStringLiteral("effect"), QString::fromLatin1(effect)}});
-    apply(QStringLiteral("set_effect_param"), {{QStringLiteral("clip"), clip}, {QStringLiteral("index"), 5},
-                                               {QStringLiteral("key"), QStringLiteral("model")},
-                                               {QStringLiteral("value"), QStringLiteral("/drift-golden/media/prop.glb")}});
+    apply(QStringLiteral("set_effect_string_param"), {{QStringLiteral("clip"), clip}, {QStringLiteral("index"), 5},
+                                                      {QStringLiteral("key"), QStringLiteral("model")},
+                                                      {QStringLiteral("value"), QStringLiteral("/drift-golden/media/prop.glb")}});
     apply(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("fx.0.exposure")},
                                            {QStringLiteral("at"), 5.5}, {QStringLiteral("value"), 1.0}});
     apply(QStringLiteral("set_keyframe"), {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("fx.0.exposure")},
@@ -901,8 +901,8 @@ void McpGoldenTest::inspectVector()
 void McpGoldenTest::inspectModel3d()
 {
     expectGolden(QStringLiteral("inspect_model3d_glb"),
-                 m_fixture->dispatcher.applyOne(QStringLiteral("inspect_model3d"),
-                                                {{QStringLiteral("path"), kTestData + QStringLiteral("/cube.glb")}}));
+                 scrubbed(m_fixture->dispatcher.applyOne(QStringLiteral("inspect_model3d"),
+                                                         {{QStringLiteral("path"), kTestData + QStringLiteral("/cube.glb")}})));
 }
 
 // A clip's shapeStyle as the clip row carries it: a built-in shape with a keyed knob and a path
@@ -1098,7 +1098,7 @@ void McpGoldenTest::mediaBin()
 {
     drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
     expectGolden(QStringLiteral("list_folders"), d.applyOne(QStringLiteral("list_folders"), {}));
-    expectGolden(QStringLiteral("list_assets"), d.applyOne(QStringLiteral("list_assets"), {}));
+    expectGolden(QStringLiteral("list_assets"), scrubbed(d.applyOne(QStringLiteral("list_assets"), {})));
     expectGolden(QStringLiteral("list_missing_media"), d.applyOne(QStringLiteral("list_missing_media"), {}));
     expectGolden(QStringLiteral("validate_project"), d.applyOne(QStringLiteral("validate_project"), {}));
     expectGolden(QStringLiteral("validate_project_limit1"),
@@ -1402,6 +1402,8 @@ int main(int argc, char **argv)
     QTemporaryDir home;
     for (const char *var : {"XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"})
         qputenv(var, QDir(home.path()).filePath(QString::fromLatin1(var)).toUtf8());
+    // QStandardPaths test mode ignores XDG and keeps its stores under $HOME/.qttest.
+    qputenv("HOME", home.path().toUtf8());
     // Extra package roots a developer may have set: only the packages staged with the test count.
     for (const char *var : {"DRIFT_EFFECTS_DIR", "DRIFT_AUDIO_EFFECTS_DIR", "DRIFT_TRANSITIONS_DIR", "DRIFT_ANIMATIONS_DIR",
                             "DRIFT_PROCEDURALS_DIR", "DRIFT_STICKERS_DIR", "DRIFT_TEMPLATES_DIR", "DRIFT_FONTS_DIR",
