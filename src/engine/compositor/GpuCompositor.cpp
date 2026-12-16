@@ -1992,42 +1992,7 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
                                        canvasSize);
         whole.masks.clear();
         whole.maskMedia.clear();
-<<<<<<< HEAD
         drawLayerOnCanvas(rt, gl, isolated, source, whole, drift::BlendMode::Normal, canvasSize);
-=======
-    }
-    const GpuLayer &base = canvasMask ? whole : drawn;
-    if (blurred) {
-        const GpuMotionPath &path = *layer.motion;
-        // Each draw adds its share rounded to 1/255 in an 8-bit target, so without half floats
-        // fewer, evenly spread samples keep the rounding from banding the sum.
-        const int count = floatSum ? path.count : qMin(path.count, 8);
-        GpuLayer posed = base;
-        GlTarget mask;
-        LayerSampling sampling;
-        for (int k = 0; k < count; ++k) {
-            const GpuMotionSample &sample =
-                path.samples[size_t(count == path.count ? k : int((k + 0.5) * path.count / count))];
-            posed.rect = pad.isNull() ? sample.rect : paddedRect(sample.rect, source, pad);
-            posed.rotation = sample.rotation;
-            posed.pose3d = sample.pose3d;
-            posed.parent = sample.parent;
-            posed.hasParent = sample.hasParent;
-            posed.viewProj = sample.viewProj;
-            posed.viewActive = sample.viewActive;
-            posed.opacity = sample.opacity / count;
-            drawLayerOnCanvas(rt, gl, isolated, source, posed, drift::BlendMode::Normal, canvasSize, nullptr,
-                              CanvasWrite::Add, 0u, ViewPass::None, &mask, &sampling);
-        }
-        if (mask.isValid())
-            rt.releaseTarget(std::move(mask));
-        if (sampling.target.isValid()) {
-            gl->glBindTexture(GL_TEXTURE_2D, sampling.target.texture());
-            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            rt.releaseTarget(std::move(sampling.target));
-        }
->>>>>>> 93ca21c7 (fix(compositor): premultiply fractional layer sampling)
     } else {
         drawLayerOnCanvas(rt, gl, isolated, source, drawn, drift::BlendMode::Normal, canvasSize);
     }
