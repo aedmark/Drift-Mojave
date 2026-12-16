@@ -3111,8 +3111,9 @@ void CoreTest::otioIgnoresOutOfRangeTimes()
         ]}
       ]}
     })";
-    const auto proj = drift::otio::readProjectData(json, QString(), nullptr);
-    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QString error;
+    const auto proj = drift::otio::readProjectData(json, QString(), &error);
+    QVERIFY2(proj.has_value(), qPrintable(error));
     bool sawOk = false;
     for (const drift::Track &track : proj->tracks()) {
         for (const drift::Clip &clip : track.clips) {
@@ -3136,8 +3137,9 @@ void CoreTest::edlIgnoresOutOfRangeFrameRate()
         "* FPS: 1e300\n"
         "001  AX  V  C        00:00:00:00 00:00:05:00 00:00:00:00 00:00:05:00\n"
         "* FROM CLIP NAME: First\n";
-    const auto proj = drift::edl::readProjectData(edl, QString(), nullptr);
-    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    QString error;
+    const auto proj = drift::edl::readProjectData(edl, QString(), &error);
+    QVERIFY2(proj.has_value(), qPrintable(error));
     QCOMPARE(proj->fps(), 24);
 }
 
@@ -3150,8 +3152,9 @@ void CoreTest::resolveIgnoresOutOfRangeFrameRates()
   <resources><format id="r1" frameDuration="1/1000000s" width="1920" height="1080"/></resources>
   <library><event name="e"><project name="p"><sequence format="r1"><spine/></sequence></project></event></library>
 </fcpxml>)";
-    const auto fcpxml = drift::resolve::readFcpxmlData(xml, QString(), nullptr);
-    QVERIFY2(fcpxml.has_value(), fcpxml ? "" : qPrintable(fcpxml.error()));
+    QString error;
+    const auto fcpxml = drift::resolve::readFcpxmlData(xml, QString(), &error);
+    QVERIFY2(fcpxml.has_value(), qPrintable(error));
     QCOMPARE(fcpxml->fps(), 24);
 
     // DRP: TimelineFrameRate 1e300 reached qRound(), which cannot represent it.
@@ -3161,8 +3164,8 @@ void CoreTest::resolveIgnoresOutOfRangeFrameRates()
     QVERIFY(writeStoredZip(drp, {{QStringLiteral("project.xml"),
                                   QByteArray("<Project><TimelineFrameRate>1e300</TimelineFrameRate></Project>")}}));
     drift::interchange::InterchangeReport report;
-    const auto proj = drift::resolve::readDrpArchive(drp, &report);
-    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    const auto proj = drift::resolve::readDrpArchive(drp, &error, &report);
+    QVERIFY2(proj.has_value(), qPrintable(error));
     QCOMPARE(proj->fps(), 24);
     bool assumed = false;
     for (const InterchangeIssue &issue : report.issues)
@@ -3179,8 +3182,8 @@ void CoreTest::mogrtClampsOutOfRangeFrameRate()
     QVERIFY(writeStoredZip(mogrt, {{QStringLiteral("definition.json"),
                                     QByteArray("{\"name\":\"Fast\",\"fps\":1e300,\"duration\":3}")}}));
     drift::mogrt::MogrtTemplate tmpl;
-    const auto analyzed = drift::mogrt::analyzeTemplate(mogrt, &tmpl, nullptr);
-    QVERIFY2(analyzed.has_value(), analyzed ? "" : qPrintable(analyzed.error()));
+    QString error;
+    QVERIFY2(drift::mogrt::analyzeTemplate(mogrt, &tmpl, nullptr, &error), qPrintable(error));
     QCOMPARE(tmpl.fps, 120);
 }
 
