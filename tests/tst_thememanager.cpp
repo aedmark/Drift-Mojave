@@ -243,7 +243,7 @@ void ThemeManagerTest::graphiteAndFrostAreBuiltins()
         QCOMPARE(manager.effectiveVariant(), QString::fromLatin1(c.variant));
         QCOMPARE(manager.token(QStringLiteral("window.translucent")).toBool(), true);
         QCOMPARE(tokenColor(manager, "semantic.primary"), QColor(QString::fromLatin1(c.primary)));
-        QVERIFY(manager.previewColors(id).surface.value<QColor>().isValid());
+        QVERIFY(manager.previewColors(id).surface.isValid());
         manager.setVariant(QStringLiteral("light"));
         QCOMPARE(manager.currentTheme(), id);
         manager.setVariant(QStringLiteral("dark"));

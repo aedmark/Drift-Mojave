@@ -10,6 +10,7 @@
 #include "app/procedural/ProceduralEditorController.h"
 #include "app/procedural/ProceduralHighlighter.h"
 #include "app/editor/ProjectFileController.h"
+#include "core/project/SaveFileJson.h"
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
 #include "app/ProjectDirCli.h"
 #endif
@@ -33,6 +34,7 @@
 #include "app/farm/FarmCoordinator.h"
 #include "app/farm/RenderQueue.h"
 #include "app/farm/TemplateBatch.h"
+#include "app/mcp/tools/McpDispatcher.h"
 #include "app/mcp/tools/McpProjectFolder.h"
 #include <QJsonArray>
 #endif
@@ -69,6 +71,8 @@
 #include "ui/imageproviders/clippreview/ClipPreviewImageProvider.h"
 #include "ui/imageproviders/splitpreview/SplitPreviewImageProvider.h"
 #include "ui/imageproviders/slippreview/SlipPreviewImageProvider.h"
+#include "app/bin/MediaRepairImageProvider.h"
+#include "ui/imageproviders/slipframe/SlipFrameImageProvider.h"
 #include "ui/imageproviders/color/ColorImageProvider.h"
 #include "ui/imageproviders/DriftImageProvider.h"
 #include "ui/imageproviders/multicam/MulticamImageProvider.h"
@@ -421,18 +425,12 @@ bool runSelfTest()
         return true;
     }
 
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-    if (!doc.isObject()) {
-        qWarning("selftest: not a JSON object");
-        return true;
-    }
-
-    auto loaded = drift::Project::fromJson(doc.object());
+    auto loaded = drift::readProjectFile(file.readAll());
     if (!loaded) {
         qWarning("selftest: project load failed: %s", qPrintable(loaded.error()));
         return true;
     }
-    drift::Project project = std::move(*loaded);
+    drift::Project project = std::move(loaded->project);
 
     const drift::TimeUs timeUs = qEnvironmentVariableIntValue("DRIFT_SELFTEST_TIME_US");
 
@@ -857,9 +855,9 @@ int main(int argc, char *argv[])
                      "(same version as qt6-base).");
         }
         QStringList missing;
-        for (const char *format : {"webp", "tiff"}) {
-            if (!formats.contains(QByteArray(format)))
-                missing.append(QString::fromLatin1(format));
+        for (const char *fmt : {"webp", "tiff"}) {
+            if (!formats.contains(QByteArray(fmt)))
+                missing.append(QString::fromLatin1(fmt));
         }
         if (!missing.isEmpty()) {
             qWarning("Qt ImageFormats plugins missing (%s): those stills will not decode. "
@@ -942,9 +940,10 @@ int main(int argc, char *argv[])
     reloadUserFonts();
     reloadEmojiCatalog();
 
-    // Noise-removal A/B snippets are scratch. Anything still here is from a previous session that
-    // did not get to clean up after itself.
+    // Noise-removal and voice-isolation A/B snippets are scratch. Anything still here is from a
+    // previous session that did not get to clean up after itself.
     drift::sweepDenoisePreviews();
+    drift::sweepStemPreviews();
 
 #ifdef Q_OS_ANDROID
     // Every content:// write is staged through <cache>/staged and unlinked once the copy into the
@@ -1007,6 +1006,13 @@ int main(int argc, char *argv[])
             return QJsonObject{{QStringLiteral("error"), result.error},
                                {QStringLiteral("jobs"), jobs},
                                {QStringLiteral("failures"), QJsonArray::fromStringList(result.failures)}};
+        });
+    drift::mcp::setChapterQueueHook(
+        [&renderQueue](const QUrl &outputDir, const drift::ExportOptions &settings, const QString &target,
+                       bool hold) {
+            const drift::farm::ChapterBatchSummary summary =
+                renderQueue.addChapterBatch(outputDir, settings, target, hold);
+            return drift::mcp::ChapterQueueResult{.jobIds = summary.jobIds, .error = summary.error};
         });
     renderQueue.setSnapshotProvider([&editorState] { return editorState.exportSnapshotJson(); });
 #endif
@@ -1095,8 +1101,11 @@ int main(int argc, char *argv[])
     engine.addImageProvider(QStringLiteral("clippreview"), new ClipPreviewImageProvider());
     engine.addImageProvider(QStringLiteral("splitpreview"), new SplitPreviewImageProvider());
     engine.addImageProvider(QStringLiteral("slippreview"), new SlipPreviewImageProvider());
+    engine.addImageProvider(QStringLiteral("slipframe"), new SlipFrameImageProvider());
+    engine.addImageProvider(QStringLiteral("repairframe"), new MediaRepairImageProvider());
     engine.addImageProvider(QStringLiteral("multicam"), new MulticamImageProvider());
     engine.addImageProvider(QStringLiteral("textstyle"), new TextStylePreviewImageProvider());
+    engine.addImageProvider(QStringLiteral("titletemplate"), new TitleTemplatePreviewImageProvider());
     engine.addImageProvider(QStringLiteral("shape"), new ShapePreviewImageProvider());
     engine.addImageProvider(QStringLiteral("textanim"), new TextAnimPreviewImageProvider());
     engine.addImageProvider(QStringLiteral("textlook"), new TextLookPreviewImageProvider());

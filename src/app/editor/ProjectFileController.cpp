@@ -6,6 +6,7 @@
 #include "app/editor/sessions/MaskingController.h"
 
 #include "app/editor/AppController.h"
+#include "core/project/SaveFileJson.h"
 #include "ui/preview/PreviewController.h"
 
 #include "app/bin/AssetLibrary.h"
@@ -33,6 +34,10 @@
 #include "engine/encode/MediaEditor.h"
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
+#include "engine/render2d/text/TextLayout.h"
+#ifdef DRIFT_WITH_SKIA
+#include "engine/render2d/text/SkiaTextPainter.h"
+#endif
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -273,14 +278,14 @@ void ProjectFileController::sweepExtractionDirs()
         QFile::remove(file.absoluteFilePath());
 
 #ifdef Q_OS_ANDROID
-    // Mattes, face tracks and denoised audio are written under uuid names with no owner recorded
+    // Mattes, face tracks, denoised audio and stem-separated audio are written under uuid names with no owner recorded
     // anywhere, so an undo or an abandoned project strands them for good. They are always
     // *embedded* when a project is saved (bundle::collectMedia), which is what makes reclaiming
     // them safe: the copy here is the last one for exactly two kinds of project — an unsaved
     // session, which the recovery snapshot above accounts for, and one saved but not yet reopened,
     // whose manifest still names this path. For anything else, opening the bundle re-extracts it.
     const QString derivedDirs[] = {drift::matteCacheDir(), drift::faceTrackCacheDir(),
-                                   drift::denoiseCacheDir()};
+                                   drift::denoiseCacheDir(), drift::stemsCacheDir()};
     for (const QString &dirPath : derivedDirs) {
         if (dirPath.isEmpty() || othersRunning)
             continue;
@@ -410,6 +415,12 @@ void ProjectFileController::reportMissingCatalogEntries()
                 if (!anim->isNone() && !drift::isBuiltinClipAnimation(anim->kindId)
                     && !animationDefForId(anim->kindId))
                     missingAnimations.insert(anim->kindId);
+            }
+            const drift::TextAnimationSet &textAnim = clip.textStyle.animation;
+            for (const drift::TextAnimationSlot *slot : {&textAnim.in, &textAnim.loop, &textAnim.out}) {
+                const QString package = drift::shaderTextAnimationPackageId(slot->presetId);
+                if (!package.isEmpty() && !animationDefForId(package))
+                    missingAnimations.insert(package);
             }
         }
         for (const drift::Transition &transition : track.transitions) {
@@ -566,6 +577,7 @@ drift::ProjectBackground ProjectFileController::background() const
         .kind = drift::backgroundKindToString(bg.kind),
         .color = bg.color.name(QColor::HexArgb),
         .blurStrength = bg.blurStrength,
+        .blurScalePercent = bg.blurScalePercent,
     };
 }
 
@@ -579,10 +591,13 @@ void ProjectFileController::setBackground(const drift::ProjectBackground &backgr
     if (color.isValid())
         bg.color = color;
     bg.blurStrength = qBound(0.0, background.blurStrength, 200.0);
+    bg.blurScalePercent = qBound(drift::Background::minBlurScalePercent, background.blurScalePercent,
+                                 drift::Background::maxBlurScalePercent);
 
     const drift::Background &current = m_app->m_project.background();
     if (current.kind == bg.kind && current.color == bg.color
-        && qFuzzyCompare(current.blurStrength + 1.0, bg.blurStrength + 1.0))
+        && qFuzzyCompare(current.blurStrength + 1.0, bg.blurStrength + 1.0)
+        && current.blurScalePercent == bg.blurScalePercent)
         return;
 
     const drift::Project before = m_app->m_project;
@@ -604,6 +619,9 @@ ProjectFileController::SaveCapture ProjectFileController::captureSave(bool embed
     request.modifiedAt = m_app->m_project.modifiedAt();
     request.addons = drift::bundle::collectAddons(m_app->m_project);
     request.media = drift::bundle::collectMedia(m_app->m_project, embedSource);
+    // Fonts travel with a project that carries its media; a plain reference save leaves them out.
+    if (embedSource || !m_embeddedSources.isEmpty())
+        request.media += drift::bundle::collectFonts(m_app->m_project, &capture.fontsNotEmbedded);
 
     // The live project keeps changing under the user's hands, so the worker gets a copy that
     // shares nothing with it. History states never change after they are pushed, so sharing
@@ -630,18 +648,56 @@ ProjectFileController::SaveCapture ProjectFileController::captureSave(bool embed
     return capture;
 }
 
+namespace {
+
+drift::json::wire::SessionDoc sessionDocFromJson(const QJsonObject &root)
+{
+    drift::json::wire::SessionDoc session;
+    session.playheadUs = root.value(QStringLiteral("playheadUs")).toInteger();
+    session.snapEnabled = root.value(QStringLiteral("snapEnabled")).toBool(true);
+    session.rippleEnabled = root.value(QStringLiteral("rippleEnabled")).toBool();
+    if (root.contains(QStringLiteral("rippleMode")))
+        session.rippleMode = root.value(QStringLiteral("rippleMode")).toString();
+    session.allowClipOverlap = root.value(QStringLiteral("allowClipOverlap")).toBool();
+    if (root.contains(QStringLiteral("mediaViewMode")))
+        session.mediaViewMode = root.value(QStringLiteral("mediaViewMode")).toString();
+    if (root.contains(QStringLiteral("loopWorkArea")))
+        session.loopWorkArea = root.value(QStringLiteral("loopWorkArea")).toBool();
+    if (root.contains(QStringLiteral("undoHistorySettings"))) {
+        const QJsonObject history = root.value(QStringLiteral("undoHistorySettings")).toObject();
+        drift::json::wire::UndoHistorySettings settings;
+        if (history.contains(QStringLiteral("steps")))
+            settings.steps = history.value(QStringLiteral("steps")).toInt();
+        if (history.contains(QStringLiteral("persist")))
+            settings.persist = history.value(QStringLiteral("persist")).toBool();
+        session.undoHistorySettings = settings;
+    }
+    if (root.contains(QStringLiteral("guides"))) {
+        const QJsonObject guides = root.value(QStringLiteral("guides")).toObject();
+        drift::json::wire::GuidesDoc guidesDoc;
+        guidesDoc.enabled = guides.value(QStringLiteral("enabled")).toBool();
+        for (const QJsonValue &id : guides.value(QStringLiteral("active")).toArray())
+            guidesDoc.active.append(id.toString());
+        for (const QJsonValue &value : guides.value(QStringLiteral("sets")).toArray()) {
+            if (auto set = drift::guideSetFromJson(value.toObject()); set && !set->id.isEmpty())
+                guidesDoc.sets.push_back(std::move(*set));
+        }
+        session.guides = std::move(guidesDoc);
+    }
+    return session;
+}
+
+} // namespace
+
 drift::bundle::WriteRequest ProjectFileController::completeRequest(const SaveCapture &capture)
 {
     drift::bundle::WriteRequest request = capture.request;
-    QJsonObject root = capture.project->toJson();
-    for (auto it = capture.session.constBegin(); it != capture.session.constEnd(); ++it)
-        root.insert(it.key(), it.value());
-
-    QList<drift::HistoryStatePtr> states;
-    const QJsonObject history = AppController::historyJson(capture.history, &states);
-    if (!history.isEmpty())
-        root.insert(QStringLiteral("undoHistory"), history);
-    request.document = root;
+    drift::SaveParts parts;
+    parts.session = sessionDocFromJson(capture.session);
+    const drift::HistoryDocument historyDocument = drift::historyToJson(capture.history);
+    parts.history = drift::historyDocForSave(capture.history);
+    request.document = drift::writeProjectFile(*capture.project, parts, false);
+    const QList<drift::HistoryStatePtr> &states = historyDocument.states;
 
     // Derived media (mattes, stabilized renders) that only an older undo state points at still
     // has to travel with the project, or undoing back to it on another machine finds nothing.
@@ -930,6 +986,7 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
                 else
                     m_app->setLastMessage(adopt ? tr("Saved a copy") : tr("Project saved"),
                                           QStringLiteral("success"));
+                warnFontsNotEmbedded(capture->fontsNotEmbedded);
                 emit projectSaved(true);
                 startNextQueuedSave();
             },
@@ -1037,6 +1094,7 @@ struct ProjectFileController::LoadResult
     // Bundle loads only.
     drift::bundle::BundleInfo bundle;
     QHash<QString, QString> remap;
+    QString extractDir;
 };
 
 bool ProjectFileController::beginProjectLoad()
@@ -1399,6 +1457,7 @@ void ProjectFileController::packageProject(const QUrl &url)
                     emit projectMetadataChanged();
                 }
                 m_app->setLastMessage(tr("Shareable copy ready"), QStringLiteral("success"));
+                warnFontsNotEmbedded(capture->fontsNotEmbedded);
                 emit packageFinished(true, QStringLiteral("Shareable copy ready"));
             },
             Qt::QueuedConnection);
@@ -1642,6 +1701,7 @@ void ProjectFileController::loadProject(const QUrl &url)
                 deliver();
                 return;
             }
+            result->extractDir = destDir;
         }
 
         if (auto parsed = AppController::parseProjectJson(info->document))
@@ -1704,6 +1764,7 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
         m_app->setProjectLayoutChosen(true);
         const QString message = tr("Recovered unsaved work");
         m_app->setLastMessage(message, QStringLiteral("success"));
+        reportMissingFonts({});
         finishProjectLoad(true, message);
         return;
     }
@@ -1831,6 +1892,7 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
             message += QLatin1Char(' ') + tr("%n media file(s) could not be found.", nullptr, missing);
         m_app->setLastMessage(message, missing > 0 || result->skipped > 0 ? QStringLiteral("warning")
                                                                            : QStringLiteral("success"));
+        reportMissingFonts({});
         finishProjectLoad(true, message);
         return;
     }
@@ -1852,6 +1914,7 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
                         : tr("Project JSON loaded"),
             relinked);
         m_app->setLastMessage(message, missing > 0 ? QStringLiteral("warning") : QStringLiteral("success"));
+        reportMissingFonts({});
         finishProjectLoad(true, message);
         return;
     }
@@ -1933,6 +1996,14 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
     const drift::bundle::BundleInfo &bundle = result->bundle;
     const QHash<QString, QString> &remap = result->remap;
     m_pendingPathRemap = remap;
+    m_lastImportedFonts = drift::bundle::importBundledFonts(bundle.media, result->extractDir);
+    if (!m_lastImportedFonts.isEmpty()) {
+        drift::text::clearLayoutCache();
+#ifdef DRIFT_WITH_SKIA
+        drift::skia::clearTextGeometryCache();
+#endif
+        emit m_app->userFontsChanged();
+    }
     // A project saved without a title would open as "Untitled Project", which reads as if the
     // file had opened empty. The file name is what the user knows it by.
     const QString storedName = result->parsed->project.name().trimmed();
@@ -1959,13 +2030,61 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
     deleteRecoveryFile();
     m_app->setProjectLayoutChosen(true);
     const int missing = m_app->m_assetLibrary->missingCount();
-    const QString message = withRelinkNote(
+    QString message = withRelinkNote(
         missing > 0 ? tr("Project loaded, but %n media file(s) could not be found", nullptr, missing)
                     : tr("Project loaded"),
         relinked);
+    if (!m_lastImportedFonts.isEmpty())
+        message += QLatin1Char(' ') + tr("Added fonts from the project: %1.").arg(m_lastImportedFonts.join(QStringLiteral(", ")));
     m_app->setLastMessage(message, missing > 0 ? QStringLiteral("warning") : QStringLiteral("success"));
     reportMissingAddons(bundle.addons);
+    reportMissingFonts(bundle.addons);
     finishProjectLoad(true, message);
+}
+
+void ProjectFileController::reportMissingFonts(const QList<drift::bundle::AddonRef> &bundleAddons)
+{
+    m_bundleAddons = bundleAddons;
+    m_lastMissingFonts.clear();
+    for (const drift::bundle::MissingFont &font : drift::bundle::collectMissingFonts(m_app->m_project, bundleAddons)) {
+        m_lastMissingFonts.append(QVariantMap{
+            {QStringLiteral("family"), font.family},
+            {QStringLiteral("clips"), font.clips},
+            {QStringLiteral("addonId"), font.addonId},
+            {QStringLiteral("addonName"), font.addonName},
+        });
+    }
+    if (!m_lastMissingFonts.isEmpty())
+        emit missingFonts(m_lastMissingFonts);
+}
+
+drift::MissingFontGroups ProjectFileController::missingFontGroups() const
+{
+    drift::MissingFontGroups out;
+    for (const drift::bundle::MissingFont &font : drift::bundle::collectMissingFonts(m_app->m_project, m_bundleAddons)) {
+        const drift::MissingFontFamily entry{font.family, font.clips};
+        if (font.addonId.isEmpty()) {
+            out.missing.append(entry);
+            continue;
+        }
+        auto group = std::find_if(out.addons.begin(), out.addons.end(),
+                                  [&](const drift::MissingFontAddon &a) { return a.id == font.addonId; });
+        if (group == out.addons.end()) {
+            out.addons.append({font.addonId, font.addonName, QString(), {}});
+            group = out.addons.end() - 1;
+        }
+        group->families.append(entry);
+    }
+    return out;
+}
+
+void ProjectFileController::warnFontsNotEmbedded(const QStringList &families)
+{
+    if (families.isEmpty())
+        return;
+    m_app->setLastMessage(tr("Not embedded: %1. The font's licence forbids it, so it has to be installed where the project is opened.")
+                              .arg(families.join(QStringLiteral(", "))),
+                          QStringLiteral("warning"));
 }
 
 void ProjectFileController::reportMissingAddons(const QList<drift::bundle::AddonRef> &addons)
@@ -2325,7 +2444,8 @@ void ProjectFileController::detachGenerated(const QString &clipId, const QString
     m_app->notifyTracksChanged();
 }
 
-void ProjectFileController::applyFolderProject(drift::Project project, const QJsonObject &root,
+void ProjectFileController::applyFolderProject(drift::Project project, bool guidesPresent, bool guidesEnabled,
+                                               QStringList guidesActive, QList<drift::GuideSet> guideSets,
                                                const QString &label)
 {
     const drift::Project before = m_app->m_project;
@@ -2335,18 +2455,15 @@ void ProjectFileController::applyFolderProject(drift::Project project, const QJs
     m_app->m_undoStack.push(new drift::ProjectSnapshotCommand(&m_app->m_project, before, std::move(project), label));
     m_app->m_project.setTranscripts(transcripts);
 
-    if (root.contains(QStringLiteral("guides"))) {
-        const QJsonObject guides = root.value(QStringLiteral("guides")).toObject();
-        m_app->m_preview->restoreGuidesEnabled(guides.value(QStringLiteral("enabled")).toBool(false));
+    if (guidesPresent) {
+        m_app->m_preview->restoreGuidesEnabled(guidesEnabled);
         m_app->m_projectGuideSets.clear();
-        for (const QJsonValue &value : guides.value(QStringLiteral("sets")).toArray()) {
-            drift::GuideSet set = drift::guideSetFromJson(value.toObject());
+        for (const drift::GuideSet &set : guideSets) {
             if (!set.id.isEmpty())
                 m_app->m_projectGuideSets.append(set);
         }
         m_app->m_activeGuideSets.clear();
-        for (const QJsonValue &value : guides.value(QStringLiteral("active")).toArray()) {
-            const QString id = value.toString();
+        for (const QString &id : guidesActive) {
             if (m_app->findGuideSet(id) && !m_app->m_activeGuideSets.contains(id))
                 m_app->m_activeGuideSets.append(id);
         }
@@ -2655,17 +2772,18 @@ QString writeRecoveryTemp(const drift::Project &project, QJsonObject session,
                           const drift::HistoryCapture &history, const QJsonObject &meta,
                           const QString &path)
 {
-    QJsonObject root = project.toJson();
-    for (auto it = session.constBegin(); it != session.constEnd(); ++it)
-        root.insert(it.key(), it.value());
-    if (const QJsonObject json = AppController::historyJson(history); !json.isEmpty())
-        root.insert(QStringLiteral("undoHistory"), json);
-    root.insert(QStringLiteral("__recovery"), meta);
+    drift::SaveParts parts;
+    parts.session = sessionDocFromJson(session);
+    parts.history = drift::historyDocForSave(history);
+    drift::json::wire::RecoveryMeta recovery;
+    recovery.originalPath = meta.value(QStringLiteral("originalPath")).toString();
+    recovery.projectName = meta.value(QStringLiteral("projectName")).toString();
+    recovery.savedAt = meta.value(QStringLiteral("savedAt")).toString();
+    parts.recovery = std::move(recovery);
 
     // A low level: this runs every few seconds, and the long-range window is what shrinks a
     // history of near-identical states, not the level.
-    const QByteArray packed =
-        drift::bundle::compressText(QJsonDocument(root).toJson(QJsonDocument::Compact), 3);
+    const QByteArray packed = drift::bundle::compressText(drift::writeProjectFile(project, parts, false), 3);
     if (packed.isEmpty())
         return {};
 

@@ -427,7 +427,8 @@ void drawModelPrimitives(QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *prog,
         const ModelMaterial &mat = materials.at(qBound(0, prim.material, materials.size() - 1));
         bindModelMaterial(gl, prog, mat, textures, depthWrite, forceBlend);
         gl->glDrawElements(GL_TRIANGLES, prim.indexCount, GL_UNSIGNED_INT,
-                           reinterpret_cast<void *>(qint64(prim.firstIndex) * sizeof(uint32_t)));
+                           reinterpret_cast<void *>(static_cast<uintptr_t>(static_cast<std::size_t>(prim.firstIndex)
+                                                                          * sizeof(uint32_t))));
     };
 
     if (forceBlend) {
@@ -587,11 +588,13 @@ void uploadPalette(QOpenGLExtraFunctions *gl, const GlModelGpu &m, const QVector
     const int rows = std::min(m.paletteRows, int(palette.size()));
     if (rows <= 0)
         return;
-    QVector<float> texels(rows * 16);
+    // Extruded text refills up to a few thousand rows every frame.
+    thread_local std::vector<float> texels;
+    texels.resize(size_t(rows) * 16);
     for (int r = 0; r < rows; ++r)
-        std::memcpy(texels.data() + r * 16, palette[r].constData(), 16 * sizeof(float));
+        std::memcpy(texels.data() + size_t(r) * 16, palette[r].constData(), 16 * sizeof(float));
     gl->glBindTexture(GL_TEXTURE_2D, m.paletteTex);
-    gl->glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 4, rows, GL_RGBA, GL_FLOAT, texels.constData());
+    gl->glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 4, rows, GL_RGBA, GL_FLOAT, texels.data());
 }
 
 } // namespace
@@ -610,8 +613,17 @@ GlModelGpu *acquireGlModel(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QStri
         return nullptr;
 
     const QFileInfo info(path);
-    const QString key =
-        info.absoluteFilePath() + QLatin1Char(':') + QString::number(info.lastModified().toMSecsSinceEpoch());
+    return acquireGlModelKeyed(rt, gl,
+                               info.absoluteFilePath() + QLatin1Char(':')
+                                   + QString::number(info.lastModified().toMSecsSinceEpoch()),
+                               std::move(cpu));
+}
+
+GlModelGpu *acquireGlModelKeyed(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &key,
+                                std::shared_ptr<const ModelAsset> cpu)
+{
+    if (key.isEmpty() || !cpu)
+        return nullptr;
 
     auto &cache = rt.models;
     const auto existing = cache.index.find(key);
@@ -749,7 +761,7 @@ void ensureHeadProxy(GlRuntime &rt, QOpenGLExtraFunctions *gl)
     QVector<float> verts;
     QVector<uint32_t> indices;
     buildUvSphere(24, 16, &verts, &indices);
-    rt.headProxy.indexCount = indices.size();
+    rt.headProxy.indexCount = static_cast<int>(indices.size());
     gl->glGenVertexArrays(1, &rt.headProxy.vao);
     gl->glGenBuffers(1, &rt.headProxy.vbo);
     gl->glGenBuffers(1, &rt.headProxy.ibo);
@@ -774,7 +786,7 @@ bool uploadFaceMeshGpu(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &
     if (pos.isEmpty() || rest.indices.isEmpty())
         return false;
 
-    const int vertexCount = pos.size();
+    const int vertexCount = static_cast<int>(pos.size());
     QVector<float> verts(vertexCount * 8);
     for (int i = 0; i < vertexCount; ++i) {
         const QVector3D &p = pos.at(i);
@@ -819,7 +831,7 @@ bool uploadFaceMeshGpu(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &
         gl->glBufferSubData(GL_ARRAY_BUFFER, 0, vboBytes, verts.constData());
     }
 
-    const int indexCount = rest.indices.size();
+    const int indexCount = static_cast<int>(rest.indices.size());
     if (gpu.path != path || gpu.indexCount != indexCount) {
         gl->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ibo);
         gl->glBufferData(GL_ELEMENT_ARRAY_BUFFER,
@@ -1147,7 +1159,8 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
     if (!gl || !request.asset || canvasSize.isEmpty())
         return {};
 
-    GlModelGpu *model = acquireGlModel(rt, gl, request.path, request.asset);
+    GlModelGpu *model = request.assetKey.isEmpty() ? acquireGlModel(rt, gl, request.path, request.asset)
+                                                   : acquireGlModelKeyed(rt, gl, request.assetKey, request.asset);
     if (!model || !model->cpu)
         return {};
 
@@ -1225,10 +1238,13 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
             aabbMin = cpu.aabbMin;
             aabbMax = cpu.aabbMax;
         }
-        const QMatrix4x4 world = modelClipWorld(request.rect, request.rotation, request.pose3d,
-                                                aabbMin, aabbMax,
-                                                request.canvas.isEmpty() ? QSizeF(canvasSize) : request.canvas,
-                                                request.params.scale, request.params.scaleZ);
+        const QMatrix4x4 world =
+            request.placement == model3d::ModelPlacement::TextBlock && cpu.rig
+                ? textClipWorld(request.rect, request.rotation, request.pose3d, cpu.rig->restCentre,
+                                cpu.rig->restInvScale, request.blockScale)
+                : modelClipWorld(request.rect, request.rotation, request.pose3d, aabbMin, aabbMax,
+                                 request.canvas.isEmpty() ? QSizeF(canvasSize) : request.canvas,
+                                 request.params.scale, request.params.scaleZ);
         // Canvas px -> NDC with no row flip: the layer's v=0 is the canvas top, as everywhere in
         // the compositor (see modelMatrixFor).
         QMatrix4x4 ndc;

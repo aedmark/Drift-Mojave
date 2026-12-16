@@ -596,10 +596,10 @@ void VectorTest::svgOverrideKeyframes()
     QVERIFY(isColor(renderAt(end, 0.0, QSize(200, 100)).pixel(30, 50), 255, 0, 0));
     QVERIFY(isColor(renderAt(source.resolvedAt(0), 0.0, QSize(200, 100)).pixel(30, 50), 0, 0, 0));
 
-    const VectorSource loaded = VectorSource::fromJson(source.toJson());
+    const VectorSource loaded = VectorSource::fromJson(source.toJson()).value();
     QCOMPARE(loaded.keyframes.size(), source.keyframes.size());
     QCOMPARE(loaded.keyframes.value(QStringLiteral("svg.strokeWidth")).evaluateAt(secondsToUs(1.0)), 20.0);
-    QVERIFY(!VectorSource::fromJson(styledSource().toJson()).isAnimated());
+    QVERIFY(!VectorSource::fromJson(styledSource().toJson()).value().isAnimated());
     QVERIFY(!styledSource().toJson().contains(QStringLiteral("keyframes")));
 
     // Unknown keys and the non-scalar visible are refused.
@@ -669,7 +669,7 @@ Project vectorProject(VectorSource source, double speed, bool reverse)
     Project project;
     project.setResolution(200, 100);
     project.tracks().clear();
-    project.tracks().append(Track{.type = TrackType::Shape});
+    project.tracks().append(Track{.id = {}, .type = TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     Clip clip;
     clip.id = QStringLiteral("vec");
     clip.type = ClipType::Vector;

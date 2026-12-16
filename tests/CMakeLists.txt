@@ -30,6 +30,11 @@ target_include_directories(tst_chapters PRIVATE ../src)
 target_link_libraries(tst_chapters PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
 add_test(NAME Chapters COMMAND tst_chapters)
 
+qt_add_executable(tst_mediarepair tst_mediarepair.cpp)
+target_include_directories(tst_mediarepair PRIVATE ../src)
+target_link_libraries(tst_mediarepair PRIVATE Qt6::Test driftengine)
+add_test(NAME MediaRepair COMMAND tst_mediarepair)
+
 qt_add_executable(tst_interchange_vegas tst_interchange_vegas.cpp)
 target_include_directories(tst_interchange_vegas PRIVATE ../src)
 target_link_libraries(tst_interchange_vegas PRIVATE Qt6::Test driftcore driftengine)
@@ -110,6 +115,11 @@ target_include_directories(tst_recordinglocation PRIVATE ../src)
 target_link_libraries(tst_recordinglocation PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
 add_test(NAME RecordingLocation COMMAND tst_recordinglocation)
 
+qt_add_executable(tst_stemseparator tst_stemseparator.cpp)
+target_include_directories(tst_stemseparator PRIVATE ../src)
+target_link_libraries(tst_stemseparator PRIVATE Qt6::Test driftengine)
+add_test(NAME StemSeparator COMMAND tst_stemseparator)
+
 qt_add_executable(tst_stemmask tst_stemmask.cpp)
 target_include_directories(tst_stemmask PRIVATE ../src)
 target_link_libraries(tst_stemmask PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
@@ -181,9 +191,10 @@ qt_add_executable(tst_manip
     ../src/ui/manip/PathEditCore.cpp
     ../src/ui/manip/StrokeSmoother.cpp
     ../src/ui/manip/CurveGraphModel.cpp
-    ../src/ui/manip/ClipFrameMapper.cpp)
+    ../src/ui/manip/ClipFrameMapper.cpp
+    ../src/ui/preview/ToolCursor.cpp)
 target_include_directories(tst_manip PRIVATE ../src)
-target_link_libraries(tst_manip PRIVATE Qt6::Test Qt6::Core Qt6::Gui driftengine driftcore)
+target_link_libraries(tst_manip PRIVATE Qt6::Test Qt6::Core Qt6::Gui Qt6::Quick driftengine driftcore)
 add_test(NAME Manip COMMAND tst_manip)
 
 qt_add_executable(tst_colorwheel tst_colorwheel.cpp)
@@ -196,25 +207,39 @@ target_include_directories(tst_pdfsource PRIVATE ../src)
 target_link_libraries(tst_pdfsource PRIVATE Qt6::Test driftcore)
 add_test(NAME PdfSource COMMAND tst_pdfsource)
 
-qt_add_executable(tst_editorstate
-    tst_editorstate.cpp
-    # Compiled here rather than in driftapp: they read the DRIFT_VERSION/endpoint defines, which
-    # the app sets to release values and this test pins to its own, or they carry QML_ELEMENT.
+# Sources that live in drift rather than driftapp (they carry QML_ELEMENT, or read the
+# DRIFT_VERSION/endpoint defines the app sets to release values), compiled once for every test that
+# needs them instead of once per test. The tests pin DRIFT_VERSION to the project version.
+# ThemeManager uses ZipArchive and AndroidUri: the driftapp tests get them from driftcore/driftengine,
+# the theme-only tests compile them themselves.
+add_library(drifttesttheme STATIC
+    ../src/ui/theme/ThemeManager.cpp
+    ../src/core/base/Json.cpp
+    ${DRIFT_THEME_TOKEN_SOURCES}
+)
+target_include_directories(drifttesttheme PUBLIC ../src)
+target_include_directories(drifttesttheme SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/third_party/glaze/include)
+target_link_libraries(drifttesttheme PUBLIC Qt6::Qml Qt6::Quick)
+
+add_library(drifttestapp STATIC
     ../src/app/online/addons/AddonManager.cpp
     ../src/app/mcp/protocol/McpProtocol.cpp
-    ../src/ui/theme/ThemeManager.cpp
-    ${DRIFT_THEME_TOKEN_SOURCES}
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
     ../src/app/online/marketplace/MarketTransport.cpp
     ../src/app/online/market/MarketIdentity.cpp
     ../src/app/editor/WorkspaceStore.cpp
 )
+target_link_libraries(drifttestapp PUBLIC drifttesttheme driftapp driftcore driftengine)
+target_compile_definitions(drifttestapp PRIVATE DRIFT_VERSION="${PROJECT_VERSION}")
+
+qt_add_executable(tst_editorstate tst_editorstate.cpp)
 target_include_directories(tst_editorstate PRIVATE ../src)
 # driftapp holds the multicam provider too, not just the store: the id QML addresses a tile by is
 # parsed there. Costs a Qt6::Quick link, but needs no QML engine — requestImage is called directly.
-target_link_libraries(tst_editorstate PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network driftapp driftcore driftengine)
+target_link_libraries(tst_editorstate PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine)
 target_compile_definitions(tst_editorstate PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    DRIFT_TEST_ANIMATIONS_DIR="${CMAKE_SOURCE_DIR}/animations"
     DRIFT_TEST_DENOISE_MODEL_DIR="${CMAKE_SOURCE_DIR}/models/deepfilternet3"
     DRIFT_VERSION="${PROJECT_VERSION}")
 if(DRIFT_WITH_SKIA)
@@ -265,12 +290,21 @@ target_compile_definitions(tst_addonpackage PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 add_test(NAME AddonPackage COMMAND tst_addonpackage)
 
+qt_add_executable(tst_packagecatalogs tst_packagecatalogs.cpp)
+target_include_directories(tst_packagecatalogs PRIVATE ../src)
+target_link_libraries(tst_packagecatalogs PRIVATE Qt6::Test driftengine)
+target_compile_definitions(tst_packagecatalogs PRIVATE
+    DRIFT_TEST_EFFECT_TEMPLATES_DIR="${CMAKE_SOURCE_DIR}/effect-templates")
+add_test(NAME PackageCatalogs COMMAND tst_packagecatalogs)
+
 qt_add_executable(tst_addoncatalog
     tst_addoncatalog.cpp
     ../src/app/online/addons/AddonCatalog.cpp
+    ../src/core/base/Json.cpp
 )
 target_include_directories(tst_addoncatalog PRIVATE ../src)
-target_link_libraries(tst_addoncatalog PRIVATE Qt6::Test Qt6::Core)
+target_include_directories(tst_addoncatalog SYSTEM PRIVATE ../third_party/glaze/include)
+target_link_libraries(tst_addoncatalog PRIVATE Qt6::Test Qt6::Core Qt6::Gui)
 add_test(NAME AddonCatalog COMMAND tst_addoncatalog)
 
 qt_add_executable(tst_marketidentity
@@ -291,6 +325,7 @@ qt_add_executable(tst_marketplace
     ../src/app/online/market/MarketIdentity.cpp
     ../src/app/online/marketplace/MarketTransport.cpp
     ../src/app/online/marketplace/MarketplaceManifest.cpp
+    ../src/core/base/Json.cpp
     ../src/app/online/marketplace/MarketItem.cpp
     ../src/app/qmldata/KeyValueEntry.h
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
@@ -303,7 +338,8 @@ qt_add_executable(tst_marketplace
     ../src/app/online/downloads/DownloadCenter.cpp
 )
 target_include_directories(tst_marketplace PRIVATE ../src)
-target_link_libraries(tst_marketplace PRIVATE Qt6::Test Qt6::Core Qt6::Network Qt6::Qml)
+target_include_directories(tst_marketplace SYSTEM PRIVATE ../third_party/glaze/include)
+target_link_libraries(tst_marketplace PRIVATE Qt6::Test Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml)
 target_compile_definitions(tst_marketplace PRIVATE
     DRIFT_MARKET_API_URL=""
     DRIFT_MARKET_CLIENT_KEY="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -390,6 +426,7 @@ if(DRIFT_WITH_SKIA)
     target_link_libraries(tst_skia PRIVATE Qt6::Test Qt6::Gui Qt6::OpenGL driftengine Skia::Skia)
     target_compile_definitions(tst_skia PRIVATE
         DRIFT_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts"
+        DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
         DRIFT_TEST_EMOJI_FONT_DIR="${CMAKE_SOURCE_DIR}/emoji-fonts")
     add_test(NAME Skia COMMAND tst_skia)
 
@@ -400,193 +437,10 @@ if(DRIFT_WITH_SKIA)
     add_test(NAME Vector COMMAND tst_vector)
 endif()
 
-qt_add_executable(tst_mcp
-    tst_mcp.cpp
-    ../src/app/mcp/protocol/McpSession.cpp
-    ../src/app/platform/RunningInstances.cpp
-    ../src/app/platform/ProcessMemory.cpp
-    ../src/app/mcp/tools/McpCatalog.cpp
-    ../src/app/mcp/protocol/McpProtocol.cpp
-    ../src/app/mcp/transport/McpHttp.cpp
-    ../src/ui/imageproviders/segment/SegmentImageStore.cpp
-    ../src/playback/preview/ClipPreviewImageStore.cpp
-    ../src/playback/preview/SplitPreviewImageStore.cpp
-    ../src/ui/imageproviders/slippreview/SlipPreviewImageStore.cpp
-    ../src/ui/imageproviders/multicam/MulticamImageStore.cpp
-    ../src/app/editor/AppController.cpp
-    ../src/app/editor/GuideViews.h
-    ../src/app/editor/EffectCatalogViews.h
-    ../src/app/editor/EffectViews.h
-    ../src/app/editor/TimelineViews.h
-    ../src/app/mcp/GadgetJson.cpp
-    ../src/app/surfaces/EditorSurfaceTargets.cpp
-    ../src/app/editor/appcontroller/AppControllerClipModel.cpp
-    ../src/app/editor/appcontroller/AppControllerInternal.cpp
-    ../src/app/editor/appcontroller/AppControllerTimeline.cpp
-    ../src/app/editor/appcontroller/AppControllerTakes.cpp
-    ../src/app/editor/appcontroller/AppControllerGrouping.cpp
-    ../src/app/editor/appcontroller/AppControllerSubtitleMulticam.cpp
-    ../src/app/editor/appcontroller/AppControllerAdjustments.cpp
-    ../src/app/editor/appcontroller/AppControllerClipProps.cpp
-    ../src/app/editor/appcontroller/AppControllerComposite.cpp
-    ../src/app/editor/appcontroller/AppControllerVector.cpp
-    ../src/app/editor/appcontroller/AppControllerShapeEdit.cpp
-    ../src/app/editor/appcontroller/AppControllerKeyframes.cpp
-    ../src/app/editor/appcontroller/AppControllerEffects.cpp
-    ../src/app/editor/appcontroller/AppControllerTracks.cpp
-    ../src/app/editor/appcontroller/AppControllerTitleTemplates.cpp
-    ../src/app/editor/TextCatalogViews.h
-    ../src/app/editor/TextStyleViews.h
-    ../src/app/editor/keymap/Keymap.h
-    ../src/app/editor/keymap/Keymap.cpp
-    ../src/app/editor/keymap/KeymapCatalog.h
-    ../src/app/editor/keymap/KeymapCatalog.cpp
-    ../src/app/editor/keymap/KeymapPresets.h
-    ../src/app/editor/keymap/KeymapPresets.cpp
-    ../src/app/editor/appcontroller/AppControllerProject.cpp
-    ../src/app/editor/appcontroller/AppControllerTextLayers.cpp
-    ../src/app/mcp/McpController.cpp
-    ../src/app/mcp/AgentImageLog.cpp
-    ../src/app/editor/PreferencesController.cpp
-    ../src/app/GraphicsApiChoice.cpp
-    ../src/app/editor/InterchangeController.cpp
-    ../src/app/editor/ProjectFileController.cpp
-    ../src/app/editor/ProjectFolderController.cpp
-    ../src/app/bin/AssetPreviewController.cpp
-    ../src/app/editor/sessions/SpeedCurveController.cpp
-    ../src/app/editor/sessions/CurveEditorController.cpp
-    ../src/app/editor/sessions/KeyframeController.cpp
-    ../src/app/editor/sessions/KeyframeCurves.cpp
-    ../src/app/editor/sessions/KeyframeCurvesModel.cpp
-    ../src/app/editor/sessions/KeyframeRows.cpp
-    ../src/app/editor/sessions/KeyframeRowsModel.cpp
-    ../src/app/editor/sessions/KeyframeSelection.cpp
-    ../src/app/editor/sessions/KeyframeTimeView.cpp
-    ../src/app/editor/sessions/MaskEditSession.cpp
-    ../src/app/editor/sessions/PathEditSession.cpp
-    ../src/app/editor/sessions/MaskStackModel.cpp
-    ../src/app/editor/sessions/MaskSelection.cpp
-    ../src/app/editor/sessions/MaskingController.cpp
-    ../src/app/editor/sessions/SubtitleController.cpp
-    ../src/app/editor/sessions/TeleprompterController.cpp
-    ../src/app/editor/sessions/SubtitleCueModel.cpp
-    ../src/app/editor/sessions/SubtitleCueFilterModel.cpp
-    ../src/app/jobs/vision/SegmentationController.cpp
-    ../src/app/jobs/vision/SceneDetectController.cpp
-    ../src/app/jobs/vision/DepthController.cpp
-    ../src/app/jobs/render/BakeController.cpp
-    ../src/app/jobs/render/BakeFingerprint.cpp
-    ../src/app/jobs/audio/DenoiseController.cpp
-    ../src/app/jobs/capture/CaptureController.cpp
-    ../src/app/jobs/audio/AudioAlignController.cpp
-    ../src/app/color/ColorController.cpp
-    ../src/app/color/ScopesController.cpp
-    ../src/app/color/LookThumbnailService.cpp
-    ../src/app/editor/BlendPreviewController.cpp
-    ../src/ui/imageproviders/color/ColorImageProvider.cpp
-    ../src/app/jobs/vision/RestoreController.cpp
-    ../src/app/jobs/vision/FaceTrackingController.cpp
-    ../src/app/jobs/vision/StabilizeController.cpp
-    ../src/app/commandbar/CommandBarController.cpp
-    ../src/app/commandbar/CommandCatalog.cpp
-    ../src/app/commandbar/CommandPrompt.cpp
-    ../src/app/commandbar/CommandRetriever.cpp
-    ../src/app/jobs/vision/TrackingController.cpp
-    ../src/app/jobs/vision/TrackerListModel.cpp
-    ../src/app/bin/MediaBinController.cpp
-    ../src/app/bin/SourceLabController.cpp
-    ../src/app/jobs/audio/TtsController.cpp
-    ../src/app/jobs/audio/VoiceLibrary.cpp
-    ../src/ui/preview/Outliner3dModel.cpp
-    ../src/ui/preview/PreviewController.cpp
-    ../src/ui/manip/SnapService.cpp
-    ../src/ui/manip/DragSession.cpp
-    ../src/ui/manip/PathEditCore.cpp
-    ../src/app/online/addons/AddonCatalog.cpp
-    ../src/app/online/addons/AddonManager.cpp
-    ../src/app/jobs/JobRegistry.cpp
-    ../src/app/online/CloudProviders.cpp
-    ../src/app/bin/AssetLibrary.cpp
-    ../src/app/bin/BinFolderListModel.cpp
-    ../src/app/editor/TimelineClipsModel.cpp
-    ../src/ui/timeline/ClipThumbnailStore.cpp
-    ../src/ui/timeline/GopIndexStore.cpp
-    ../src/ui/timeline/TimelineCursors.cpp
-    ../src/playback/PlaybackEngine.cpp
-    ../src/playback/PlaybackClock.cpp
-    ../src/playback/AudioOutputChannel.cpp
-    ../src/playback/preview/CompositorService.cpp
-    ../src/playback/stats/PerfLog.cpp
-    ../src/playback/stats/PlaybackStats.cpp
-    ../src/playback/stats/PlaybackDiagnostics.cpp
-    ../src/playback/preview/ClipPreviewPlayer.cpp
-    ../src/app/mcp/tools/McpDispatcher.cpp
-    ../src/app/mcp/tools/McpDispatcherExtended.cpp
-    ../src/ui/theme/ThemeManager.cpp
-    ${DRIFT_THEME_TOKEN_SOURCES}
-    ../src/app/forge/PackageInstaller.cpp
-    ../src/app/mcp/tools/McpEffectAuthoring.cpp
-    ../src/app/mcp/tools/McpProceduralAuthoring.cpp
-    ../src/app/mcp/tools/McpProjectFolder.cpp
-    ../src/app/mcp/tools/McpWorkspace.cpp
-    ../src/app/procedural/ProceduralAuthoringService.cpp
-    ../src/app/mcp/protocol/McpValidate.cpp
-    ../src/app/mcp/tools/McpMarket.cpp
-    ../src/app/online/marketplace/MarketInstall.cpp
-    ../src/app/online/marketplace/StockInstaller.cpp
-    ../src/app/online/marketplace/MarketSourceBrowser.cpp
-    ../src/app/online/marketplace/MarketplaceManifest.cpp
-    ../src/app/online/marketplace/CommunityInstaller.cpp
-    ../src/app/online/marketplace/MarketItem.cpp
-    ../src/app/qmldata/KeyValueEntry.h
-    ../src/app/online/marketplace/MarketInstallRouter.cpp
-    ../src/app/online/assets/SfxLibrary.cpp
-    ../src/app/online/downloads/DownloadCenter.cpp
-    ../src/app/online/marketplace/MarketTransport.cpp
-    ../src/app/online/assets/DriftAssetStore.cpp
-    ../src/app/online/market/MarketIdentity.cpp
-    ../src/app/mcp/transport/McpServer.cpp
-    ../src/app/mcp/transport/McpStdio.cpp
-    ../src/app/mcp/transport/McpBridge.cpp
-    ../src/app/mcp/transport/McpStdioServer.cpp
-    ../src/app/editor/MaskView.h
-    ../src/app/editor/CatalogViews.h
-    ../src/app/editor/GraphicClipViews.h
-    ../src/app/editor/ClipRefView.h
-    ../src/app/bin/AssetView.h
-    ../src/app/bin/ImageSequenceView.h
-    ../src/app/bin/MediaBinHealth.h
-    ../src/app/editor/AssetDropViews.h
-    ../src/app/editor/AudioDeviceGadgets.h
-    ../src/app/editor/CameraState.h
-    ../src/app/editor/EffectCatalogViews.h
-    ../src/app/editor/EffectViews.h
-    ../src/app/editor/ExportGadgets.h
-    ../src/app/editor/GuideViews.h
-    ../src/app/editor/LoudnessOutcome.h
-    ../src/app/editor/TextCatalogViews.h
-    ../src/app/editor/TextStyleViews.h
-    ../src/app/editor/TimelineViews.h
-    ../src/app/editor/WaveformChannelPeaks.h
-    ../src/app/editor/sessions/KeyframePointView.h
-    ../src/app/editor/sessions/KeyframeViews.h
-    ../src/app/forge/ForgeViews.h
-    ../src/app/jobs/audio/DuckValues.h
-    ../src/app/jobs/render/BakeValues.h
-    ../src/app/jobs/vision/SceneValues.h
-    ../src/app/jobs/vision/TrackingValues.h
-    ../src/app/mcp/AudioResultViews.h
-    ../src/app/mcp/ToolLogEntry.h
-    ../src/app/platform/LaunchIntent.h
-    ../src/app/qmldata/EasingViews.h
-    ../src/app/qmldata/KeyframePropDef.h
-    ../src/ui/manip/ManipModifiers.h
-    ../src/ui/nodes/NodeListModel.h
-    ../src/ui/nodes/NodeListModel.cpp
-    ../src/ui/preview/PreviewBox.h
-)
+# Links driftapp like tst_mcp_golden, so the app controllers are compiled once, in driftapp.
+qt_add_executable(tst_mcp tst_mcp.cpp)
 target_include_directories(tst_mcp PRIVATE ../src)
-target_link_libraries(tst_mcp PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Network Qt6::Multimedia Qt6::Concurrent driftcore driftengine driftsurfaces)
+target_link_libraries(tst_mcp PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Network Qt6::Multimedia Qt6::Concurrent drifttestapp driftapp driftcore driftengine driftsurfaces)
 target_compile_definitions(tst_mcp PRIVATE DRIFT_VERSION="${PROJECT_VERSION}"
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 qt_add_resources(tst_mcp "procedural_docs"
@@ -602,27 +456,25 @@ add_test(NAME Mcp COMMAND tst_mcp)
 drift_copy_effects(tst_mcp)
 drift_copy_transitions(tst_mcp)
 
-qt_add_executable(tst_gadgetjson tst_gadgetjson.cpp ../src/app/mcp/GadgetJson.cpp ../src/app/qmldata/KeyValueEntry.h)
-target_include_directories(tst_gadgetjson PRIVATE ../src)
-target_link_libraries(tst_gadgetjson PRIVATE Qt6::Test Qt6::Gui)
-add_test(NAME GadgetJson COMMAND tst_gadgetjson)
+# The view headers are sources so moc generates the staticMetaObject the key check reads.
+qt_add_executable(tst_viewjson tst_viewjson.cpp
+    ../src/app/qmldata/KeyValueEntry.h ../src/app/editor/MaskView.h ../src/app/editor/sessions/KeyframePointView.h
+    ../src/app/editor/TextStyleViews.h ../src/app/editor/TextCatalogViews.h ../src/app/editor/TimelineViews.h
+    ../src/app/editor/EffectViews.h ../src/app/editor/EffectCatalogViews.h ../src/app/editor/ExportGadgets.h)
+target_include_directories(tst_viewjson PRIVATE ../src)
+target_link_libraries(tst_viewjson PRIVATE Qt6::Test driftcore)
+add_test(NAME ViewJson COMMAND tst_viewjson)
+
+qt_add_executable(tst_json tst_json.cpp)
+target_include_directories(tst_json PRIVATE ../src)
+target_link_libraries(tst_json PRIVATE Qt6::Test driftcore)
+add_test(NAME Json COMMAND tst_json)
 
 # MCP JSON pinned byte for byte (tests/data/mcp-golden). Links driftapp like tst_editorstate, so
 # every app controller (and the tst_mcp source list's dispatcher and MCP controller) is already in.
-qt_add_executable(tst_mcp_golden
-    tst_mcp_golden.cpp
-    # Compiled here rather than in driftapp, as for tst_editorstate: they read the DRIFT_VERSION/
-    # endpoint defines or carry QML_ELEMENT.
-    ../src/app/online/addons/AddonManager.cpp
-    ../src/app/mcp/protocol/McpProtocol.cpp
-    ../src/ui/theme/ThemeManager.cpp
-    ${DRIFT_THEME_TOKEN_SOURCES}
-    ../src/app/online/marketplace/MarketSourceBrowser.cpp
-    ../src/app/online/marketplace/MarketTransport.cpp
-    ../src/app/online/market/MarketIdentity.cpp
-)
+qt_add_executable(tst_mcp_golden tst_mcp_golden.cpp)
 target_include_directories(tst_mcp_golden PRIVATE ../src)
-target_link_libraries(tst_mcp_golden PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network driftapp driftcore driftengine)
+target_link_libraries(tst_mcp_golden PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine)
 target_compile_definitions(tst_mcp_golden PRIVATE DRIFT_VERSION="${PROJECT_VERSION}"
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 add_test(NAME McpGolden COMMAND tst_mcp_golden)
@@ -632,15 +484,13 @@ drift_copy_transitions(tst_mcp_golden)
 
 qt_add_executable(tst_thememanager
     tst_thememanager.cpp
-    ../src/ui/theme/ThemeManager.cpp
-    ${DRIFT_THEME_TOKEN_SOURCES}
     ../src/core/base/ZipArchive.cpp
     ../src/engine/platform/AndroidUri.cpp)
 target_include_directories(tst_thememanager PRIVATE ../src)
 target_compile_definitions(tst_thememanager PRIVATE
     "DRIFT_MAIN_CPP=\"${CMAKE_SOURCE_DIR}/src/app/main.cpp\""
 )
-target_link_libraries(tst_thememanager PRIVATE Qt6::Test Qt6::Qml Qt6::Quick ZLIB::ZLIB)
+target_link_libraries(tst_thememanager PRIVATE Qt6::Test Qt6::Qml Qt6::Quick ZLIB::ZLIB drifttesttheme)
 qt_add_resources(tst_thememanager "drift_themes"
     PREFIX "/themes"
     BASE "${CMAKE_SOURCE_DIR}/resources/themes"
@@ -677,8 +527,6 @@ endforeach()
 qt_add_executable(tst_windowbackdrop
     tst_windowbackdrop.cpp
     ../src/ui/theme/backdrop/WindowBackdrop.cpp
-    ../src/ui/theme/ThemeManager.cpp
-    ${DRIFT_THEME_TOKEN_SOURCES}
     ../src/core/base/ZipArchive.cpp
     ../src/engine/platform/AndroidUri.cpp
     ${_drift_windowbackdrop_platform}
@@ -688,7 +536,7 @@ target_compile_definitions(tst_windowbackdrop PRIVATE
     "DRIFT_MAIN_CPP=\"${CMAKE_SOURCE_DIR}/src/app/main.cpp\""
     ${DRIFT_BACKDROP_PLATFORM_DEFS}
 )
-target_link_libraries(tst_windowbackdrop PRIVATE Qt6::Test Qt6::Qml Qt6::Quick ZLIB::ZLIB ${DRIFT_BACKDROP_PLATFORM_LIBS})
+target_link_libraries(tst_windowbackdrop PRIVATE Qt6::Test Qt6::Qml Qt6::Quick ZLIB::ZLIB drifttesttheme ${DRIFT_BACKDROP_PLATFORM_LIBS})
 qt_add_resources(tst_windowbackdrop "drift_themes"
     PREFIX "/themes"
     BASE "${CMAKE_SOURCE_DIR}/resources/themes"
@@ -704,7 +552,7 @@ set_tests_properties(WindowBackdrop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offs
 
 qt_add_executable(tst_workspacestore tst_workspacestore.cpp ../src/app/editor/WorkspaceStore.cpp)
 target_include_directories(tst_workspacestore PRIVATE ../src)
-target_link_libraries(tst_workspacestore PRIVATE Qt6::Test Qt6::Core)
+target_link_libraries(tst_workspacestore PRIVATE Qt6::Test Qt6::Core driftcore)
 qt_add_resources(tst_workspacestore "workspace_presets"
     PREFIX "/workspaces"
     BASE ../resources/workspaces
@@ -724,7 +572,29 @@ qt_add_resources(tst_workspacestore "workspace_presets"
 )
 add_test(NAME WorkspaceStore COMMAND tst_workspacestore)
 
-qt_add_executable(tst_searchindex tst_searchindex.cpp ../src/app/editor/SearchIndex.cpp ../src/app/mcp/GadgetJson.cpp
+qt_add_executable(tst_presetstores tst_presetstores.cpp ../src/app/crash/CrashStore.cpp)
+target_include_directories(tst_presetstores PRIVATE ../src)
+target_link_libraries(tst_presetstores PRIVATE Qt6::Test Qt6::Core driftcore)
+add_test(NAME PresetStores COMMAND tst_presetstores)
+
+qt_add_executable(tst_voicelibrary tst_voicelibrary.cpp)
+target_include_directories(tst_voicelibrary PRIVATE ../src)
+target_link_libraries(tst_voicelibrary PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine)
+target_compile_definitions(tst_voicelibrary PRIVATE DRIFT_VERSION="${PROJECT_VERSION}")
+add_test(NAME VoiceLibrary COMMAND tst_voicelibrary)
+set_tests_properties(VoiceLibrary PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The Qt target, not find_program: distros that ship Qt 5 next to Qt 6 put Qt 5's qmltestrunner
+# on PATH in the same bin directory.
+if(TARGET Qt6::qmltestrunner)
+    add_test(NAME MarkerNameInput COMMAND Qt6::qmltestrunner
+        -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/markers")
+    set_tests_properties(MarkerNameInput PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+# The catalog view headers are sources so moc generates the staticMetaObject of the gadgets
+# SearchIndex reads from the editor's catalogs.
+qt_add_executable(tst_searchindex tst_searchindex.cpp ../src/app/editor/SearchIndex.cpp
     ../src/app/editor/EffectCatalogViews.h ../src/app/editor/CatalogViews.h ../src/app/editor/TimelineViews.h
     ../src/app/editor/EffectViews.h ../src/app/editor/MaskView.h ../src/app/editor/sessions/KeyframePointView.h)
 target_include_directories(tst_searchindex PRIVATE ../src)
@@ -867,10 +737,11 @@ endif()
 
 # The command bar's prompt builder and retriever are checked against fixtures generated by the Python
 # that produced the model's training data (cactus-research/scripts/make_cpp_fixtures.py). Linked
-# against driftapp for the live McpCatalog comparison.
+# against driftapp for the live McpCatalog comparison, and like tst_mcp, because the catalog lists the
+# typed ops, which reach their McpDispatcher handlers.
 qt_add_executable(tst_commandbar tst_commandbar.cpp)
 target_include_directories(tst_commandbar PRIVATE ../src)
-target_link_libraries(tst_commandbar PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network driftapp driftcore driftengine)
+target_link_libraries(tst_commandbar PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine driftsurfaces)
 target_compile_definitions(tst_commandbar PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data" DRIFT_VERSION="${PROJECT_VERSION}")
 add_test(NAME CommandBar COMMAND tst_commandbar)
 
@@ -901,19 +772,10 @@ target_compile_definitions(tst_projectfolder PRIVATE DRIFT_TEST_DATA_DIR="${CMAK
 add_test(NAME ProjectFolder COMMAND tst_projectfolder)
 
 if(NOT ANDROID AND NOT EMSCRIPTEN)
-    # The extra sources are what driftapp's MCP and marketplace objects need once RenderTask pulls them in.
-    qt_add_executable(tst_farm
-        tst_farm.cpp
-        ../src/app/online/addons/AddonManager.cpp
-        ../src/app/mcp/protocol/McpProtocol.cpp
-        ../src/ui/theme/ThemeManager.cpp
-        ${DRIFT_THEME_TOKEN_SOURCES}
-        ../src/app/online/marketplace/MarketSourceBrowser.cpp
-        ../src/app/online/marketplace/MarketTransport.cpp
-        ../src/app/online/market/MarketIdentity.cpp
-    )
+    # drifttestapp is what driftapp's MCP and marketplace objects need once RenderTask pulls them in.
+    qt_add_executable(tst_farm tst_farm.cpp)
     target_include_directories(tst_farm PRIVATE ../src)
-    target_link_libraries(tst_farm PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network driftapp driftcore driftengine)
+    target_link_libraries(tst_farm PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine)
     target_compile_definitions(tst_farm PRIVATE DRIFT_VERSION="${PROJECT_VERSION}")
     add_test(NAME Farm COMMAND tst_farm)
 endif()

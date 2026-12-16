@@ -235,22 +235,33 @@ QStringList ForgeController::categories() const
     return kindInfo(m_doc.kind).categories;
 }
 
-QVariantList ForgeController::params() const
+QList<ForgeParamView> ForgeController::params() const
 {
-    QVariantList out;
+    const QJsonObject values = previewValues();
+    QList<ForgeParamView> out;
     for (const ParamDef &p : m_doc.params) {
-        QVariantMap m = paramToJson(p).toVariantMap();
-        m["used"] = paramUsers(m_doc, p.identifier);
-        out.append(m);
+        ForgeParamView v;
+        v.identifier = p.identifier;
+        v.displayName = p.displayName;
+        v.type = paramTypeName(p.type);
+        v.min = p.min;
+        v.max = p.max;
+        v.defaultValue = p.defaultValue.toVariant();
+        v.group = p.group.value_or(QString());
+        v.options = p.options.value_or(QStringList());
+        v.alpha = p.alpha.value_or(false);
+        v.used = paramUsers(m_doc, p.identifier);
+        v.preview = values.value(p.identifier).toVariant();
+        out.append(v);
     }
     return out;
 }
 
-QVariantMap ForgeController::previewValues() const
+QJsonObject ForgeController::previewValues() const
 {
-    QVariantMap out;
+    QJsonObject out;
     for (const ParamDef &p : m_doc.params)
-        out[p.identifier] = (m_values.contains(p.identifier) ? m_values.value(p.identifier) : p.defaultValue).toVariant();
+        out[p.identifier] = m_values.contains(p.identifier) ? m_values.value(p.identifier) : p.defaultValue;
     return out;
 }
 
@@ -339,7 +350,7 @@ void ForgeController::refresh(bool recompile)
     if (recompile) {
         emit metaChanged();
         emit paramsChanged();
-        emit previewValuesChanged();
+        emit paramRowsChanged();
         emit compiled();
         schedulePreview();
     }
@@ -683,24 +694,20 @@ void ForgeController::removeParam(const QString &id)
 void ForgeController::setPreviewValue(const QString &name, const QVariant &value)
 {
     m_values.insert(name, QJsonValue::fromVariant(value));
-    emit previewValuesChanged();
+    emit paramRowsChanged();
     applyPatch();
 }
 
 void ForgeController::resetPreviewValues()
 {
     m_values.clear();
-    emit previewValuesChanged();
+    emit paramRowsChanged();
     applyPatch();
 }
 
 void ForgeController::addPreset(const QString &name)
 {
-    QJsonObject values;
-    const QVariantMap current = previewValues();
-    for (auto it = current.begin(); it != current.end(); ++it)
-        values.insert(it.key(), QJsonValue::fromVariant(it.value()));
-    commit(savePreset(m_doc, name, values), tr("Save preset"));
+    commit(savePreset(m_doc, name, previewValues()), tr("Save preset"));
 }
 
 void ForgeController::applyPreset(const QString &name)
@@ -711,7 +718,7 @@ void ForgeController::applyPreset(const QString &name)
         m_values.clear();
         for (auto it = p.values.begin(); it != p.values.end(); ++it)
             m_values.insert(it.key(), it.value());
-        emit previewValuesChanged();
+        emit paramRowsChanged();
         applyPatch();
         return;
     }
@@ -954,7 +961,7 @@ Expected<> ForgeController::buildPackage(PackageContents *out)
 ForgeResult ForgeController::install(bool overwrite)
 {
     const auto fail = [](const QString &text, const char *code = "error") {
-        return ForgeResult{.error = text, .code = QString::fromLatin1(code)};
+        return ForgeResult{.id = {}, .path = {}, .warning = {}, .error = text, .code = QString::fromLatin1(code)};
     };
     PackageContents contents;
     if (const auto built = buildPackage(&contents); !built)
@@ -973,7 +980,7 @@ ForgeResult ForgeController::install(bool overwrite)
     if (!reply.value("ok").toBool())
         return fail(reply.value("detail").toString(reply.value("error").toString()), "install");
     m_canEdit.clear();
-    ForgeResult result{.ok = true, .id = id};
+    ForgeResult result{.ok = true, .id = id, .path = {}, .warning = {}, .error = {}, .code = {}};
     if (reply.contains("warning"))
         result.warning = reply.value("warning").toString();
     return result;
@@ -981,7 +988,7 @@ ForgeResult ForgeController::install(bool overwrite)
 
 ForgeResult ForgeController::exportDriftfx(const QUrl &url)
 {
-    const auto fail = [](const QString &text) { return ForgeResult{.error = text}; };
+    const auto fail = [](const QString &text) { return ForgeResult{.id = {}, .path = {}, .warning = {}, .error = text, .code = {}}; };
     PackageContents contents;
     QString error;
     if (const auto built = buildPackage(&contents); !built)
@@ -1006,12 +1013,12 @@ ForgeResult ForgeController::exportDriftfx(const QUrl &url)
     if (const auto written = drift::addon::writeUserPackage(dir, drift::forge::packageKind(kind())->subdir, meta, path);
         !written)
         return fail(written.error());
-    return {.ok = true, .path = path};
+    return {.ok = true, .id = {}, .path = path, .warning = {}, .error = {}, .code = {}};
 }
 
 ForgeResult ForgeController::exportFolder(const QUrl &url)
 {
-    const auto fail = [](const QString &text) { return ForgeResult{.error = text}; };
+    const auto fail = [](const QString &text) { return ForgeResult{.id = {}, .path = {}, .warning = {}, .error = text, .code = {}}; };
     PackageContents contents;
     QString error;
     if (const auto built = buildPackage(&contents); !built)
@@ -1023,7 +1030,7 @@ ForgeResult ForgeController::exportFolder(const QUrl &url)
         return fail(tr("%1 already exists and is not a package folder.").arg(dir));
     if (!(error = stageForExport(contents, dir)).isEmpty())
         return fail(error);
-    return {.ok = true, .path = dir};
+    return {.ok = true, .id = {}, .path = dir, .warning = {}, .error = {}, .code = {}};
 }
 
 QString ForgeController::projectDir(const QString &id) const
@@ -1065,7 +1072,7 @@ bool ForgeController::save()
     QFile file(dir + QStringLiteral("/forge.json"));
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return false;
-    file.write(QJsonDocument(m_doc.toJson()).toJson(QJsonDocument::Compact));
+    file.write(m_doc.toJsonText());
     file.close();
     if (!m_savedId.isEmpty() && m_savedId != m_doc.meta.id)
         QDir(projectDir(m_savedId)).removeRecursively();
@@ -1091,12 +1098,12 @@ void ForgeController::refreshRecent()
         QFile file(root.filePath(id + QStringLiteral("/forge.json")));
         if (!file.open(QIODevice::ReadOnly))
             continue;
-        const QJsonObject o = QJsonDocument::fromJson(file.readAll()).object();
-        if (o.value("kind").toString() == QLatin1String("audio"))
+        const ForgeHeader header = readForgeHeader(file.readAll());
+        if (header.kind == QLatin1String("audio"))
             continue;
         const QDateTime modified = QFileInfo(file).lastModified();
-        found.append({modified, ForgeRecentProject{id, o.value("meta").toObject().value("displayName").toString(id),
-                                                   o.value("kind").toString(), modified.toString(Qt::ISODate)}});
+        found.append({modified, ForgeRecentProject{id, header.displayName.isEmpty() ? id : header.displayName,
+                                                   header.kind, modified.toString(Qt::ISODate)}});
     }
     std::sort(found.begin(), found.end(), [](const Entry &a, const Entry &b) { return a.modified > b.modified; });
     m_recent.clear();

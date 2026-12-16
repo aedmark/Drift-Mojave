@@ -13,7 +13,7 @@ ThemedDialog {
     acceptText: qsTr("Paste")
     rejectText: qsTr("Cancel")
 
-    property var clipAttrs: ({})
+    property clipboardAttributes clipAttrs
     property bool pasteTransform: true
     property bool pasteSpeed: false
     property bool pasteVolume: false
@@ -35,7 +35,7 @@ ThemedDialog {
 
     function openDialog() {
         clipAttrs = EditorState.clipboardAttributes()
-        if (!clipAttrs || !clipAttrs.hasClip)
+        if (!clipAttrs.hasClip)
             return
 
         pasteTransform = (clipAttrs.hasTransform !== false)
@@ -117,8 +117,8 @@ ThemedDialog {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSm
             text: {
-                const name = (root.clipAttrs && root.clipAttrs.clipName) ? root.clipAttrs.clipName : qsTr("Clip")
-                const targets = (root.clipAttrs && root.clipAttrs.targetClipCount) ? root.clipAttrs.targetClipCount : 1
+                const name = root.clipAttrs.clipName || qsTr("Clip")
+                const targets = root.clipAttrs.targetClipCount || 1
                 return qsTr("Pasting from “%1” onto %n selected clip(s):", "", targets).arg(name)
             }
         }

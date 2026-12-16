@@ -1,6 +1,8 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
+#include "core/project/ProjectJson.h"
 #include "app/bin/AssetPreviewController.h"
 #include "app/bin/MediaBinController.h"
+#include "app/jobs/vision/SceneDetectController.h"
 #include "app/mcp/McpController.h"
 #include "core/project/SubtitleCue.h"
 #include "app/editor/sessions/SpeedCurveController.h"
@@ -12,13 +14,17 @@
 
 #include <QtConcurrent/QtConcurrentRun>
 
+#include "engine/decode/probe/MediaProbe.h"
 #include "engine/render2d/pdf/PdfClipRenderer.h"
+#include "engine/encode/proxies/ReverseProxyCache.h"
+#include "ui/imageproviders/slipframe/SlipFrameUrl.h"
 // Engine-internal by its own header comment, and included here only for releaseCaches(): the GPU
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
 // would restore the boundary.
 #include "engine/render2d/vector/VectorInspect.h"
 
 
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -94,21 +100,20 @@ void attachAssetSource(drift::Clip &clip)
     (void)drift::vec::probeVectorSource(clip.vector);
 }
 
-static QMap<QString, QPair<QJsonValue, bool>> trackContentById(const drift::Project &project)
+static QMap<QString, QPair<QByteArray, bool>> trackContentById(const drift::Project &project)
 {
-    QMap<QString, QPair<QJsonValue, bool>> result;
-    const auto collect = [&result](const QJsonArray &tracks) {
-        for (const QJsonValue &value : tracks) {
-            const QJsonObject track = value.toObject();
-            QJsonArray content{track.value(QStringLiteral("clips")), track.value(QStringLiteral("transitions"))};
-            result.insert(track.value(QStringLiteral("id")).toString(),
-                          {content, track.value(QStringLiteral("locked")).toBool()});
+    QMap<QString, QPair<QByteArray, bool>> result;
+    project.forEachTrackList([&result](const QList<drift::Track> &tracks) {
+        for (const drift::Track &track : tracks) {
+            QByteArray content;
+            for (const drift::Clip &clip : track.clips)
+                content += drift::json::write(clip);
+            content += '\n';
+            for (const drift::Transition &transition : track.transitions)
+                content += drift::json::write(transition);
+            result.insert(track.id, {std::move(content), track.locked});
         }
-    };
-    const QJsonObject root = project.toJson(false);
-    collect(root.value(QStringLiteral("tracks")).toArray());
-    for (const QJsonValue &sequence : root.value(QStringLiteral("sequences")).toArray())
-        collect(sequence.toObject().value(QStringLiteral("tracks")).toArray());
+    });
     return result;
 }
 
@@ -129,21 +134,15 @@ static std::optional<QString> firstGeneratedClipChange(const drift::Project &bef
     if (!any)
         return std::nullopt;
     const auto collect = [](const drift::Project &project) {
-        QMap<QString, QPair<QJsonValue, QString>> result;
-        const auto walk = [&result](const QJsonArray &tracks) {
-            for (const QJsonValue &t : tracks) {
-                const QJsonObject track = t.toObject();
-                for (const QJsonValue &c : track.value(QStringLiteral("clips")).toArray()) {
-                    if (!c.toObject().value(QStringLiteral("generatedBy")).toString().isEmpty())
-                        result.insert(c.toObject().value(QStringLiteral("id")).toString(),
-                                      {c, track.value(QStringLiteral("id")).toString()});
+        QMap<QString, QPair<QByteArray, QString>> result;
+        project.forEachTrackList([&result](const QList<drift::Track> &tracks) {
+            for (const drift::Track &track : tracks) {
+                for (const drift::Clip &clip : track.clips) {
+                    if (!clip.generatedBy.isEmpty())
+                        result.insert(clip.id, {drift::json::write(clip), track.id});
                 }
             }
-        };
-        const QJsonObject root = project.toJson(false);
-        walk(root.value(QStringLiteral("tracks")).toArray());
-        for (const QJsonValue &sequence : root.value(QStringLiteral("sequences")).toArray())
-            walk(sequence.toObject().value(QStringLiteral("tracks")).toArray());
+        });
         return result;
     };
     const auto was = collect(before);
@@ -313,16 +312,7 @@ double AppController::audioRecordSeconds() const
 
 QList<drift::MicrophoneDevice> AppController::availableMicrophones() const
 {
-    QList<drift::MicrophoneDevice> out;
-    for (const QVariant &v : m_audioRecorder.availableDevices()) {
-        const QVariantMap map = v.toMap();
-        drift::MicrophoneDevice item;
-        item.id = map.value(QStringLiteral("id")).toString();
-        item.name = map.value(QStringLiteral("name")).toString();
-        item.isDefault = map.value(QStringLiteral("isDefault")).toBool();
-        out.append(item);
-    }
-    return out;
+    return m_audioRecorder.availableDevices();
 }
 
 QString AppController::currentMicrophoneName() const
@@ -342,7 +332,13 @@ void AppController::startFocusedClipLoudness(bool normalize, double targetLufs)
     if (!isValidClipIndex(m_selectedTrack, m_selectedClip)) {
         emit loudnessFinished({.ok = false,
                                .detail = normalize ? tr("Select a clip to normalize")
-                                                   : tr("Select a clip to measure")});
+                                                   : tr("Select a clip to measure"),
+                               .error = {},
+                               .lufs = 0.0,
+                               .truePeakDb = 0.0,
+                               .duration = 0.0,
+                               .targetLufs = 0.0,
+                               .clipping = false});
         return;
     }
     // The clip is tracked by id: the selection indices can move while the measurement runs.
@@ -390,16 +386,34 @@ void AppController::startFocusedClipLoudness(bool normalize, double targetLufs)
                     return;
                 drift::LoudnessOutcome result;
                 if (!measured.ok) {
-                    result = {.ok = false, .detail = tr("No audio in range")};
+                    result = {.ok = false,
+                              .detail = tr("No audio in range"),
+                              .error = {},
+                              .lufs = 0.0,
+                              .truePeakDb = 0.0,
+                              .duration = 0.0,
+                              .targetLufs = 0.0,
+                              .clipping = false};
                 } else if (!normalize) {
                     result = {.ok = true,
+                              .detail = {},
+                              .error = {},
                               .lufs = measured.integratedLufs,
                               .truePeakDb = measured.truePeakDb,
-                              .duration = measured.durationSeconds};
+                              .duration = measured.durationSeconds,
+                              .targetLufs = 0.0,
+                              .clipping = false};
                 } else {
                     const QPair<int, int> at = self->m_mcpController->locateClip(clipId);
                     if (at.first < 0) {
-                        result = {.ok = false, .detail = tr("The clip is no longer in the timeline")};
+                        result = {.ok = false,
+                                  .detail = tr("The clip is no longer in the timeline"),
+                                  .error = {},
+                                  .lufs = 0.0,
+                                  .truePeakDb = 0.0,
+                                  .duration = 0.0,
+                                  .targetLufs = 0.0,
+                                  .clipping = false};
                     } else {
                         const QJsonObject gain = self->m_mcpController
                                                      ->applyNormalizeGain(at.first, at.second,
@@ -735,13 +749,49 @@ void AppController::setSnapToKeyframes(bool enabled)
 
 double AppController::snapPlayheadTime(double seconds) const
 {
+    const drift::TimeUs raw = qMax<drift::TimeUs>(0, drift::secondsToUs(seconds));
     if (!m_snapEnabled)
-        return qMax(0.0, seconds);
+        return drift::usToSeconds(raw);
 
-    drift::SnapTargets targets;
-    targets.build(m_project, m_playheadUs, extraSnapTargetsCached(), {}, m_snapToEvents, false);
-    return drift::usToSeconds(drift::snapTimeTo(targets, drift::secondsToUs(seconds), true,
-                                                m_snapThresholdUs));
+    // Three tiers with shrinking radii, tried strongest first, so a cut a few px away wins over
+    // a second or a key right under the pointer (#664). Each radius is a share of the pixel-based
+    // snap radius, so the pull feels the same at any zoom.
+    // 1. Clip edges and cuts, markers, beats, the work area.
+    drift::SnapTargets edges;
+    edges.build(m_project, m_playheadUs, extraSnapTargetsCached(), {}, m_snapToEvents, false);
+    const drift::TimeUs edge = drift::snapTimeTo(edges, raw, true, m_snapThresholdUs);
+    if (edge != raw || std::binary_search(edges.sorted.begin(), edges.sorted.end(), raw))
+        return drift::usToSeconds(edge);
+
+    // 2. Whole seconds. Only once they are far enough apart on screen, otherwise at low zoom most
+    // of the ruler would be inside some second's radius and the playhead would never move freely.
+    const drift::TimeUs secondRadius = m_snapThresholdUs * 3 / 5;
+    if (secondRadius * 4 <= drift::kUsPerSecond) {
+        const drift::TimeUs second =
+            (raw + drift::kUsPerSecond / 2) / drift::kUsPerSecond * drift::kUsPerSecond;
+        if (qAbs(second - raw) < secondRadius)
+            return drift::usToSeconds(second);
+    }
+
+    // 3. Keyframes, the same keys the timeline draws a marker for. Clips nowhere near the pointer
+    // are skipped before their keys are collected.
+    const drift::TimeUs keyRadius = m_snapThresholdUs * 2 / 5;
+    drift::TimeUs best = raw;
+    drift::TimeUs bestDistance = keyRadius;
+    for (const drift::Track &track : m_project.tracks()) {
+        for (const drift::Clip &clip : track.clips) {
+            if (raw < clip.timelineStart - keyRadius || raw > clip.timelineEnd() + keyRadius)
+                continue;
+            for (const drift::TimeUs key : drift::clipKeyTimes(clip)) {
+                const drift::TimeUs at = clip.timelineStart + key;
+                if (qAbs(at - raw) < bestDistance) {
+                    bestDistance = qAbs(at - raw);
+                    best = at;
+                }
+            }
+        }
+    }
+    return drift::usToSeconds(best);
 }
 
 void AppController::setSnapRadius(double pixels, double pxPerSecond)
@@ -784,10 +834,10 @@ namespace {
 
 // The transform clips over `clip` on `trackIndex`, innermost layer first: on each covering layer,
 // the clip live at the playhead, else the first one overlapping `clip`.
-QVariantList transformParentsForClip(const drift::Project &project, int trackIndex,
-                                     const drift::Clip &clip, drift::TimeUs playheadUs)
+QList<TransformParentRef> transformParentsForClip(const drift::Project &project, int trackIndex,
+                                                  const drift::Clip &clip, drift::TimeUs playheadUs)
 {
-    QVariantList out;
+    QList<TransformParentRef> out;
     const QList<int> layers = drift::transformLayersCovering(project.tracks(), trackIndex);
     for (auto it = layers.crbegin(); it != layers.crend(); ++it) {
         const drift::Track &layer = project.tracks().at(*it);
@@ -806,17 +856,14 @@ QVariantList transformParentsForClip(const drift::Project &project, int trackInd
         }
         if (best < 0)
             continue;
-        out.append(QVariantMap{{QStringLiteral("track"), *it},
-                               {QStringLiteral("clip"), best},
-                               {QStringLiteral("name"), layer.clips.at(best).name},
-                               {QStringLiteral("atPlayhead"), atPlayhead}});
+        out.append({*it, best, layer.clips.at(best).name, atPlayhead});
     }
     return out;
 }
 
 } // namespace
 
-QVariantMap AppController::clipAt(int trackIndex, int clipIndex) const
+ClipView AppController::clipAt(int trackIndex, int clipIndex) const
 {
     const QList<drift::Track> &tracks = m_project.tracks();
     if (trackIndex < 0 || trackIndex >= tracks.size())
@@ -830,36 +877,35 @@ QVariantMap AppController::clipAt(int trackIndex, int clipIndex) const
     const drift::ClipRef source = sourceClipRef(trackIndex, clipIndex);
     const bool redirected = source.trackIndex >= 0
                             && (source.trackIndex != trackIndex || source.clipIndex != clipIndex);
-    QVariantMap map =
-        clipToMap(tracks[trackIndex].clips.at(clipIndex),
-                  effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::VideoEffects),
-                  effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::AudioEffects),
-                  effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::Mask),
-                  redirected ? &tracks.at(source.trackIndex).clips.at(source.clipIndex) : nullptr);
-    map.insert(QStringLiteral("transformParents"),
-               transformParentsForClip(m_project, trackIndex, tracks.at(trackIndex).clips.at(clipIndex),
-                                       m_playheadUs));
-    return map;
+    ClipView view =
+        clipToView(tracks[trackIndex].clips.at(clipIndex),
+                   effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::VideoEffects),
+                   effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::AudioEffects),
+                   effectHostClip(trackIndex, clipIndex, drift::AdjustmentKind::Mask),
+                   redirected ? &tracks.at(source.trackIndex).clips.at(source.clipIndex) : nullptr);
+    view.transformParents = transformParentsForClip(m_project, trackIndex, tracks.at(trackIndex).clips.at(clipIndex),
+                                                    m_playheadUs);
+    return view;
 }
 
-QVariantMap AppController::activeVideoClipAtPlayhead() const
+ClipView AppController::activeVideoClipAtPlayhead() const
 {
-    QVariantMap result;
+    ClipView result;
     for (const drift::Track &track : m_project.tracks()) {
         if (track.type != drift::TrackType::Video || track.hidden)
             continue;
 
         for (const drift::Clip &clip : track.clips) {
             if (clip.containsTime(m_playheadUs))
-                result = clipToMap(clip);
+                result = clipToView(clip);
         }
     }
     return result;
 }
 
-QVariantMap AppController::activeAudioClipAtPlayhead() const
+ClipView AppController::activeAudioClipAtPlayhead() const
 {
-    QVariantMap result;
+    ClipView result;
     const bool anySolo = drift::anyTrackSoloed(m_project.tracks());
     for (const drift::Track &track : m_project.tracks()) {
         const bool isVideo = track.type == drift::TrackType::Video;
@@ -871,26 +917,22 @@ QVariantMap AppController::activeAudioClipAtPlayhead() const
                 continue;
             if (isVideo && (clip.type != drift::ClipType::Video || clip.suppressEmbeddedAudio))
                 continue;
-            result = clipToMap(clip);
+            result = clipToView(clip);
         }
     }
     return result;
 }
 
-double AppController::sourceTimeForClip(const QVariantMap &clip) const
+double AppController::sourceTimeForClip(const ClipView &clip) const
 {
-    if (clip.isEmpty())
+    if (clip.kind.isEmpty())
         return 0.0;
 
-    const double start = clip.value(QStringLiteral("start")).toDouble();
-    const double inPoint = clip.value(QStringLiteral("inPoint")).toDouble();
-    const double outPoint = clip.value(QStringLiteral("outPoint")).toDouble();
-    const double speed = clip.value(QStringLiteral("speed"), 1.0).toDouble();
-    const double effectiveSpeed = speed <= 0.0 ? 1.0 : speed;
-    const double offset = (playheadSeconds() - start) * effectiveSpeed;
-    if (clip.value(QStringLiteral("reverse")).toBool())
-        return outPoint - offset;
-    return inPoint + offset;
+    const double effectiveSpeed = clip.speed <= 0.0 ? 1.0 : clip.speed;
+    const double offset = (playheadSeconds() - clip.start) * effectiveSpeed;
+    if (clip.reverse)
+        return clip.outPoint - offset;
+    return clip.inPoint + offset;
 }
 
 double AppController::sourceTimeAtPlayheadForClip(int trackIndex, int clipIndex) const
@@ -1729,7 +1771,7 @@ void AppController::selectClipUnderPlayhead()
     }
 }
 
-QVariantList AppController::locateClip(const QString &clipId) const
+ClipRefView AppController::locateClip(const QString &clipId) const
 {
     const QList<drift::Track> &tracks = m_project.tracks();
     for (int t = 0; t < tracks.size(); ++t) {
@@ -1764,17 +1806,14 @@ void AppController::addToSelection(int trackIndex, int clipIndex)
     notifySelectionChanged();
 }
 
-void AppController::setSelection(const QVariantList &pairs)
+void AppController::setSelection(const QList<ClipRefView> &pairs)
 {
     QList<QPair<int, int>> next;
-    for (const QVariant &value : pairs) {
-        const QVariantMap map = value.toMap();
-        const int trackIndex = map.value(QStringLiteral("track")).toInt();
-        const int clipIndex = map.value(QStringLiteral("clip")).toInt();
+    for (const ClipRefView &ref : pairs) {
         // Match click-select: bring linked A/V partners along unless ignoreGrouping is on.
         const auto partners = m_ignoreGrouping
-            ? QList<QPair<int, int>>{qMakePair(trackIndex, clipIndex)}
-            : selectionWithLinkedPartners(m_project, trackIndex, clipIndex);
+            ? QList<QPair<int, int>>{qMakePair(ref.track, ref.clip)}
+            : selectionWithLinkedPartners(m_project, ref.track, ref.clip);
         for (const QPair<int, int> &pair : partners) {
             if (!next.contains(pair) && !m_project.tracks().at(pair.first).locked)
                 next.append(pair);
@@ -1796,15 +1835,11 @@ void AppController::setSelection(const QVariantList &pairs)
 
 void AppController::selectAllClips()
 {
-    QVariantList pairs;
+    QList<ClipRefView> pairs;
     for (int t = 0; t < m_project.tracks().size(); ++t) {
         const int clipCount = m_project.tracks().at(t).clips.size();
-        for (int c = 0; c < clipCount; ++c) {
-            pairs.append(QVariantMap{
-                {QStringLiteral("track"), t},
-                {QStringLiteral("clip"), c},
-            });
-        }
+        for (int c = 0; c < clipCount; ++c)
+            pairs.append({t, c});
     }
     setSelection(pairs);
 }
@@ -3107,35 +3142,32 @@ static QStringList rippleFollowerIds(const drift::Project &project, int trackInd
     return QStringList(moved.cbegin(), moved.cend());
 }
 
-QVariantMap AppController::trimPreviewToMap(int trackIndex, int clipIndex,
-                                            const TrimComputation &c) const
+TrimPreview AppController::trimPreviewFor(int trackIndex, int clipIndex, const TrimComputation &c) const
 {
     if (!c.ok)
-        return QVariantMap{{QStringLiteral("ok"), false}};
-    const QStringList rippleIds = c.changed && c.rippleDelta != 0
-                                      ? rippleFollowerIds(m_project, trackIndex, clipIndex, c.rippleFrom, m_rippleMode)
-                                      : QStringList();
-    return QVariantMap{
-        {QStringLiteral("rippleIds"), rippleIds},
-        {QStringLiteral("rippleDelta"), drift::usToSeconds(c.rippleDelta)},
-        {QStringLiteral("ok"), true},
-        {QStringLiteral("changed"), c.changed},
-        {QStringLiteral("outcome"), c.outcome},
-        {QStringLiteral("start"), drift::usToSeconds(c.clip.timelineStart)},
-        {QStringLiteral("duration"), drift::usToSeconds(c.clip.timelineDuration)},
-        {QStringLiteral("inPoint"), drift::usToSeconds(c.clip.srcIn)},
-        {QStringLiteral("outPoint"), drift::usToSeconds(c.clip.srcOut)},
-    };
+        return {};
+    TrimPreview preview;
+    preview.ok = true;
+    preview.changed = c.changed;
+    preview.outcome = c.outcome;
+    preview.start = drift::usToSeconds(c.clip.timelineStart);
+    preview.duration = drift::usToSeconds(c.clip.timelineDuration);
+    preview.inPoint = drift::usToSeconds(c.clip.srcIn);
+    preview.outPoint = drift::usToSeconds(c.clip.srcOut);
+    if (c.changed && c.rippleDelta != 0)
+        preview.rippleIds = rippleFollowerIds(m_project, trackIndex, clipIndex, c.rippleFrom, m_rippleMode);
+    preview.rippleDelta = drift::usToSeconds(c.rippleDelta);
+    return preview;
 }
 
-QVariantMap AppController::previewTrimLeft(int trackIndex, int clipIndex, double newStart, bool snap) const
+TrimPreview AppController::previewTrimLeft(int trackIndex, int clipIndex, double newStart, bool snap) const
 {
-    return trimPreviewToMap(trackIndex, clipIndex, computeTrimLeft(trackIndex, clipIndex, newStart, snap));
+    return trimPreviewFor(trackIndex, clipIndex, computeTrimLeft(trackIndex, clipIndex, newStart, snap));
 }
 
-QVariantMap AppController::previewTrimRight(int trackIndex, int clipIndex, double newEnd, bool snap) const
+TrimPreview AppController::previewTrimRight(int trackIndex, int clipIndex, double newEnd, bool snap) const
 {
-    return trimPreviewToMap(trackIndex, clipIndex, computeTrimRight(trackIndex, clipIndex, newEnd, snap));
+    return trimPreviewFor(trackIndex, clipIndex, computeTrimRight(trackIndex, clipIndex, newEnd, snap));
 }
 
 AppController::StretchComputation AppController::computeStretchClip(int trackIndex, int clipIndex,
@@ -3434,7 +3466,7 @@ AppController::SlipComputation AppController::computeSlipClip(int trackIndex, in
     return out;
 }
 
-QVariantMap AppController::previewSlipClip(int trackIndex, int clipIndex, double deltaSeconds)
+QVariantMap AppController::previewSlipEdit(int trackIndex, int clipIndex, double deltaSeconds)
 {
     const SlipComputation c = computeSlipClip(trackIndex, clipIndex, deltaSeconds);
     if (!c.ok) {
@@ -3454,7 +3486,7 @@ QVariantMap AppController::previewSlipClip(int trackIndex, int clipIndex, double
     };
 }
 
-bool AppController::commitSlipClip(int trackIndex, int clipIndex, double deltaSeconds)
+bool AppController::commitSlipEdit(int trackIndex, int clipIndex, double deltaSeconds)
 {
     endSlipPreview();
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
@@ -3507,7 +3539,7 @@ bool AppController::nudgeSlipClip(int trackIndex, int clipIndex, int frames)
     if (m_project.fps() <= 0)
         return false;
     const double deltaSeconds = frames / double(m_project.fps());
-    return commitSlipClip(trackIndex, clipIndex, deltaSeconds);
+    return commitSlipEdit(trackIndex, clipIndex, deltaSeconds);
 }
 
 namespace {
@@ -4479,11 +4511,12 @@ void AppController::applyClipTrim(drift::Clip &clip, double inPoint, double outP
     clip.syncDurationFromSpeedCurve();
 }
 
-AppController::SlipResult AppController::slipClip(int trackIndex, int clipIndex, drift::TimeUs deltaUs)
+AppController::SlipComputation AppController::computeSlip(int trackIndex, int clipIndex, drift::TimeUs deltaUs) const
 {
-    SlipResult out;
+    SlipComputation out;
     if (!isValidClipIndex(trackIndex, clipIndex)) {
         out.errorCode = QStringLiteral("not_found");
+        out.reason = QStringLiteral("not_found");
         out.error = QStringLiteral("No such clip");
         return out;
     }
@@ -4492,6 +4525,7 @@ AppController::SlipResult AppController::slipClip(int trackIndex, int clipIndex,
                            || clip.type == drift::ClipType::Composite;
     if (!hasSource) {
         out.errorCode = QStringLiteral("bad_args");
+        out.reason = QStringLiteral("no_media");
         out.error = QStringLiteral("A %1 clip has no media to slip").arg(drift::clipTypeToString(clip.type));
         return out;
     }
@@ -4514,6 +4548,7 @@ AppController::SlipResult AppController::slipClip(int trackIndex, int clipIndex,
     for (const int t : std::as_const(tracks)) {
         if (m_project.tracks().at(t).locked) {
             out.errorCode = QStringLiteral("bad_args");
+            out.reason = QStringLiteral("locked");
             out.error = QStringLiteral("Track %1 is locked").arg(t);
             return out;
         }
@@ -4527,6 +4562,118 @@ AppController::SlipResult AppController::slipClip(int trackIndex, int clipIndex,
     }
     const drift::TimeUs applied = qBound(limits.minUs, deltaUs, limits.maxUs);
     out.limit = applied < deltaUs ? 1 : applied > deltaUs ? -1 : 0;
+    out.ok = true;
+    out.appliedUs = applied;
+    out.partners = partners;
+    out.clip = clip;
+    if (applied != 0)
+        drift::slipClipSource(out.clip, applied);
+    for (const drift::ClipRef &ref : drift::linkedPartners(m_project, clip)) {
+        const bool follows = std::any_of(partners.cbegin(), partners.cend(), [&](const drift::ClipRef &q) {
+            return q.trackIndex == ref.trackIndex && q.clipIndex == ref.clipIndex;
+        });
+        if (!follows) {
+            out.partnersFollow = false;
+            break;
+        }
+    }
+    return out;
+}
+
+SlipPreview AppController::previewSlipClip(int trackIndex, int clipIndex, double sourceDeltaSeconds) const
+{
+    const SlipComputation comp = computeSlip(trackIndex, clipIndex, drift::secondsToUs(sourceDeltaSeconds));
+    SlipPreview out;
+    if (!comp.ok) {
+        out.reason = comp.reason;
+        return out;
+    }
+    const drift::Clip &c = comp.clip;
+    QString firstUrl;
+    QString lastUrl;
+    drift::TimeUs firstSourceUs = 0;
+    drift::TimeUs lastSourceUs = 0;
+    if (c.type == drift::ClipType::Video && !c.path.isEmpty()) {
+        const drift::TimeUs frameUs = 1000000 / qMax(1, m_project.fps());
+        const drift::VideoRead first = drift::resolveVideoRead(c, c.timelineStart, true);
+        const drift::VideoRead last =
+            drift::resolveVideoRead(c, qMax(c.timelineStart, c.timelineEnd() - frameUs), true);
+        firstUrl = drift::slipFrameUrl(first.path, first.sourceUs, c.rotationCorrection, 0, c.sourceFrame,
+                                       c.sourceFrameAngle);
+        lastUrl = drift::slipFrameUrl(last.path, last.sourceUs, c.rotationCorrection, 1, c.sourceFrame,
+                                      c.sourceFrameAngle);
+        // The caption wants the media's own time, not the reverse proxy's mirrored one.
+        firstSourceUs = c.timelineToSourceUs(c.timelineStart);
+        lastSourceUs = c.timelineToSourceUs(qMax(c.timelineStart, c.timelineEnd() - frameUs));
+    }
+    out.ok = true;
+    out.applied = drift::usToSeconds(comp.appliedUs);
+    out.limit = comp.limit;
+    out.inPoint = drift::usToSeconds(c.srcIn);
+    out.outPoint = drift::usToSeconds(c.srcOut);
+    out.loopOffset = drift::usToSeconds(c.loopOffsetUs);
+    out.looped = c.loops();
+    out.start = drift::usToSeconds(c.timelineStart);
+    out.duration = drift::usToSeconds(c.timelineDuration);
+    out.id = c.id;
+    out.linkId = c.linkId;
+    out.follow = comp.partnersFollow && !c.linkId.isEmpty();
+    out.firstFrameUrl = firstUrl;
+    out.lastFrameUrl = lastUrl;
+    // The source time of the frame each url shows (reverse, loops and speed accounted for).
+    out.firstFrameSourceSeconds = drift::usToSeconds(firstSourceUs);
+    out.lastFrameSourceSeconds = drift::usToSeconds(lastSourceUs);
+    return out;
+}
+
+double AppController::slipDeltaForDrag(int trackIndex, int clipIndex, double dxSeconds) const
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return 0.0;
+    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    const double fps = qMax(1, m_project.fps());
+    const double timelineSeconds = std::round(dxSeconds * fps) / fps;
+    double rate = clip.effectiveSpeed();
+    if (!clip.loops() && clip.timelineDuration > 0)
+        rate = static_cast<double>(clip.srcOut - clip.srcIn) / static_cast<double>(clip.timelineDuration);
+    // The media slides with the pointer: dragging right shows earlier media, later for a reversed clip.
+    const double delta = (clip.reverse ? 1.0 : -1.0) * timelineSeconds * rate;
+    return delta == 0.0 ? 0.0 : delta;
+}
+
+SlipOutcome AppController::commitSlipClip(int trackIndex, int clipIndex, double sourceDeltaSeconds)
+{
+    const SlipResult r = slipClip(trackIndex, clipIndex, drift::secondsToUs(sourceDeltaSeconds));
+    const bool ok = r.error.isEmpty();
+    if (!ok) {
+        if (r.reason == QLatin1String("no_media"))
+            setLastMessage(tr("Only video, audio and composite clips can be slipped"), QStringLiteral("warning"));
+        else if (r.reason == QLatin1String("locked"))
+            setLastMessage(tr("Track is locked"), QStringLiteral("warning"));
+    } else if (r.limit != 0) {
+        setLastMessage(r.limit < 0 ? tr("Reached the start of the media") : tr("Reached the end of the media"));
+    }
+    SlipOutcome out;
+    out.ok = ok;
+    out.reason = r.reason;
+    out.applied = drift::usToSeconds(r.appliedUs);
+    out.limit = r.limit;
+    return out;
+}
+
+AppController::SlipResult AppController::slipClip(int trackIndex, int clipIndex, drift::TimeUs deltaUs)
+{
+    SlipResult out;
+    const SlipComputation comp = computeSlip(trackIndex, clipIndex, deltaUs);
+    if (!comp.ok) {
+        out.errorCode = comp.errorCode;
+        out.error = comp.error;
+        out.reason = comp.reason;
+        return out;
+    }
+    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    const drift::TimeUs applied = comp.appliedUs;
+    out.limit = comp.limit;
 
     // What the clip carries that depends on the source range, for the reply.
     if (!clip.faceTrackPath.isEmpty())
@@ -4644,6 +4791,7 @@ AppController::SlipResult AppController::slipClip(int trackIndex, int clipIndex,
         restoreSelectionClipIds();
         m_undoSelectionCaptured = false;
         out.errorCode = QStringLiteral("bad_args");
+        out.reason = QStringLiteral("locked");
         out.error = lockedIndex >= 0 ? QStringLiteral("Track %1 is locked").arg(lockedIndex)
                                      : QStringLiteral("A track the slip would change is locked");
         out.retimedSubtitles.clear();
@@ -4682,6 +4830,7 @@ AppController::SlipResult AppController::slipClip(int trackIndex, int clipIndex,
     finishEdit(tr("Slip clip"));
     if (refusedByLock) {
         out.errorCode = QStringLiteral("bad_args");
+        out.reason = QStringLiteral("locked");
         out.error = QStringLiteral("A track the slip would change is locked");
         out.retimedSubtitles.clear();
         return out;
@@ -5012,7 +5161,7 @@ AppController::GapCloseResult AppController::closeGapAllTracksAt(int trackIndex,
         return t >= 0 && t < before.tracks().size() ? localizedTrackLabel(before.tracks().at(t))
                                                     : QString::number(t);
     };
-    const auto clipLabel = [this, &before](const QString &id) {
+    const auto clipLabel = [&before](const QString &id) {
         for (const drift::Track &track : before.tracks())
             for (const drift::Clip &clip : track.clips)
                 if (clip.id == id)
@@ -5338,8 +5487,8 @@ AppController::SequenceResult AppController::setTrackSequence(int trackIndex, co
             continue;
         drift::Clip clip;
         QString code;
-        if (const auto built = buildClipFromAsset(entry.assetIndex, trackIndex, entry.srcInUs, entry.srcOutUs, &clip, &code); !built)
-            return fail(code.toLatin1().constData(), QStringLiteral("Entry %1: %2").arg(i).arg(built.error()));
+        if (const auto clipBuilt = buildClipFromAsset(entry.assetIndex, trackIndex, entry.srcInUs, entry.srcOutUs, &clip, &code); !clipBuilt)
+            return fail(code.toLatin1().constData(), QStringLiteral("Entry %1: %2").arg(i).arg(clipBuilt.error()));
         built.insert(i, clip);
     }
 
@@ -5506,9 +5655,9 @@ void AppController::splitSelectedClipRight()
     splitClipRightAt(m_selectedTrack, m_selectedClip, playheadSeconds());
 }
 
-QVariantList AppController::compatibleTracksForClip(int trackIndex, int clipIndex) const
+QList<TrackChoice> AppController::compatibleTracksForClip(int trackIndex, int clipIndex) const
 {
-    QVariantList result;
+    QList<TrackChoice> result;
     if (!isValidClipIndex(trackIndex, clipIndex))
         return result;
     const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
@@ -5517,7 +5666,7 @@ QVariantList AppController::compatibleTracksForClip(int trackIndex, int clipInde
         // Nested lanes have no row or label of their own to pick.
         if (i == trackIndex || track.isAdjustmentLane() || !track.acceptsClip(clip))
             continue;
-        result.append(QVariantMap{{QStringLiteral("index"), i}, {QStringLiteral("name"), track.name}});
+        result.append({i, track.name});
     }
     return result;
 }
@@ -5553,9 +5702,9 @@ std::optional<drift::ClipType> replacementClipType(const drift::Project &project
 
 } // namespace
 
-QVariantList AppController::replaceCandidatesForClip(int trackIndex, int clipIndex) const
+QList<ReplaceCandidate> AppController::replaceCandidatesForClip(int trackIndex, int clipIndex) const
 {
-    QVariantList result;
+    QList<ReplaceCandidate> result;
     if (!m_assetLibrary || !isValidClipIndex(trackIndex, clipIndex))
         return result;
     const drift::Track &track = m_project.tracks().at(trackIndex);
@@ -5567,13 +5716,7 @@ QVariantList AppController::replaceCandidatesForClip(int trackIndex, int clipInd
         if (!asset || !replacementClipType(m_project, m_assetLibrary, track, clip, *asset))
             continue;
         const drift::AssetView info = m_assetLibrary->assetAt(i);
-        result.append(QVariantMap{
-            {QStringLiteral("assetIndex"), i},
-            {QStringLiteral("name"), asset->name},
-            {QStringLiteral("kind"), info.kind},
-            {QStringLiteral("duration"), info.duration},
-            {QStringLiteral("thumbnail"), asset->thumbnailPath},
-        });
+        result.append({i, asset->name, info.kind, info.duration, asset->thumbnailPath});
     }
     return result;
 }
@@ -6112,6 +6255,7 @@ bool AppController::applyMoveClipToTrack(const drift::Project &before, int track
     m_selectedTransitionLeftClip = -1;
 
     return true;
+<<<<<<< HEAD
 }
 
 // --- Trimmer Subclip Insert / Overwrite (Tier 3B) ----------------------------
@@ -6679,7 +6823,7 @@ int AppController::addBookmarksAtTimes(const QList<double> &times, double from, 
             ++n;
             continue;
         }
-        marks.append(drift::Bookmark{at, QStringLiteral("%1 %2").arg(labelPrefix).arg(n)});
+        marks.append(drift::Bookmark{at, QStringLiteral("%1 %2").arg(labelPrefix).arg(n), {}});
         ++added;
         ++n;
     }
@@ -6751,6 +6895,71 @@ void AppController::addMarkersAtBeats(const QString &unit)
         setLastMessage(tr("Added %n marker(s)", nullptr, added));
     else
         setLastMessage(tr("No new markers to add"), QStringLiteral("warning"));
+}
+
+int AppController::importClipChapters(int trackIndex, int clipIndex)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return 0;
+
+    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    if ((clip.type != drift::ClipType::Video && clip.type != drift::ClipType::Audio)
+        || clip.path.isEmpty()) {
+        setLastMessage(tr("Clip has no media file"), QStringLiteral("warning"));
+        return 0;
+    }
+
+    const MediaInfo info = MediaProbe::probe(clip.path);
+    if (!info.ok) {
+        const QString displayName = QFileInfo(clip.path).fileName();
+        setLastMessage(tr("Could not read chapters from %1")
+                           .arg(displayName.isEmpty() ? clip.path : displayName),
+                       QStringLiteral("warning"));
+        return 0;
+    }
+
+    if (info.chapters.isEmpty()) {
+        setLastMessage(tr("No embedded chapters found in this clip"), QStringLiteral("warning"));
+        return 0;
+    }
+
+    const drift::Project before = m_project;
+    QList<drift::Bookmark> marks = m_project.bookmarks();
+    const bool hasSrcOut = clip.srcOut > clip.srcIn;
+    int added = 0;
+
+    for (int i = 0; i < info.chapters.size(); ++i) {
+        const ChapterInfo &ch = info.chapters.at(i);
+        if (ch.startUs < clip.srcIn || (hasSrcOut && ch.startUs >= clip.srcOut))
+            continue;
+
+        const double timelineSec =
+            SceneDetectController::sourceToTimeline(clip, drift::usToSeconds(ch.startUs));
+        const drift::TimeUs at = qMax<drift::TimeUs>(0, drift::secondsToUs(timelineSec));
+        const bool crowded = std::any_of(marks.cbegin(), marks.cend(),
+                                         [at](const drift::Bookmark &b) {
+                                             return qAbs(b.timeUs - at) < drift::kSnapThresholdUs;
+                                         });
+        if (crowded)
+            continue;
+
+        const QString title = ch.title.trimmed();
+        marks.append(drift::Bookmark{at, title.isEmpty() ? tr("Chapter %1").arg(i + 1) : title, {}});
+        ++added;
+    }
+
+    if (added == 0) {
+        setLastMessage(tr("No new chapter markers to add"), QStringLiteral("warning"));
+        return 0;
+    }
+
+    std::sort(marks.begin(), marks.end(),
+              [](const drift::Bookmark &a, const drift::Bookmark &b) { return a.timeUs < b.timeUs; });
+    m_project.bookmarks() = marks;
+    pushProjectEdit(before, tr("Import chapters"));
+    finishEdit(tr("Import chapters"));
+    setLastMessage(tr("Imported %n chapter(s)", nullptr, added));
+    return added;
 }
 
 QStringList AppController::clipIdsForAction(int trackIndex, int clipIndex) const

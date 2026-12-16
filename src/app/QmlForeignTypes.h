@@ -4,11 +4,14 @@
 #include <QQmlEngine>
 #include <QtQml/qqmlregistration.h>
 
+#include "app/bin/AssetKindFilterModel.h"
 #include "app/bin/AssetLibrary.h"
 #include "app/bin/AssetPreviewController.h"
 #include "app/bin/BinFolderListModel.h"
 #include "app/bin/MediaBinController.h"
 #include "app/bin/SourceLabController.h"
+#include "app/bin/MediaRepairController.h"
+#include "app/bin/MediaRepairFileModel.h"
 #include "app/color/ColorController.h"
 #include "app/color/ScopesController.h"
 #include "app/commandbar/CommandBarController.h"
@@ -191,6 +194,13 @@ struct KeyframeSelectionQml
     Q_GADGET
     QML_FOREIGN(KeyframeSelection)
     QML_NAMED_ELEMENT(KeyframeSelection)
+};
+
+struct AssetKindFilterModelQml
+{
+    Q_GADGET
+    QML_FOREIGN(AssetKindFilterModel)
+    QML_NAMED_ELEMENT(AssetKindFilterModel)
 };
 
 struct KeyframeTimeViewQml
@@ -519,6 +529,22 @@ struct SegmentationControllerQml
     QML_FOREIGN(SegmentationController)
     QML_NAMED_ELEMENT(SegmentationController)
     QML_UNCREATABLE("Use EditorState.segmentation")
+};
+
+struct MediaRepairControllerQml
+{
+    Q_GADGET
+    QML_FOREIGN(MediaRepairController)
+    QML_NAMED_ELEMENT(MediaRepairController)
+    QML_UNCREATABLE("Use EditorState.mediaRepair")
+};
+
+struct MediaRepairFileModelQml
+{
+    Q_GADGET
+    QML_FOREIGN(MediaRepairFileModel)
+    QML_NAMED_ELEMENT(MediaRepairFileModel)
+    QML_UNCREATABLE("Use EditorState.mediaRepair.files")
 };
 
 struct SourceLabControllerQml

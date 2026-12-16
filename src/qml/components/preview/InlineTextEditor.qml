@@ -78,7 +78,7 @@ Item {
 
     function start(trackIndex, clipIndex, selectAllText) {
         const data = EditorState.clipAt(trackIndex, clipIndex)
-        if (!data || data.kind !== "text")
+        if (data.kind !== "text")
             return
         if (root.active)
             root.commit()
@@ -97,7 +97,7 @@ Item {
         root.editTrack = trackIndex
         root.editClip = clipIndex
         root.active = true
-        proxy.text = data.textContent || ""
+        proxy.text = data.textContent
         if (selectAllText)
             proxy.selectAll()
         else
@@ -107,7 +107,7 @@ Item {
         root._dirty = true
         root.flush()
         if (root.touchMode)
-            Qt.inputMethod.show()
+            InputMethod.show()
         // Whatever took focus in the same gesture gets it back; focus lost after this is the
         // user leaving.
         Qt.callLater(function () {
@@ -133,13 +133,13 @@ Item {
         if (!root.active)
             return
         if (accept && proxy.preeditText !== "")
-            Qt.inputMethod.commit()
+            InputMethod.commit()
         root.flush()
         root.active = false
         root._ready = false
         EditorState.endInlineTextEdit(accept)
         proxy.focus = false
-        Qt.inputMethod.hide()
+        InputMethod.hide()
     }
 
     function flush() {
@@ -220,7 +220,7 @@ Item {
         }
         proxy.forceActiveFocus()
         if (root.touchMode)
-            Qt.inputMethod.show()
+            InputMethod.show()
     }
 
     function handleKey(event) {
@@ -285,7 +285,7 @@ Item {
                 root.active = false
                 root._ready = false
                 proxy.focus = false
-                Qt.inputMethod.hide()
+                InputMethod.hide()
             }
         }
     }
@@ -371,7 +371,7 @@ Item {
                 const w = EditorState.inlineWordAt(hit)
                 proxy.select(w.start, w.end)
                 proxy.forceActiveFocus()
-                Qt.inputMethod.show()
+                InputMethod.show()
             }
         }
 

@@ -17,14 +17,6 @@ extern "C" {
 
 namespace drift {
 
-namespace {
-
-bool isPowerOfTwo(int value)
-{
-    return value > 0 && (value & (value - 1)) == 0;
-}
-
-} // namespace
 
 struct Stft::Impl
 {
@@ -40,7 +32,10 @@ struct Stft::Impl
 Stft::Stft(int fftSize, int hop)
     : d(std::make_unique<Impl>())
 {
-    if (!isPowerOfTwo(fftSize) || hop <= 0 || hop > fftSize)
+    // Any even length av_tx can factor, not just a power of two: the stem separators are trained
+    // at sizes like 7680 (2^9 * 15). An odd length has no real spectrum of fftSize / 2 + 1 bins,
+    // and whatever else av_tx cannot build fails below.
+    if (fftSize <= 0 || fftSize % 2 != 0 || hop <= 0 || hop > fftSize)
         return;
 
     const int bins = fftSize / 2 + 1;
@@ -67,7 +62,7 @@ Stft::Stft(int fftSize, int hop)
     // overlap-add, so the normalization below has nothing to correct in the steady state.
     d->window.resize(size_t(fftSize));
     for (int i = 0; i < fftSize; ++i)
-        d->window[size_t(i)] = 0.5f - 0.5f * std::cos(2.0 * M_PI * i / double(fftSize));
+        d->window[size_t(i)] = static_cast<float>(0.5 - 0.5 * std::cos(2.0 * M_PI * i / double(fftSize)));
 
     m_fftSize = fftSize;
     m_hop = hop;
@@ -106,12 +101,12 @@ void Stft::analyze(const std::vector<float> &pcm, std::vector<float> *out)
     const int64_t length = int64_t(pcm.size());
     for (int frame = 0; frame < frames; ++frame) {
         const int64_t start = int64_t(frame) * m_hop - half;
-        for (int k = 0; k < m_fftSize; ++k) {
-            const int64_t index = start + k;
+        for (std::size_t k = 0; k < static_cast<std::size_t>(m_fftSize); ++k) {
+            const int64_t index = start + static_cast<int64_t>(k);
             // Zero outside the signal: the pad is silence, not a reflection, matching what the
             // reference pipelines feed a model at the edges.
             const float sample = (index >= 0 && index < length) ? pcm[size_t(index)] : 0.0f;
-            d->timeBuf[k] = sample * d->window[size_t(k)];
+            d->timeBuf[k] = sample * d->window[k];
         }
         d->fwdFn(d->fwdTx.get(), d->specBuf.get(), d->timeBuf.get(), sizeof(float));
         std::copy(d->specBuf.get(), d->specBuf.get() + size_t(binCount) * 2,
@@ -145,8 +140,8 @@ void Stft::synthesize(const std::vector<float> &spectra, int64_t samples, std::v
         d->invFn(d->invTx.get(), d->timeBuf.get(), d->specBuf.get(), sizeof(float) * 2);
 
         const int64_t start = int64_t(frame) * m_hop - half;
-        for (int k = 0; k < m_fftSize; ++k) {
-            const int64_t index = start + k + half; // into the padded accumulator
+        for (std::size_t k = 0; k < static_cast<std::size_t>(m_fftSize); ++k) {
+            const int64_t index = start + static_cast<int64_t>(k) + half; // into the padded accumulator
             if (index < 0 || index >= int64_t(paddedLength))
                 continue;
             const float w = d->window[size_t(k)];

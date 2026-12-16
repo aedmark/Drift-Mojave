@@ -10,7 +10,7 @@ ThemedDialog {
     property int trackIndex: -1
     property int clipIndex: -1
     property bool isAddTake: false
-    property var candidates: []
+    property list<replaceCandidate> candidates: []
     property var shown: []
 
     title: isAddTake ? qsTr("Add Take with…") : qsTr("Replace with…")

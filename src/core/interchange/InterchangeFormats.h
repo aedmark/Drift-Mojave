@@ -37,7 +37,8 @@ QString detectImportFormat(const QString &path);
 
 // Dry-run of an export: walks the project's current timeline and reports what formatId
 // ("fcpxml", "edl", "otio", "tsv", "csv", "json", "ffmetadata", "matroska_xml",
-// "ogm", or "youtube_txt") would not carry over. Nothing is written.
+// "ogm", "youtube_txt", "chapters_txt", "chapters_csv", or "chapters_json") would not
+// carry over. Nothing is written.
 InterchangeReport analyzeExport(const Project &project, const QString &formatId);
 
 } // namespace drift::interchange

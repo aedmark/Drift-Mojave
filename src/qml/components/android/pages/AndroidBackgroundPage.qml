@@ -36,8 +36,8 @@ Item {
         if (root.imageClipId === "")
             return
         const at = EditorState.locateClip(root.imageClipId)
-        if (at.length === 2) {
-            EditorState.selectClip(at[0], at[1])
+        if (at.track >= 0) {
+            EditorState.selectClip(at.track, at.clip)
             EditorState.deleteSelectedClip()
         }
         root.imageClipId = ""
@@ -62,7 +62,7 @@ Item {
         const t = EditorState.selectedTrack
         const c = EditorState.selectedClip
         const clip = EditorState.clipAt(t, c)
-        if (!clip.id)
+        if (clip.id === "")
             return
         root.imageClipId = clip.id
         if (duration > 0)

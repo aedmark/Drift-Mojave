@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <utility>
 #include <vector>
 
 using namespace drift::gl;
@@ -340,22 +341,33 @@ void main() {
 }
 )";
 
-// Cover-fit a texture over the canvas and blur it, for BackgroundKind::Blur.
+// Cover-fit and blur a texture region. u_srcRect defines the
+// sampling region in normalized texture coordinates.
 constexpr const char *kBlurFragShader = R"(#version 330 core
 in vec2 v_texCoord;
 out vec4 fragColor;
 uniform sampler2D u_currentTexture;
-uniform vec2 u_texel;    // direction * inverse project dimensions
+uniform vec2 u_texel;    // blur sample step in texture coordinates
 uniform float u_radius;  // in taps
+uniform vec4 u_srcRect;  // x, y, width, height in normalized texture coordinates
+uniform float u_useSrcRect;
 void main() {
+    vec2 base = u_useSrcRect > 0.5
+        ? u_srcRect.xy + v_texCoord * u_srcRect.zw
+        : v_texCoord;
     vec4 sum = vec4(0.0);
     float total = 0.0;
     for (float i = -8.0; i <= 8.0; i += 1.0) {
         float w = exp(-(i * i) / (2.0 * max(u_radius, 0.5) * max(u_radius, 0.5) / 9.0));
-        sum += texture(u_currentTexture, v_texCoord + u_texel * i * (u_radius / 8.0)) * w;
+        vec2 uv = base + u_texel * i * (u_radius / 8.0);
+        if (u_useSrcRect > 0.5)
+            uv = clamp(uv, u_srcRect.xy, u_srcRect.xy + u_srcRect.zw);
+        sum += texture(u_currentTexture, uv) * w;
         total += w;
     }
-    fragColor = sum / max(total, 0.0001);
+    // The background is opaque: transparent parts fall back to black, like the
+    // cleared canvas the old cover path drew over.
+    fragColor = vec4(sum.rgb / max(total, 0.0001), 1.0);
 }
 )";
 
@@ -455,7 +467,7 @@ QMatrix4x4 modelMatrixFor(const GpuLayer &layer, const QSize &canvas)
         const QSizeF canvasF(canvas);
         QMatrix4x4 ndc;
         ndc.translate(-1.f, -1.f);
-        ndc.scale(2.f / canvas.width(), 2.f / canvas.height());
+        ndc.scale(2.f / static_cast<float>(canvas.width()), 2.f / static_cast<float>(canvas.height()));
         return ndc
                * drift::viewQuadToCanvas(layer.viewProj, layer.rect, layer.rotation, layer.flipH,
                                          layer.flipV, layer.pose3d, layer.parent, layer.hasParent,
@@ -464,7 +476,7 @@ QMatrix4x4 modelMatrixFor(const GpuLayer &layer, const QSize &canvas)
     if (layer.hasParent && !layer.screenSpace) {
         QMatrix4x4 m;
         m.translate(-1.f, -1.f);
-        m.scale(2.f / canvas.width(), 2.f / canvas.height());
+        m.scale(2.f / static_cast<float>(canvas.width()), 2.f / static_cast<float>(canvas.height()));
         const QMatrix4x4 quad =
             layer.pose3d.isActive()
                 ? drift::clipQuadToCanvas(layer.rect, layer.rotation, layer.flipH, layer.flipV,
@@ -475,7 +487,7 @@ QMatrix4x4 modelMatrixFor(const GpuLayer &layer, const QSize &canvas)
     if (layer.pose3d.isActive()) {
         QMatrix4x4 m;
         m.translate(-1.f, -1.f);
-        m.scale(2.f / canvas.width(), 2.f / canvas.height());
+        m.scale(2.f / static_cast<float>(canvas.width()), 2.f / static_cast<float>(canvas.height()));
         return m
                * drift::clipQuadToCanvas(layer.rect, layer.rotation, layer.flipH, layer.flipV,
                                          layer.pose3d, QSizeF(canvas));
@@ -488,7 +500,7 @@ QMatrix4x4 modelMatrixFor(const GpuLayer &layer, const QSize &canvas)
     QMatrix4x4 m;
     // px → NDC
     m.translate(float(2.0 * cx / canvas.width() - 1.0), float(2.0 * cy / canvas.height() - 1.0));
-    m.scale(2.f / canvas.width(), 2.f / canvas.height());
+    m.scale(2.f / static_cast<float>(canvas.width()), 2.f / static_cast<float>(canvas.height()));
     // The rotation runs in pixel space, between the px → NDC step and the quad's
     // own sizing: rotating the unrotated unit quad first and applying the layer
     // size after would shear it whenever the layer or the canvas is not square.
@@ -577,6 +589,101 @@ void main() {
     fragColor = vec4(texture(u_fgr, v_texCoord).rgb, texture(u_layer, v_texCoord).a);
 }
 )";
+
+// The text so far with a video shown through the coverage matte of one video-filled layer, and the
+// layers above it drawn over that. `base`, `matte` and `above` are Skia's premultiplied rasters of the
+// same size (or the previous step's result); the video is opaque.
+constexpr const char *kTextVideoFillFragShader = R"(#version 330 core
+in vec2 v_texCoord;
+out vec4 fragColor;
+uniform sampler2D u_base;
+uniform sampler2D u_matte;
+uniform sampler2D u_video;
+uniform sampler2D u_above;
+uniform int u_hasAbove;
+uniform vec2 u_baseSize;
+uniform mat3 u_map;
+uniform int u_tile;
+void main() {
+    vec4 base = texture(u_base, v_texCoord);
+    float m = texture(u_matte, v_texCoord).a;
+    vec2 uv = (u_map * vec3(v_texCoord * u_baseSize, 1.0)).xy;
+    uv = u_tile != 0 ? fract(uv) : clamp(uv, 0.0, 1.0);
+    vec3 v = texture(u_video, uv).rgb;
+    vec4 shown = vec4(v * m, m) + base * (1.0 - m);
+    if (u_hasAbove != 0) {
+        vec4 above = texture(u_above, v_texCoord);
+        shown = above + shown * (1.0 - above.a);
+    }
+    fragColor = shown;
+}
+)";
+
+// Returns `base` unchanged when the matte or video cannot be drawn: the text then shows without that
+// video-filled layer, and the host only asks for a matte once it holds the frame.
+GlTarget applyTextVideoFillStep(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget base, const GpuTextFill &fill,
+                                const GpuTextFillStep &step)
+{
+    QOpenGLShaderProgram *program = rt.builtinProgram(
+        QStringLiteral("__text_video_fill__"), kQuadVertexShader, kTextVideoFillFragShader);
+    auto *sk = drift::skia::SkiaRuntime::acquire(rt);
+    if (!program || !sk)
+        return base;
+    GlTarget matte = sk->paintToTarget(rt, gl, *step.matte);
+    GlTarget video = promoteVideoFrameToTargetCached(rt, gl, step.video);
+    GlTarget above = step.above && matte.isValid() ? sk->paintToTarget(rt, gl, *step.above) : GlTarget{};
+    GlTarget out = matte.isValid() && video.isValid() ? rt.acquireTarget(base.width, base.height) : GlTarget{};
+    if (!out.isValid() || (step.above && !above.isValid())) {
+        rt.releaseTarget(std::move(out));
+        rt.releaseTarget(std::move(above));
+        rt.releaseTarget(std::move(matte));
+        rt.releaseTarget(std::move(video));
+        return base;
+    }
+    const QSizeF baseSize = fill.baseSize.isEmpty() ? QSizeF(base.width, base.height) : QSizeF(fill.baseSize);
+    const QTransform map = textVideoFillTransform(step.texture, fill.box,
+                                                  QSizeF(step.video.displayWidth(), step.video.displayHeight()));
+    const float rows[9] = {float(map.m11()), float(map.m21()), float(map.dx()),
+                           float(map.m12()), float(map.m22()), float(map.dy()), 0.f, 0.f, 1.f};
+    out.fbo->bind();
+    gl->glViewport(0, 0, out.width, out.height);
+    gl->glDisable(GL_BLEND);
+    program->bind();
+    program->setUniformValue("u_base", 0);
+    program->setUniformValue("u_matte", 1);
+    program->setUniformValue("u_video", 2);
+    program->setUniformValue("u_above", 3);
+    program->setUniformValue("u_hasAbove", above.isValid() ? 1 : 0);
+    program->setUniformValue("u_baseSize",
+                             QVector2D(static_cast<float>(baseSize.width()), static_cast<float>(baseSize.height())));
+    program->setUniformValue("u_map", QMatrix3x3(rows));
+    program->setUniformValue("u_tile", step.texture.tile ? 1 : 0);
+    gl->glActiveTexture(GL_TEXTURE0);
+    gl->glBindTexture(GL_TEXTURE_2D, base.texture());
+    gl->glActiveTexture(GL_TEXTURE1);
+    gl->glBindTexture(GL_TEXTURE_2D, matte.texture());
+    gl->glActiveTexture(GL_TEXTURE2);
+    gl->glBindTexture(GL_TEXTURE_2D, video.texture());
+    gl->glActiveTexture(GL_TEXTURE3);
+    gl->glBindTexture(GL_TEXTURE_2D, above.isValid() ? above.texture() : matte.texture());
+    gl->glActiveTexture(GL_TEXTURE0);
+    bindQuad(rt, gl);
+    program->release();
+    out.fbo->release();
+    out.premultiplied = true;
+    rt.releaseTarget(std::move(matte));
+    rt.releaseTarget(std::move(video));
+    rt.releaseTarget(std::move(above));
+    rt.releaseTarget(std::move(base));
+    return out;
+}
+
+GlTarget applyTextVideoFill(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget base, const GpuTextFill &fill)
+{
+    for (const GpuTextFillStep &step : fill.steps)
+        base = applyTextVideoFillStep(rt, gl, std::move(base), fill, step);
+    return base;
+}
 
 // A composed canvas is premultiplied, while every layer target is straight alpha.
 GlTarget unpremultipliedCopy(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &canvas)
@@ -668,9 +775,13 @@ GlTarget straightenCropTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget
     gl->glDisable(GL_BLEND);
     program->bind();
     program->setUniformValue("u_layer", 0);
-    program->setUniformValue("u_frame", QVector4D(crop.x(), crop.y(), crop.width(), crop.height()));
-    program->setUniformValue("u_size", QVector2D(source.width, source.height));
-    program->setUniformValue("u_turn", QVector2D(std::cos(radians), std::sin(radians)));
+    program->setUniformValue("u_frame",
+                             QVector4D(static_cast<float>(crop.x()), static_cast<float>(crop.y()),
+                                       static_cast<float>(crop.width()), static_cast<float>(crop.height())));
+    program->setUniformValue("u_size",
+                             QVector2D(static_cast<float>(source.width), static_cast<float>(source.height)));
+    program->setUniformValue("u_turn", QVector2D(static_cast<float>(std::cos(radians)),
+                                                 static_cast<float>(std::sin(radians))));
     gl->glActiveTexture(GL_TEXTURE0);
     gl->glBindTexture(GL_TEXTURE_2D, source.texture());
     bindQuad(rt, gl);
@@ -856,16 +967,22 @@ GlTarget padTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget source, QP
     return out;
 }
 
-// The layer as drawn once buildLayerTarget has grown its target by `pad` pixels per side: the rect
-// grows with it, around the same centre, so the clip itself stays where it was.
+// `rect` grown as buildLayerTarget grew its target by `pad` pixels per side, around the same
+// centre, so the clip itself stays where it was.
+QRectF paddedRect(const QRectF &rect, const GlTarget &target, QPoint pad)
+{
+    const double innerW = qMax(1, target.width - 2 * pad.x());
+    const double innerH = qMax(1, target.height - 2 * pad.y());
+    const double dx = rect.width() * pad.x() / innerW;
+    const double dy = rect.height() * pad.y() / innerH;
+    return rect.adjusted(-dx, -dy, dx, dy);
+}
+
+// The layer as drawn once buildLayerTarget has grown its target by `pad` pixels per side.
 GpuLayer withContentPad(const GpuLayer &layer, const GlTarget &target, QPoint pad)
 {
     GpuLayer grown = layer;
-    const double innerW = qMax(1, target.width - 2 * pad.x());
-    const double innerH = qMax(1, target.height - 2 * pad.y());
-    const double dx = layer.rect.width() * pad.x() / innerW;
-    const double dy = layer.rect.height() * pad.y() / innerH;
-    grown.rect = layer.rect.adjusted(-dx, -dy, dx, dy);
+    grown.rect = paddedRect(layer.rect, target, pad);
     grown.contentPad = pad;
     return grown;
 }
@@ -943,6 +1060,8 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
         if (layer.vector) {
             if (auto *sk = drift::skia::SkiaRuntime::acquire(rt))
                 target = sk->paintToTarget(rt, gl, *layer.vector);
+            if (target.isValid() && layer.textFill.active())
+                target = applyTextVideoFill(rt, gl, std::move(target), layer.textFill);
             // No Ganesh on this context: Skia's CPU raster keeps the layer visible.
             if (!target.isValid() && layer.source.isNull()) {
                 const QImage raster = drift::skia::SkiaRuntime::rasterize(*layer.vector);
@@ -988,7 +1107,7 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
         const int have = int(layer.pastVideo.size());
         const int last = history.pastRecorded() + history.pastMissing(have);
         for (int age = history.pastRecorded() + 1; age <= last; ++age) {
-            GlTarget past = videoSourceTarget(rt, gl, layer.pastVideo[have - age], layer.videoCrop,
+            GlTarget past = videoSourceTarget(rt, gl, layer.pastVideo[static_cast<std::size_t>(have - age)], layer.videoCrop,
                                               layer.videoCropAngle);
             if (!past.isValid())
                 break;
@@ -1003,6 +1122,9 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
     // The folded mask stack, built the first time an effect asks for it and shared down the chain.
     GlTarget clipMask;
     bool clipMaskTried = false;
+    // The text glyph index raster, painted for the first effect that reads it and regrown to match
+    // the target when a padding effect has since enlarged it.
+    GlTarget glyphIndex;
     // The frames after this one, uploaded the first time a "future" effect asks for them.
     std::vector<GlTarget> futureTargets;
     bool futureTried = false;
@@ -1055,7 +1177,8 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
                 if (otherDef && otherDef->isGpu && otherDef->gpu.valid)
                     most = qMax(most, otherDef->gpu.padding);
             }
-            const QPoint wanted(qRound(target.width * most), qRound(target.height * most));
+            const QPoint wanted(qRound(static_cast<float>(target.width) * most),
+                                qRound(static_cast<float>(target.height) * most));
             // Clamped to what a target can hold, which a long shadow on an 8K frame could overshoot.
             const int limit = 8192;
             if (target.width + 2 * wanted.x() <= limit && target.height + 2 * wanted.y() <= limit) {
@@ -1079,11 +1202,28 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
                 clipMask = composeMaskTarget(rt, gl, layer, target.size());
         }
 
+        if (def->gpu.needsGlyphIndex && layer.glyphs.painter && glyphIndex.size() != target.size()) {
+            rt.releaseTarget(std::exchange(glyphIndex, {}));
+#ifdef DRIFT_WITH_SKIA
+            if (auto *sk = drift::skia::SkiaRuntime::acquire(rt)) {
+                glyphIndex = sk->paintToTarget(rt, gl, *layer.glyphs.painter);
+                if (glyphIndex.isValid() && !pad.isNull())
+                    glyphIndex = padTarget(rt, gl, std::move(glyphIndex), pad);
+            }
+#endif
+        }
+
         // Audio goes after the track inputs: rendering one can run a layer that uploads its own
         // analysis under the same key.
-        PipelineAux aux{layer.depth, clipMask.isValid() ? clipMask.texture() : 0u};
+        PipelineAux aux;
+        aux.depth = layer.depth;
+        aux.clipMask = clipMask.isValid() ? clipMask.texture() : 0u;
         aux.frameRate = layer.frameRate;
         aux.contentRect = contentRect;
+        if (def->gpu.needsGlyphIndex && glyphIndex.isValid() && glyphIndex.size() == target.size()) {
+            aux.glyphIndex = glyphIndex.texture();
+            aux.glyphCounts = layer.glyphs.counts;
+        }
         std::vector<GlTarget> inputTargets;
         bindTrackInputs(rt, gl, layer, effectIndex, def->gpu, canvasSize, aux.paramTextures, inputTargets);
         bindAudioInputs(rt, gl, layer, effectIndex, def->gpu, aux);
@@ -1137,6 +1277,8 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
 
     if (clipMask.isValid())
         rt.releaseTarget(std::move(clipMask));
+    if (glyphIndex.isValid())
+        rt.releaseTarget(std::move(glyphIndex));
     for (GlTarget &ahead : futureTargets)
         rt.releaseTarget(std::move(ahead));
     if (neighbours.atlas.isValid())
@@ -1162,9 +1304,9 @@ void drawReliefGrid(QOpenGLExtraFunctions *gl, const QSize &depthSize)
     std::vector<float> vertices;
     vertices.reserve(size_t(cols + 1) * size_t(rows + 1) * 4);
     for (int j = 0; j <= rows; ++j) {
-        const float v = float(j) / rows;
+        const float v = float(j) / float(rows);
         for (int i = 0; i <= cols; ++i) {
-            const float u = float(i) / cols;
+            const float u = float(i) / float(cols);
             vertices.insert(vertices.end(), {u * 2.f - 1.f, v * 2.f - 1.f, u, v});
         }
     }
@@ -1386,7 +1528,8 @@ void featherCoverage(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &coverag
         gl->glDisable(GL_BLEND);
         blur->bind();
         blur->setUniformValue("u_currentTexture", 0);
-        blur->setUniformValue("u_step", QVector2D(dx / in.width, dy / in.height));
+        blur->setUniformValue("u_step", QVector2D(dx / static_cast<float>(in.width),
+                                                  dy / static_cast<float>(in.height)));
         gl->glActiveTexture(GL_TEXTURE0);
         gl->glBindTexture(GL_TEXTURE_2D, in.texture());
         gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -1957,11 +2100,18 @@ GlTarget maskCanvasTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
 }
 
 // With `canvasMask`, the transition reading this side consumes its masks: the layer is drawn
-// whole and its mask stack comes back laid out on the canvas instead.
+// whole and its mask stack comes back laid out on the canvas instead. `premultiplied` returns the
+// canvas as drawn, before the layer's shader animations, for the glyph index raster.
+//
+// A motion-blurred layer is drawn once per sample of its path and the draws summed, each at its
+// share of the opacity, into a half-float target where the context has one.
 GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLayer &layer,
-                             const QSize &canvasSize, GlTarget *canvasMask = nullptr)
+                             const QSize &canvasSize, GlTarget *canvasMask = nullptr,
+                             bool premultiplied = false)
 {
-    GlTarget isolated = rt.acquireTarget(canvasSize.width(), canvasSize.height());
+    const bool blurred = layer.motion && layer.motion->count > 1;
+    const bool floatSum = blurred && rt.supportsFloatTargets();
+    GlTarget isolated = rt.acquireTarget(canvasSize.width(), canvasSize.height(), false, floatSum);
     if (!isolated.isValid())
         return {};
 
@@ -1992,11 +2142,44 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
                                        canvasSize);
         whole.masks.clear();
         whole.maskMedia.clear();
-        drawLayerOnCanvas(rt, gl, isolated, source, whole, drift::BlendMode::Normal, canvasSize);
+    }
+    const GpuLayer &base = canvasMask ? whole : drawn;
+    if (blurred) {
+        const GpuMotionPath &path = *layer.motion;
+        // Each draw adds its share rounded to 1/255 in an 8-bit target, so without half floats
+        // fewer, evenly spread samples keep the rounding from banding the sum.
+        const int count = floatSum ? path.count : qMin(path.count, 8);
+        GpuLayer posed = base;
+        GlTarget mask;
+        LayerSampling sampling;
+        for (int k = 0; k < count; ++k) {
+            const GpuMotionSample &sample =
+                path.samples[size_t(count == path.count ? k : int((k + 0.5) * path.count / count))];
+            posed.rect = pad.isNull() ? sample.rect : paddedRect(sample.rect, source, pad);
+            posed.rotation = sample.rotation;
+            posed.pose3d = sample.pose3d;
+            posed.parent = sample.parent;
+            posed.hasParent = sample.hasParent;
+            posed.viewProj = sample.viewProj;
+            posed.viewActive = sample.viewActive;
+            posed.opacity = sample.opacity / count;
+            drawLayerOnCanvas(rt, gl, isolated, source, posed, drift::BlendMode::Normal, canvasSize, nullptr,
+                              CanvasWrite::Add, 0u, ViewPass::None, &mask, &sampling);
+        }
+        if (mask.isValid())
+            rt.releaseTarget(std::move(mask));
+        if (sampling.target.isValid()) {
+            gl->glBindTexture(GL_TEXTURE_2D, sampling.target.texture());
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            rt.releaseTarget(std::move(sampling.target));
+        }
     } else {
-        drawLayerOnCanvas(rt, gl, isolated, source, drawn, drift::BlendMode::Normal, canvasSize);
+        drawLayerOnCanvas(rt, gl, isolated, source, base, drift::BlendMode::Normal, canvasSize);
     }
     rt.releaseTarget(std::move(source));
+    if (premultiplied)
+        return isolated;
 
     // Drawing source-over leaves the canvas premultiplied; transition and effect shaders, and
     // the draw that composites a transition's result, take straight alpha like any layer target.
@@ -2005,12 +2188,40 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
         return isolated;
     rt.releaseTarget(std::move(isolated));
 
+    // The glyph index raster is laid out on the canvas exactly as the text is, so the animations
+    // that read it see the glyph under each canvas pixel, whatever the clip's transform.
+    GlTarget glyphCanvas;
+    const bool wantsGlyphs = std::any_of(layer.shaderAnims.cbegin(), layer.shaderAnims.cend(),
+                                         [](const GpuShaderAnim &a) { return a.gpu && a.gpu->needsGlyphIndex; });
+    if (wantsGlyphs && layer.glyphs.painter) {
+        GpuLayer glyphLayer = layer;
+        glyphLayer.source = {};
+        glyphLayer.video = {};
+        glyphLayer.vector = layer.glyphs.painter;
+        glyphLayer.textFill = {};
+        glyphLayer.fgr = {};
+        glyphLayer.effects.clear();
+        glyphLayer.shaderAnims.clear();
+        glyphLayer.masks.clear();
+        glyphLayer.maskMedia.clear();
+        glyphLayer.maskPatch.clear();
+        glyphLayer.glyphs = {};
+        glyphLayer.opacity = 1.0;
+        // Summed glyph codes would name no glyph: the index stays at the frame's own pose.
+        glyphLayer.motion = nullptr;
+        glyphCanvas = renderIsolatedLayer(rt, gl, glyphLayer, canvasSize, nullptr, true);
+    }
+
     for (const GpuShaderAnim &anim : layer.shaderAnims) {
         if (!anim.gpu || !anim.gpu->valid)
             continue;
         const std::vector<const GlTarget *> sources{&straight};
         PipelineAux aux;
         aux.frameRate = layer.frameRate;
+        if (anim.gpu->needsGlyphIndex && glyphCanvas.isValid()) {
+            aux.glyphIndex = glyphCanvas.texture();
+            aux.glyphCounts = layer.glyphs.counts;
+        }
         GlTarget next = runPipeline(rt, gl, anim.cacheKey, *anim.gpu, sources, anim.params,
                                     anim.timeUs, anim.progress, canvasSize, &aux);
         if (!next.isValid())
@@ -2018,6 +2229,8 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
         rt.releaseTarget(std::move(straight));
         straight = std::move(next);
     }
+    if (glyphCanvas.isValid())
+        rt.releaseTarget(std::move(glyphCanvas));
     return straight;
 }
 
@@ -2081,94 +2294,111 @@ bool replacesSeeThroughCanvas(const GpuScene &scene, drift::BlendMode blend)
 {
     if (blend != drift::BlendMode::Normal)
         return false;
-    if (scene.backgroundBlur && !scene.blurSource.isNull())
-        return false;
+    // Blur keeps the canvas transparent while the foreground is composed; the background is
+    // filled in afterwards so adjustments see the same see-through canvas as a transparent one.
     const QColor &c = scene.backgroundColor.isValid() ? scene.backgroundColor : QColor(Qt::black);
     return c.alpha() < 255;
 }
 
-void fillBackground(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &canvas, const GpuScene &scene)
+void clearCanvas(QOpenGLExtraFunctions *gl, GlTarget &canvas, const QColor &color)
 {
     canvas.fbo->bind();
     gl->glViewport(0, 0, canvas.width, canvas.height);
     gl->glDisable(GL_BLEND);
-    const QColor &c = scene.backgroundColor.isValid() ? scene.backgroundColor : QColor(Qt::black);
+    const QColor &c = color.isValid() ? color : QColor(Qt::black);
     gl->glClearColor(float(c.redF()), float(c.greenF()), float(c.blueF()), float(c.alphaF()));
     gl->glClear(GL_COLOR_BUFFER_BIT);
     canvas.fbo->release();
+}
 
-    if (!scene.backgroundBlur || scene.blurSource.isNull())
-        return;
+bool drawBlurBackground(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &out,
+                        const GpuScene &scene, const GlTarget &foreground)
+{
+    const QSize canvasSize = out.size();
+    if (!foreground.isValid() || canvasSize.isEmpty())
+        return false;
 
-    // Cover-fit the source over the canvas, then separable-blur it. The CPU path
-    // did this with a scalar box blur over a second full decode of the clip.
-    const QSize canvasSize = canvas.size();
-    const QSize srcSize = scene.blurSource.size();
-    const double scale = qMax(double(canvasSize.width()) / srcSize.width(),
-                              double(canvasSize.height()) / srcSize.height());
-
-    GpuLayer cover;
-    cover.valid = true;
-    cover.source = scene.blurSource;
-    const double w = srcSize.width() * scale;
-    const double h = srcSize.height() * scale;
-    cover.rect = QRectF((canvasSize.width() - w) * 0.5, (canvasSize.height() - h) * 0.5, w, h);
-
-    GlTarget coverTarget = rt.acquireTarget(canvasSize.width(), canvasSize.height());
-    if (!coverTarget.isValid())
-        return;
-    coverTarget.fbo->bind();
-    gl->glViewport(0, 0, coverTarget.width, coverTarget.height);
-    gl->glDisable(GL_BLEND);
-    gl->glClearColor(0.f, 0.f, 0.f, 1.f);
-    gl->glClear(GL_COLOR_BUFFER_BIT);
-    coverTarget.fbo->release();
-
-    GlTarget src = promoteImageToTargetCached(rt, gl, scene.blurSource, srcSize);
-    if (!src.isValid()) {
-        rt.releaseTarget(std::move(coverTarget));
-        return;
+    // Crop the reference to the destination aspect before scaling it up, like
+    // filter_pillar_echo's bilinear_scale_rgba.
+    QRectF rect = scene.blurReferenceRect.intersected(QRectF(QPointF(), QSizeF(canvasSize)));
+    const double destAr = double(canvasSize.width()) / double(canvasSize.height());
+    const QSizeF cropSize(qMin(rect.width(), rect.height() * destAr),
+                          qMin(rect.height(), rect.width() / destAr));
+    if (cropSize.width() < 1.0 || cropSize.height() < 1.0) {
+        clearCanvas(gl, out, Qt::black);
+        return true;
     }
-    drawLayerOnCanvas(rt, gl, coverTarget, src, cover, drift::BlendMode::Normal, canvasSize);
-    rt.releaseTarget(std::move(src));
+    const QPointF center = rect.center();
+    rect.setSize(cropSize * (100.0 / scene.blurScalePercent));
+    rect.moveCenter(center);
 
+    const QRectF srcRect(rect.x() / canvasSize.width(), rect.y() / canvasSize.height(),
+                         rect.width() / canvasSize.width(), rect.height() / canvasSize.height());
     QOpenGLShaderProgram *blur =
         rt.builtinProgram(QStringLiteral("__bg_blur__"), kQuadVertexShader, kBlurFragShader);
-    if (!blur) {
-        rt.releaseTarget(std::move(coverTarget));
-        return;
-    }
+    if (!blur)
+        return false;
+
+    GlTarget pass = rt.acquireTarget(canvasSize.width(), canvasSize.height());
+    if (!pass.isValid())
+        return false;
 
     const float radius = float(qBound(1.0, scene.blurStrengthPx, 64.0));
     const QSize referenceSize = scene.blurReferenceSize.isEmpty() ? canvasSize : scene.blurReferenceSize;
-    GlTarget pass = rt.acquireTarget(canvasSize.width(), canvasSize.height());
-    if (!pass.isValid()) {
-        rt.releaseTarget(std::move(coverTarget));
-        return;
-    }
-
-    auto blurPass = [&](GlTarget &in, GlTarget &out, float dx, float dy) {
-        out.fbo->bind();
-        gl->glViewport(0, 0, out.width, out.height);
+    const auto blurPass = [&](const GlTarget &in, GlTarget &dst, const QVector2D &texel,
+                              bool mapRect) {
+        dst.fbo->bind();
+        gl->glViewport(0, 0, dst.width, dst.height);
         gl->glDisable(GL_BLEND);
         blur->bind();
         blur->setUniformValue("u_currentTexture", 0);
         blur->setUniformValue("u_radius", radius);
-        blur->setUniformValue("u_texel", QVector2D(dx / referenceSize.width(), dy / referenceSize.height()));
+        blur->setUniformValue("u_texel", texel);
+        blur->setUniformValue("u_srcRect", QVector4D(static_cast<float>(srcRect.x()),
+                                                     static_cast<float>(srcRect.y()),
+                                                     static_cast<float>(srcRect.width()),
+                                                     static_cast<float>(srcRect.height())));
+        blur->setUniformValue("u_useSrcRect", mapRect ? 1.f : 0.f);
         gl->glActiveTexture(GL_TEXTURE0);
         gl->glBindTexture(GL_TEXTURE_2D, in.texture());
+        // A pooled target can carry a different filter from its previous use.
+        gl->glBindSampler(0, rt.blurSampler);
         bindQuad(rt, gl);
+        gl->glBindSampler(0, 0);
         blur->release();
-        out.fbo->release();
+        dst.fbo->release();
     };
 
-    blurPass(coverTarget, pass, 1.f, 0.f);
-    blurPass(pass, coverTarget, 0.f, 1.f);
+    clearCanvas(gl, out, Qt::black);
+    blurPass(foreground, pass,
+             QVector2D(float(srcRect.width() / referenceSize.width()), 0.f), true);
+    blurPass(pass, out, QVector2D(0.f, float(1.0 / referenceSize.height())), false);
     rt.releaseTarget(std::move(pass));
+    return true;
+}
 
-    // The blurred cover replaces the cleared canvas.
-    blitTextureToTarget(rt, gl, coverTarget.texture(), canvas);
-    rt.releaseTarget(std::move(coverTarget));
+// Draws a premultiplied canvas texture over an existing target.
+// Returns false if the required resources are unavailable.
+bool drawPremultipliedTextureOver(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &dest,
+                                  GLuint texture)
+{
+    if (!rt.copyProgram || !dest.isValid() || texture == 0)
+        return false;
+    dest.fbo->bind();
+    gl->glViewport(0, 0, dest.width, dest.height);
+    gl->glEnable(GL_BLEND);
+    gl->glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    rt.copyProgram->bind();
+    rt.copyProgram->setUniformValue("u_currentTexture", 0);
+    gl->glActiveTexture(GL_TEXTURE0);
+    gl->glBindTexture(GL_TEXTURE_2D, texture);
+    gl->glBindVertexArray(rt.vao);
+    gl->glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    gl->glBindVertexArray(0);
+    rt.copyProgram->release();
+    gl->glDisable(GL_BLEND);
+    dest.fbo->release();
+    return true;
 }
 
 
@@ -2220,7 +2450,9 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
     });
     GlTarget &canvas = depthScratch.isValid() ? depthScratch : outCanvas;
 
-    fillBackground(rt, gl, canvas, scene);
+    // Blur needs a transparent canvas while items blend, then the foreground as a texture for the
+    // background. Every other background is cleared here as before.
+    clearCanvas(gl, canvas, scene.backgroundBlur ? QColor(0, 0, 0, 0) : scene.backgroundColor);
     // The 3D view's floor goes down first, so the clips stand on it.
     if (scene.editorView)
         drift::gl::drawEditorLines(rt, gl, canvas, scene.editorViewProj, scene.editorLines, true);
@@ -2244,8 +2476,23 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
         }
     }
 
+    // The canvas right after the blur's reference item, before anything above it is drawn. Taken at
+    // the top of the next item's turn because an item's own drawing has many early exits.
+    GlTarget blurForeground;
+    const auto releaseBlurForeground = qScopeGuard([&] {
+        if (blurForeground.isValid())
+            rt.releaseTarget(std::move(blurForeground));
+    });
+    const auto takeBlurForeground = [&] {
+        blurForeground = rt.acquireTarget(canvasSize.width(), canvasSize.height());
+        if (blurForeground.isValid())
+            blitTextureToTarget(rt, gl, canvas.texture(), blurForeground);
+    };
+
     for (int itemIndex = 0; itemIndex < scene.items.size(); ++itemIndex) {
         const GpuItem &item = scene.items.at(itemIndex);
+        if (scene.backgroundBlur && itemIndex == scene.blurReferenceItem + 1 && scene.blurReferenceItem >= 0)
+            takeBlurForeground();
         if (matteItem >= 0 && itemIndex != matteItem)
             continue;
         if (item.isAdjustment) {
@@ -2344,7 +2591,7 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
             continue;
         }
 
-        if (!item.isTransition && !item.layer.shaderAnims.isEmpty() && !scene.editorView
+        if (!item.isTransition && (!item.layer.shaderAnims.isEmpty() || item.layer.motion) && !scene.editorView
             && !item.layer.depthOcclude && !item.layer.emitDepthCanvas
             && !showsMaskView(item.layer) && itemIndex != matteItem) {
             GlTarget animated = renderIsolatedLayer(rt, gl, item.layer, canvasSize);
@@ -2353,11 +2600,19 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
                     *lostVideo = true;
                 continue;
             }
-            // The isolated render already applied this layer's opacity and camera.
+            // The isolated render already applied this layer's opacity and camera. The occluder's
+            // depth is laid out on the canvas, so it still cuts a blurred layer's full-canvas result.
             GpuLayer full;
             full.valid = true;
             full.rect = QRectF(0, 0, canvasSize.width(), canvasSize.height());
-            drawLayerOnCanvas(rt, gl, canvas, animated, full, item.blend, canvasSize);
+            OcclusionDraw occlusion;
+            if (const auto it = depthCanvases.find(item.layer.occluderItem);
+                item.layer.motion && it != depthCanvases.end() && it->second.isValid()) {
+                occlusion = {it->second.texture(), item.layer.occludeDepth, item.layer.occludeSoftness,
+                             item.layer.occludeCutout};
+            }
+            drawLayerOnCanvas(rt, gl, canvas, animated, full, item.blend, canvasSize,
+                              occlusion.texture ? &occlusion : nullptr);
             rt.releaseTarget(std::move(animated));
             continue;
         }
@@ -2427,7 +2682,8 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
         GlTarget mixed;
         if (item.transitionGpu && item.transitionGpu->valid) {
             const std::vector<const GlTarget *> sources{&fromTarget, &toTarget};
-            PipelineAux aux{nullptr, fromMask.isValid() ? fromMask.texture() : 0u};
+            PipelineAux aux;
+            aux.clipMask = fromMask.isValid() ? fromMask.texture() : 0u;
             aux.frameRate = item.from.frameRate;
             mixed = runPipeline(rt, gl, item.transitionKey, *item.transitionGpu, sources,
                                 item.transitionParams, item.transitionTimeUs, item.progress, canvasSize,
@@ -2464,9 +2720,26 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
     if (scene.editorView)
         drift::gl::drawEditorLines(rt, gl, canvas, scene.editorViewProj, scene.editorLines, false);
 
-    // Hand the depth-sorted composite back on the canvas the caller is waiting for.
-    if (depthScratch.isValid())
-        blitTextureToTarget(rt, gl, depthScratch.texture(), outCanvas);
+    // Hand the depth-sorted composite back on the canvas the caller is waiting for. Doing this
+    // before the background keeps the foreground intact if generating or blending it fails.
+    if (depthScratch.isValid() && !blitTextureToTarget(rt, gl, depthScratch.texture(), outCanvas))
+        return;
+
+    if (scene.backgroundBlur) {
+        // The reference item was the last one drawn: the whole composite is what it left.
+        const GlTarget &reference = blurForeground.isValid() ? blurForeground : outCanvas;
+        GlTarget background = rt.acquireTarget(canvasSize.width(), canvasSize.height());
+        bool filled = background.isValid();
+        if (filled && scene.blurReferenceItem >= 0) {
+            filled = drawBlurBackground(rt, gl, background, scene, reference);
+        } else if (filled) {
+            // No video or image to blur: the black fill the old path drew without a source.
+            clearCanvas(gl, background, Qt::black);
+        }
+        if (filled && drawPremultipliedTextureOver(rt, gl, background, outCanvas.texture()))
+            blitTextureToTarget(rt, gl, background.texture(), outCanvas);
+        rt.releaseTarget(std::move(background));
+    }
 }
 
 } // namespace

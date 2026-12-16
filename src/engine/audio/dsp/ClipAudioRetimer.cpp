@@ -230,16 +230,17 @@ void ClipAudioRetimer::process(const ClipAudioBlock &block, const SourcePull &pu
     if (block.sampleRate != m_impl->sampleRate)
         m_impl->prepare(block.sampleRate);
 
+    const bool lockPitch = block.lockPitchToStretch || !block.preservePitch;
     const bool continuous = m_impl->lastTimelineEndUs >= 0 && block.identity == m_impl->identity
                             && block.reverse == m_impl->reverse
-                            && block.lockPitchToStretch == m_impl->lockPitchToStretch
+                            && lockPitch == m_impl->lockPitchToStretch
                             && qAbs(block.timelineStartUs - m_impl->lastTimelineEndUs) <= 2'000;
     if (!continuous) {
         m_impl->identity = block.identity;
         m_impl->reverse = block.reverse;
         m_impl->restart(block.sourceStartUs);
     }
-    m_impl->applyRetiming(block.tempo, block.pitchSemitones, block.lockPitchToStretch);
+    m_impl->applyRetiming(block.tempo, block.pitchSemitones, lockPitch);
 
     // The stretcher emits in batches, so opening the stream one batch ahead is what keeps a short
     // batch from punching a hole later. Once it is running, one block's worth is enough. Nothing is

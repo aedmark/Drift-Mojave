@@ -107,6 +107,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_audioSheetPanel(new ThemeGroupAudioSheetPanel(this))
     , m_autoSelectIllustration(new ThemeGroupAutoSelectIllustration(this))
     , m_bakesDialogRow(new ThemeGroupBakesDialogRow(this))
+    , m_binAssetPicker(new ThemeGroupBinAssetPicker(this))
     , m_binBreadcrumb(new ThemeGroupBinBreadcrumb(this))
     , m_blendCard(new ThemeGroupBlendCard(this))
     , m_blendingInspector(new ThemeGroupBlendingInspector(this))
@@ -307,6 +308,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_mediaPreviewTrimShade(new ThemeGroupMediaPreviewTrimShade(this))
     , m_mediaPreviewTrimSpan(new ThemeGroupMediaPreviewTrimSpan(this))
     , m_mediaPreviewWindow(new ThemeGroupMediaPreviewWindow(this))
+    , m_mediaRepair(new ThemeGroupMediaRepair(this))
     , m_missingAddonsRow(new ThemeGroupMissingAddonsRow(this))
     , m_missingMediaWarning(new ThemeGroupMissingMediaWarning(this))
     , m_mixerChannelArmTint(new ThemeGroupMixerChannelArmTint(this))
@@ -470,6 +472,8 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_subtitleLaneCue(new ThemeGroupSubtitleLaneCue(this))
     , m_subtitleTextPanel(new ThemeGroupSubtitleTextPanel(this))
     , m_subtitleTimingPanel(new ThemeGroupSubtitleTimingPanel(this))
+    , m_subtitleWordChip(new ThemeGroupSubtitleWordChip(this))
+    , m_subtitleWordPopover(new ThemeGroupSubtitleWordPopover(this))
     , m_subtitlesTab(new ThemeGroupSubtitlesTab(this))
     , m_surfaceLearn(new ThemeGroupSurfaceLearn(this))
     , m_teleprompterOverlay(new ThemeGroupTeleprompterOverlay(this))
@@ -488,6 +492,8 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_textInspectorFontSection(new ThemeGroupTextInspectorFontSection(this))
     , m_textInspectorLookSection(new ThemeGroupTextInspectorLookSection(this))
     , m_textInspectorPresetSection(new ThemeGroupTextInspectorPresetSection(this))
+    , m_textInspectorRolesSection(new ThemeGroupTextInspectorRolesSection(this))
+    , m_textInspectorSolidSection(new ThemeGroupTextInspectorSolidSection(this))
     , m_textInspectorSpacingSection(new ThemeGroupTextInspectorSpacingSection(this))
     , m_textLookPicker(new ThemeGroupTextLookPicker(this))
     , m_textLookTile(new ThemeGroupTextLookTile(this))
@@ -546,6 +552,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_timelinePanel(new ThemeGroupTimelinePanel(this))
     , m_timelinePlayheadHead(new ThemeGroupTimelinePlayheadHead(this))
     , m_timelinePlayheadLine(new ThemeGroupTimelinePlayheadLine(this))
+    , m_timelinePlayheadTimecode(new ThemeGroupTimelinePlayheadTimecode(this))
     , m_timelinePlayheadTip(new ThemeGroupTimelinePlayheadTip(this))
     , m_timelineRulerTick(new ThemeGroupTimelineRulerTick(this))
     , m_timelineSeekStripEdge(new ThemeGroupTimelineSeekStripEdge(this))
@@ -573,6 +580,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_timelineTransitionToffee(new ThemeGroupTimelineTransitionToffee(this))
     , m_timelineTrimGrip(new ThemeGroupTimelineTrimGrip(this))
     , m_timelineTrimHandle(new ThemeGroupTimelineTrimHandle(this))
+    , m_timelineVolumeLine(new ThemeGroupTimelineVolumeLine(this))
     , m_timelineWorkAreaEdge(new ThemeGroupTimelineWorkAreaEdge(this))
     , m_timelineWorkAreaShade(new ThemeGroupTimelineWorkAreaShade(this))
     , m_titleTemplateCard(new ThemeGroupTitleTemplateCard(this))
@@ -639,6 +647,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_viewAxisShaft(new ThemeGroupViewAxisShaft(this))
     , m_viewAxisWidget(new ThemeGroupViewAxisWidget(this))
     , m_viewport3dPanel(new ThemeGroupViewport3dPanel(this))
+    , m_voiceIsolationWindow(new ThemeGroupVoiceIsolationWindow(this))
     , m_voiceoverBarDivider(new ThemeGroupVoiceoverBarDivider(this))
     , m_voiceoverControlBar(new ThemeGroupVoiceoverControlBar(this))
     , m_voiceoverGainControl(new ThemeGroupVoiceoverGainControl(this))
@@ -748,6 +757,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("audioSheetPanel"),
         QStringLiteral("autoSelectIllustration"),
         QStringLiteral("bakesDialogRow"),
+        QStringLiteral("binAssetPicker"),
         QStringLiteral("binBreadcrumb"),
         QStringLiteral("blendCard"),
         QStringLiteral("blendingInspector"),
@@ -948,6 +958,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("mediaPreviewTrimShade"),
         QStringLiteral("mediaPreviewTrimSpan"),
         QStringLiteral("mediaPreviewWindow"),
+        QStringLiteral("mediaRepair"),
         QStringLiteral("missingAddonsRow"),
         QStringLiteral("missingMediaWarning"),
         QStringLiteral("mixerChannelArmTint"),
@@ -1111,6 +1122,8 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("subtitleLaneCue"),
         QStringLiteral("subtitleTextPanel"),
         QStringLiteral("subtitleTimingPanel"),
+        QStringLiteral("subtitleWordChip"),
+        QStringLiteral("subtitleWordPopover"),
         QStringLiteral("subtitlesTab"),
         QStringLiteral("surfaceLearn"),
         QStringLiteral("teleprompterOverlay"),
@@ -1129,6 +1142,8 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("textInspectorFontSection"),
         QStringLiteral("textInspectorLookSection"),
         QStringLiteral("textInspectorPresetSection"),
+        QStringLiteral("textInspectorRolesSection"),
+        QStringLiteral("textInspectorSolidSection"),
         QStringLiteral("textInspectorSpacingSection"),
         QStringLiteral("textLookPicker"),
         QStringLiteral("textLookTile"),
@@ -1187,6 +1202,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("timelinePanel"),
         QStringLiteral("timelinePlayheadHead"),
         QStringLiteral("timelinePlayheadLine"),
+        QStringLiteral("timelinePlayheadTimecode"),
         QStringLiteral("timelinePlayheadTip"),
         QStringLiteral("timelineRulerTick"),
         QStringLiteral("timelineSeekStripEdge"),
@@ -1214,6 +1230,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("timelineTransitionToffee"),
         QStringLiteral("timelineTrimGrip"),
         QStringLiteral("timelineTrimHandle"),
+        QStringLiteral("timelineVolumeLine"),
         QStringLiteral("timelineWorkAreaEdge"),
         QStringLiteral("timelineWorkAreaShade"),
         QStringLiteral("titleTemplateCard"),
@@ -1280,6 +1297,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("viewAxisShaft"),
         QStringLiteral("viewAxisWidget"),
         QStringLiteral("viewport3dPanel"),
+        QStringLiteral("voiceIsolationWindow"),
         QStringLiteral("voiceoverBarDivider"),
         QStringLiteral("voiceoverControlBar"),
         QStringLiteral("voiceoverGainControl"),
@@ -1388,6 +1406,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_audioSheetPanel->load(group.value(QStringLiteral("audioSheetPanel")).toMap());
     m_autoSelectIllustration->load(group.value(QStringLiteral("autoSelectIllustration")).toMap());
     m_bakesDialogRow->load(group.value(QStringLiteral("bakesDialogRow")).toMap());
+    m_binAssetPicker->load(group.value(QStringLiteral("binAssetPicker")).toMap());
     m_binBreadcrumb->load(group.value(QStringLiteral("binBreadcrumb")).toMap());
     m_blendCard->load(group.value(QStringLiteral("blendCard")).toMap());
     m_blendingInspector->load(group.value(QStringLiteral("blendingInspector")).toMap());
@@ -1588,6 +1607,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_mediaPreviewTrimShade->load(group.value(QStringLiteral("mediaPreviewTrimShade")).toMap());
     m_mediaPreviewTrimSpan->load(group.value(QStringLiteral("mediaPreviewTrimSpan")).toMap());
     m_mediaPreviewWindow->load(group.value(QStringLiteral("mediaPreviewWindow")).toMap());
+    m_mediaRepair->load(group.value(QStringLiteral("mediaRepair")).toMap());
     m_missingAddonsRow->load(group.value(QStringLiteral("missingAddonsRow")).toMap());
     m_missingMediaWarning->load(group.value(QStringLiteral("missingMediaWarning")).toMap());
     m_mixerChannelArmTint->load(group.value(QStringLiteral("mixerChannelArmTint")).toMap());
@@ -1751,6 +1771,8 @@ void ThemeComponents::load(const QVariantMap &group)
     m_subtitleLaneCue->load(group.value(QStringLiteral("subtitleLaneCue")).toMap());
     m_subtitleTextPanel->load(group.value(QStringLiteral("subtitleTextPanel")).toMap());
     m_subtitleTimingPanel->load(group.value(QStringLiteral("subtitleTimingPanel")).toMap());
+    m_subtitleWordChip->load(group.value(QStringLiteral("subtitleWordChip")).toMap());
+    m_subtitleWordPopover->load(group.value(QStringLiteral("subtitleWordPopover")).toMap());
     m_subtitlesTab->load(group.value(QStringLiteral("subtitlesTab")).toMap());
     m_surfaceLearn->load(group.value(QStringLiteral("surfaceLearn")).toMap());
     m_teleprompterOverlay->load(group.value(QStringLiteral("teleprompterOverlay")).toMap());
@@ -1769,6 +1791,8 @@ void ThemeComponents::load(const QVariantMap &group)
     m_textInspectorFontSection->load(group.value(QStringLiteral("textInspectorFontSection")).toMap());
     m_textInspectorLookSection->load(group.value(QStringLiteral("textInspectorLookSection")).toMap());
     m_textInspectorPresetSection->load(group.value(QStringLiteral("textInspectorPresetSection")).toMap());
+    m_textInspectorRolesSection->load(group.value(QStringLiteral("textInspectorRolesSection")).toMap());
+    m_textInspectorSolidSection->load(group.value(QStringLiteral("textInspectorSolidSection")).toMap());
     m_textInspectorSpacingSection->load(group.value(QStringLiteral("textInspectorSpacingSection")).toMap());
     m_textLookPicker->load(group.value(QStringLiteral("textLookPicker")).toMap());
     m_textLookTile->load(group.value(QStringLiteral("textLookTile")).toMap());
@@ -1827,6 +1851,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_timelinePanel->load(group.value(QStringLiteral("timelinePanel")).toMap());
     m_timelinePlayheadHead->load(group.value(QStringLiteral("timelinePlayheadHead")).toMap());
     m_timelinePlayheadLine->load(group.value(QStringLiteral("timelinePlayheadLine")).toMap());
+    m_timelinePlayheadTimecode->load(group.value(QStringLiteral("timelinePlayheadTimecode")).toMap());
     m_timelinePlayheadTip->load(group.value(QStringLiteral("timelinePlayheadTip")).toMap());
     m_timelineRulerTick->load(group.value(QStringLiteral("timelineRulerTick")).toMap());
     m_timelineSeekStripEdge->load(group.value(QStringLiteral("timelineSeekStripEdge")).toMap());
@@ -1854,6 +1879,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_timelineTransitionToffee->load(group.value(QStringLiteral("timelineTransitionToffee")).toMap());
     m_timelineTrimGrip->load(group.value(QStringLiteral("timelineTrimGrip")).toMap());
     m_timelineTrimHandle->load(group.value(QStringLiteral("timelineTrimHandle")).toMap());
+    m_timelineVolumeLine->load(group.value(QStringLiteral("timelineVolumeLine")).toMap());
     m_timelineWorkAreaEdge->load(group.value(QStringLiteral("timelineWorkAreaEdge")).toMap());
     m_timelineWorkAreaShade->load(group.value(QStringLiteral("timelineWorkAreaShade")).toMap());
     m_titleTemplateCard->load(group.value(QStringLiteral("titleTemplateCard")).toMap());
@@ -1920,6 +1946,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_viewAxisShaft->load(group.value(QStringLiteral("viewAxisShaft")).toMap());
     m_viewAxisWidget->load(group.value(QStringLiteral("viewAxisWidget")).toMap());
     m_viewport3dPanel->load(group.value(QStringLiteral("viewport3dPanel")).toMap());
+    m_voiceIsolationWindow->load(group.value(QStringLiteral("voiceIsolationWindow")).toMap());
     m_voiceoverBarDivider->load(group.value(QStringLiteral("voiceoverBarDivider")).toMap());
     m_voiceoverControlBar->load(group.value(QStringLiteral("voiceoverControlBar")).toMap());
     m_voiceoverGainControl->load(group.value(QStringLiteral("voiceoverGainControl")).toMap());

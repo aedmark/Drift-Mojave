@@ -25,8 +25,8 @@ QtObject {
         "cut": { glyph: Theme.icons.scissors, label: qsTr("Cut mode"), shortcut: "bladeTool",
                     body: qsTr("Click a clip to split it there. Fast for chopping out the parts you do not need."),
                     illustration: illToolCut },
-        "slip": { glyph: Theme.icons.chevronsRightLeft, label: qsTr("Slip mode"),
-                  body: qsTr("Drag within clip boundaries to shift media (Alt+drag)."), shortcut: "slipTool" },
+        "slip": { glyph: Theme.icons.moveHorizontal, label: qsTr("Slip"), shortcut: "slipTool",
+                  body: qsTr("Drag a clip to change which part of its media it shows, without moving it or changing its length.") },
         "roll": { glyph: Theme.icons.split, label: qsTr("Roll edit mode"),
                   body: qsTr("Drag a cut edge between touching clips to move the edit point."), shortcut: "rollTool" },
         "slide": { glyph: Theme.icons.moveHorizontal, label: qsTr("Slide edit mode"),
@@ -86,12 +86,14 @@ QtObject {
                     body: qsTr("Move, scale and rotate the selected clips together as one."),
                     illustration: illTransformLayer },
         "camera": { glyph: Theme.icons.video, label: qsTr("Add camera"), shortcut: "addCamera",
-                    body: qsTr("One viewpoint the whole timeline is seen through. Use it for pans and zooms.") }
+                    body: qsTr("One viewpoint the whole timeline is seen through. Use it for pans and zooms.") },
+        "saveFrame": { glyph: Theme.icons.image, label: qsTr("Save current frame as PNG") },
+        "copyFrame": { glyph: Theme.icons.copy, label: qsTr("Copy current frame") }
     })
 
     readonly property var defaultToolbarItems: [
-        "select", "cut", "deleteLeft", "deleteRight", "separator", "undo", "redo", "delete", "separator",
-        "separateAudio", "unlink", "link"
+        "select", "cut", "slip", "deleteLeft", "deleteRight", "separator", "undo", "redo", "delete", "separator",
+        "separateAudio", "unlink", "link", "separator", "saveFrame", "copyFrame"
     ]
     readonly property var defaultMenuItems: [
         "roll", "slide", "trimStart", "trimEnd", "separator", "copy", "paste", "duplicate", "separator",

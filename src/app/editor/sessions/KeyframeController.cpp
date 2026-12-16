@@ -135,10 +135,11 @@ QList<drift::KeyframePropEntry> KeyframeController::animatableProperties(int tra
              << scalarRow(QStringLiteral("positionY"), tr("Position Y"), group, groupLabel, -h, 2 * h, 0)
              << scalarRow(QStringLiteral("scaleX"), tr("Scale X"), group, groupLabel, -10, 10, 3)
              << scalarRow(QStringLiteral("scaleY"), tr("Scale Y"), group, groupLabel, -10, 10, 3)
+             // Unbounded: a spin keys whole turns (0 to 1080 is three).
              << scalarRow(QStringLiteral("rotation"), target.layer3d ? tr("Rotation Z") : tr("Rotation"), group,
-                          groupLabel, -180, 180, 1)
-             << scalarRow(QStringLiteral("rotationX"), tr("Rotation X"), group, groupLabel, -180, 180, 1)
-             << scalarRow(QStringLiteral("rotationY"), tr("Rotation Y"), group, groupLabel, -180, 180, 1)
+                          groupLabel, 0, 0, 1)
+             << scalarRow(QStringLiteral("rotationX"), tr("Rotation X"), group, groupLabel, 0, 0, 1)
+             << scalarRow(QStringLiteral("rotationY"), tr("Rotation Y"), group, groupLabel, 0, 0, 1)
              << scalarRow(QStringLiteral("z"), tr("Position Z"), group, groupLabel, -1500, 4000, 0)
              << scalarRow(QStringLiteral("anchorX"), tr("Anchor X"), group, groupLabel, -w, 2 * w, 0)
              << scalarRow(QStringLiteral("anchorY"), tr("Anchor Y"), group, groupLabel, -h, 2 * h, 0)
@@ -169,7 +170,7 @@ QList<drift::KeyframePropEntry> KeyframeController::animatableProperties(int tra
                 }
             }
         }
-        if (const drift::Clip *host = m_app->effectHostClip(track, clip, drift::AdjustmentKind::Mask)) {
+        if (m_app->effectHostClip(track, clip, drift::AdjustmentKind::Mask)) {
             const QStringList labels = {tr("Center X"), tr("Center Y"), tr("Width"),
                                         tr("Height"), tr("Rotation"), tr("Feather"), tr("Roundness")};
             const QStringList &keys = drift::maskKeyframeProperties();
@@ -302,6 +303,26 @@ QList<drift::KeyframeRef> KeyframeController::keysAt(int track, int clip, double
         out.append(KeyframeRows::makeRef(prop, seconds));
     }
     return out;
+}
+
+QList<double> KeyframeController::keyTimes(int track, int clip, const QStringList &props) const
+{
+    QList<double> times;
+    for (const QString &prop : props) {
+        for (const drift::KeyframePointView &k : keysFor(track, clip, prop))
+            times.append(k.seconds);
+    }
+    return times;
+}
+
+double KeyframeController::prevKeyTime(int track, int clip, const QStringList &props, double seconds) const
+{
+    return KeyframeRows::prevKeyTime(keyTimes(track, clip, props), seconds);
+}
+
+double KeyframeController::nextKeyTime(int track, int clip, const QStringList &props, double seconds) const
+{
+    return KeyframeRows::nextKeyTime(keyTimes(track, clip, props), seconds);
 }
 
 bool KeyframeController::snapEnabled() const

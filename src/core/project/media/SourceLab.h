@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QJsonObject>
@@ -66,56 +67,11 @@ struct MediaChapter
     bool operator==(const MediaChapter &) const = default;
 };
 
-inline QJsonObject toJson(const SourceRange &range)
-{
-    QJsonObject object{
-        {QStringLiteral("id"), range.id},
-        {QStringLiteral("inUs"), static_cast<double>(range.inUs)},
-        {QStringLiteral("outUs"), static_cast<double>(range.outUs)},
-    };
-    if (range.rating != 0)
-        object.insert(QStringLiteral("rating"), range.rating);
-    if (!range.name.isEmpty())
-        object.insert(QStringLiteral("name"), range.name);
-    if (!range.note.isEmpty())
-        object.insert(QStringLiteral("note"), range.note);
-    return object;
-}
-
-inline SourceRange sourceRangeFromJson(const QJsonObject &object)
-{
-    SourceRange range;
-    range.id = object.value(QStringLiteral("id")).toString();
-    range.inUs = static_cast<TimeUs>(object.value(QStringLiteral("inUs")).toDouble());
-    range.outUs = static_cast<TimeUs>(object.value(QStringLiteral("outUs")).toDouble());
-    range.rating = qBound(-1, object.value(QStringLiteral("rating")).toInt(), 1);
-    range.name = object.value(QStringLiteral("name")).toString();
-    range.note = object.value(QStringLiteral("note")).toString();
-    return range;
-}
-
-inline QJsonObject toJson(const SourceMarker &marker)
-{
-    QJsonObject object{
-        {QStringLiteral("id"), marker.id},
-        {QStringLiteral("timeUs"), static_cast<double>(marker.timeUs)},
-    };
-    if (!marker.name.isEmpty())
-        object.insert(QStringLiteral("name"), marker.name);
-    if (!marker.note.isEmpty())
-        object.insert(QStringLiteral("note"), marker.note);
-    return object;
-}
-
-inline SourceMarker sourceMarkerFromJson(const QJsonObject &object)
-{
-    SourceMarker marker;
-    marker.id = object.value(QStringLiteral("id")).toString();
-    marker.timeUs = static_cast<TimeUs>(object.value(QStringLiteral("timeUs")).toDouble());
-    marker.name = object.value(QStringLiteral("name")).toString();
-    marker.note = object.value(QStringLiteral("note")).toString();
-    return marker;
-}
+// Defined in Transcript.cpp, which holds their Glaze meta until the project switch-over.
+QJsonObject toJson(const SourceRange &range);
+[[nodiscard]] Expected<SourceRange> sourceRangeFromJson(const QJsonObject &object);
+QJsonObject toJson(const SourceMarker &marker);
+[[nodiscard]] Expected<SourceMarker> sourceMarkerFromJson(const QJsonObject &object);
 
 inline QJsonObject toJson(const MediaChapter &chapter)
 {

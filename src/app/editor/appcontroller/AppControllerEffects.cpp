@@ -418,6 +418,66 @@ void resetTemplateDerivedClip(drift::Clip &clip, double opacity)
 
 } // namespace
 
+QStringList AppController::replaceStyleEffects(const QString &clipId,
+                                               const QList<drift::TextPresetEffect> &effects)
+{
+    int track = -1;
+    int clip = -1;
+    if (!findClipById(m_project, clipId, &track, &clip))
+        return {};
+
+    const drift::ClipRef existing =
+        effectHostRef(track, clip, drift::AdjustmentKind::VideoEffects, /*create=*/false);
+    if (existing.trackIndex >= 0) {
+        QList<drift::Effect> &stack = m_project.tracks()[existing.trackIndex].clips[existing.clipIndex].effects;
+        for (int i = stack.size() - 1; i >= 0; --i) {
+            if (stack.at(i).fromStyle) {
+                stack.removeAt(i);
+                dropKeyframeGraphPropertiesForEffect(i);
+            }
+        }
+    }
+    if (effects.isEmpty())
+        return {};
+
+    // Minting the host lane inserts a track, so the clip is found again by id afterwards.
+    m_project.ensureTrackIds();
+    const drift::ClipRef host =
+        effectHostRef(track, clip, drift::AdjustmentKind::VideoEffects, /*create=*/true);
+    if (host.trackIndex < 0)
+        return {};
+    QList<drift::Effect> &stack = m_project.tracks()[host.trackIndex].clips[host.clipIndex].effects;
+
+    QStringList missing;
+    for (const drift::TextPresetEffect &incoming : effects) {
+        drift::Effect effect;
+        if (const EffectPresetEntry *def = effectDefForId(incoming.id)) {
+            effect = effectFromCatalogEntry(*def, incoming.params);
+        } else {
+            effect.catalogId = incoming.id;
+            effect.parameters = incoming.params;
+            missing.append(incoming.id);
+        }
+        effect.fromStyle = true;
+        stack.append(effect);
+    }
+    return missing;
+}
+
+void AppController::warnMissingStyleEffects(QStringList missing)
+{
+    if (missing.isEmpty())
+        return;
+    missing.removeDuplicates();
+    missing.sort();
+    setLastMessage(missing.size() == 1
+                       ? tr("This style uses “%1”, which isn’t installed — it won’t show. "
+                            "Open Extras to install it.").arg(missing.first())
+                       : tr("This style uses %1 effects that aren’t installed — they won’t show. "
+                            "Open Extras to install them.").arg(missing.size()),
+                   QStringLiteral("warning"));
+}
+
 QList<EffectTemplateItem> AppController::effectTemplateCatalog() const
 {
     QList<EffectTemplateItem> out;
@@ -2814,74 +2874,66 @@ bool AppController::canPasteAttributes() const
     return isValidClipIndex(m_selectedTrack, m_selectedClip);
 }
 
-QVariantMap AppController::clipboardAttributes() const
+ClipboardAttributes AppController::clipboardAttributes() const
 {
-    QVariantMap out;
-    if (m_clipboard.isEmpty()) {
-        out.insert(QStringLiteral("hasClip"), false);
+    ClipboardAttributes out;
+    if (m_clipboard.isEmpty())
         return out;
-    }
 
     const ClipboardItem &item = m_clipboard.constFirst();
     const drift::Clip &c = item.clip;
-    out.insert(QStringLiteral("hasClip"), true);
-    out.insert(QStringLiteral("clipName"), c.name.isEmpty() ? tr("Clip") : c.name);
+    out.hasClip = true;
+    out.clipName = c.name.isEmpty() ? tr("Clip") : c.name;
 
-    const bool isVisual = (c.type != drift::ClipType::Audio);
-    out.insert(QStringLiteral("isVisual"), isVisual);
+    out.isVisual = (c.type != drift::ClipType::Audio);
+    out.hasTransform = out.isVisual && (!c.positionX.isEmpty() || !c.positionY.isEmpty()
+                                        || !c.scaleX.isEmpty() || !c.scaleY.isEmpty()
+                                        || !c.rotation.isEmpty() || !c.opacity.isEmpty()
+                                        || c.layer3d
+                                        || c.blendMode != drift::BlendMode::Normal
+                                        || c.flipH || c.flipV
+                                        || !item.masks.isEmpty()
+                                        || !c.animIn.isNone()
+                                        || !c.animOut.isNone());
 
-    const bool hasTransform = isVisual && (!c.positionX.isEmpty() || !c.positionY.isEmpty()
-                                           || !c.scaleX.isEmpty() || !c.scaleY.isEmpty()
-                                           || !c.rotation.isEmpty() || !c.opacity.isEmpty()
-                                           || c.layer3d
-                                           || c.blendMode != drift::BlendMode::Normal
-                                           || c.flipH || c.flipV
-                                           || !item.masks.isEmpty()
-                                           || !c.animIn.isNone()
-                                           || !c.animOut.isNone());
-    out.insert(QStringLiteral("hasTransform"), hasTransform);
+    out.isAudioOrVideo = (c.type == drift::ClipType::Video || c.type == drift::ClipType::Audio);
+    out.hasSpeed = out.isAudioOrVideo && ((std::abs(c.speed - 1.0) > 0.001) || c.hasSpeedCurve() || c.reverse);
+    out.speed = c.speed;
+    out.hasSpeedCurve = c.hasSpeedCurve();
+    out.reverse = c.reverse;
 
-    const bool isAudioOrVideo = (c.type == drift::ClipType::Video || c.type == drift::ClipType::Audio);
-    const bool hasSpeed = isAudioOrVideo && ((std::abs(c.speed - 1.0) > 0.001) || c.hasSpeedCurve() || c.reverse);
-    out.insert(QStringLiteral("isAudioOrVideo"), isAudioOrVideo);
-    out.insert(QStringLiteral("hasSpeed"), hasSpeed);
-    out.insert(QStringLiteral("speed"), c.speed);
-    out.insert(QStringLiteral("hasSpeedCurve"), c.hasSpeedCurve());
-    out.insert(QStringLiteral("reverse"), c.reverse);
+    out.hasVolume = out.isAudioOrVideo && (!c.volume.isEmpty() || c.fadeInUs > 0 || c.fadeOutUs > 0);
 
-    const bool hasVolume = isAudioOrVideo && (!c.volume.isEmpty() || c.fadeInUs > 0 || c.fadeOutUs > 0);
-    out.insert(QStringLiteral("hasVolume"), hasVolume);
+    out.hasEffects = !c.effects.isEmpty();
+    out.effectCount = int(c.effects.size());
 
-    out.insert(QStringLiteral("hasEffects"), !c.effects.isEmpty());
-    out.insert(QStringLiteral("effectCount"), c.effects.size());
+    out.hasAudioEffects = !c.audioEffects.isEmpty();
+    out.audioEffectCount = int(c.audioEffects.size());
 
-    const bool hasColorGrade = isVisual && std::any_of(c.effects.cbegin(), c.effects.cend(), [](const drift::Effect &fx) {
+    const bool hasColorGrade = out.isVisual && std::any_of(c.effects.cbegin(), c.effects.cend(), [](const drift::Effect &fx) {
         return fx.catalogId == QLatin1String("color.grade");
     });
-    out.insert(QStringLiteral("hasColorGrade"), hasColorGrade);
+    out.hasColorGrade = hasColorGrade;
 
-    const bool hasVelocity = isAudioOrVideo && c.hasVelocityEnvelope();
-    out.insert(QStringLiteral("hasVelocity"), hasVelocity);
+    const bool hasVelocity = out.isAudioOrVideo && c.hasVelocityEnvelope();
+    out.hasVelocity = hasVelocity;
 
-    const bool hasAudioSwitches = isAudioOrVideo
+    const bool hasAudioSwitches = out.isAudioOrVideo
         && (std::abs(c.pitchSemitones) > 0.001
             || c.lockPitchToStretch
             || c.invertPhase
             || c.audioChannelMode != drift::AudioChannelMode::Stereo
             || std::abs(c.normalizeGain - 1.0) > 0.001);
-    out.insert(QStringLiteral("hasAudioSwitches"), hasAudioSwitches);
+    out.hasAudioSwitches = hasAudioSwitches;
 
     const bool hasEventSwitches = !c.enabled
         || c.locked
         || c.loop
         || c.blendMode != drift::BlendMode::Normal;
-    out.insert(QStringLiteral("hasEventSwitches"), hasEventSwitches);
+    out.hasEventSwitches = hasEventSwitches;
 
-    out.insert(QStringLiteral("hasAudioEffects"), !c.audioEffects.isEmpty());
-    out.insert(QStringLiteral("audioEffectCount"), c.audioEffects.size());
-
-    out.insert(QStringLiteral("hasTransitions"), !item.transitions.isEmpty());
-    out.insert(QStringLiteral("transitionCount"), item.transitions.size());
+    out.hasTransitions = !item.transitions.isEmpty();
+    out.transitionCount = int(item.transitions.size());
 
     int count = 0;
     if (!m_selection.isEmpty()) {
@@ -2892,7 +2944,7 @@ QVariantMap AppController::clipboardAttributes() const
     } else if (isValidClipIndex(m_selectedTrack, m_selectedClip)) {
         count = 1;
     }
-    out.insert(QStringLiteral("targetClipCount"), count);
+    out.targetClipCount = count;
 
     return out;
 }
@@ -2906,22 +2958,22 @@ void AppController::requestPasteAttributes()
     emit openPasteAttributesRequested();
 }
 
-void AppController::pasteAttributes(const QVariantMap &options)
+void AppController::pasteAttributes(const PasteAttributeOptions &options)
 {
     if (m_clipboard.isEmpty())
         return;
 
-    const bool pasteTransform = options.value(QStringLiteral("transform"), false).toBool();
-    const bool pasteSpeed = options.value(QStringLiteral("speed"), false).toBool();
-    const bool pasteVolume = options.value(QStringLiteral("volume"), false).toBool();
-    const bool pasteEffects = options.value(QStringLiteral("effects"), false).toBool();
-    const bool pasteAudioEffects = options.value(QStringLiteral("audioEffects"), false).toBool();
-    const bool pasteTransitions = options.value(QStringLiteral("transitions"), false).toBool();
-    const bool pasteColorGrade = options.value(QStringLiteral("colorGrade"), false).toBool();
-    const bool pasteVelocity = options.value(QStringLiteral("velocity"), false).toBool();
-    const bool pasteAudioSwitches = options.value(QStringLiteral("audioSwitches"), false).toBool();
-    const bool pasteEventSwitches = options.value(QStringLiteral("eventSwitches"), false).toBool();
-    const bool replaceEffects = options.value(QStringLiteral("replaceEffects"), false).toBool();
+    const bool pasteTransform = options.transform;
+    const bool pasteSpeed = options.speed;
+    const bool pasteVolume = options.volume;
+    const bool pasteEffects = options.effects;
+    const bool pasteAudioEffects = options.audioEffects;
+    const bool pasteTransitions = options.transitions;
+    const bool pasteColorGrade = options.colorGrade;
+    const bool pasteVelocity = options.velocity;
+    const bool pasteAudioSwitches = options.audioSwitches;
+    const bool pasteEventSwitches = options.eventSwitches;
+    const bool replaceEffects = options.replaceEffects;
 
     if (!pasteTransform && !pasteSpeed && !pasteVolume && !pasteEffects && !pasteAudioEffects && !pasteTransitions
         && !pasteColorGrade && !pasteVelocity && !pasteAudioSwitches && !pasteEventSwitches)

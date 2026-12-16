@@ -20,6 +20,7 @@ PanelFrame {
     //   "split"     Blade — click a clip to split it (toolbar scissors / B)
     //   "trimStart"  click a clip to drop everything left of the cut line
     //   "trimEnd"    click a clip to drop everything right of the cut line
+    //   "slip"      drag a clip to change which part of its media it shows (toolbar / Y)
     // While a cut tool is active, hovering the timeline shows a red dashed
     // virtual playhead; trim tools also tint the doomed side of the clip.
     property string timelineTool: ""
@@ -226,6 +227,7 @@ PanelFrame {
             "waveformBarBackground": Theme.c.timelineClipItem.waveformBarBackground,
             "fadeFill": Theme.c.timelineClipItem.fadeFill,
             "fadeStroke": Theme.c.timelineClipItem.fadeStroke,
+            "volumeLine": Theme.c.timelineVolumeLine.line,
             "disabledChipForegroundOpacity": Theme.c.timelineClipItem.disabledChipForegroundOpacity,
             "clipEdgeOpacity": Theme.c.timelineClipItem.clipEdgeOpacity,
             "effectDropTintOpacity": Theme.c.timelineClipItem.effectDropTintOpacity,
@@ -295,6 +297,9 @@ PanelFrame {
 
     // Live snap guide (seconds; < 0 when hidden) shown while dragging a clip.
     property real snapGuideSeconds: -1
+    // Between beginPlayheadSeek and endPlayheadSeek: the playhead is being dragged or the ruler
+    // scrubbed. Shows the timecode chip on the playhead.
+    property bool playheadSeeking: false
     // Landing preview outline: where a dragged asset (from the library) or an
     // existing clip being moved would come to rest, snapped.
     property int dropTrackIndex: -1
@@ -482,6 +487,14 @@ PanelFrame {
         dropDurationSeconds = duration
         snapGuideSeconds = snapped.guide
         dropExcludeClipId = excludeClipId || ""
+    }
+
+    property string moveDropKind: ""
+
+    function showNewTrackLanding(insertIndex, desiredStart, duration, excludeClipId) {
+        showLandingPreview(-1, desiredStart, duration, excludeClipId)
+        dropNewTrackIndex = insertIndex
+        dropCreatesNewTrack = true
     }
 
     property string moveDropKind: ""
@@ -1151,6 +1164,12 @@ PanelFrame {
         effectPresetNameDialog.openWith(qsTr("Save effect preset"), name)
     }
 
+    function requestSaveTitleTemplate(trackIndex, clipIndex) {
+        if (!EditorState.selectionContains(trackIndex, clipIndex))
+            EditorState.selectClip(trackIndex, clipIndex)
+        titleTemplateNameDialog.openWith(qsTr("Save as title template"), "")
+    }
+
     function requestConvertTextToSubtitle() {
         convertToSubtitleDialog.open()
     }
@@ -1211,6 +1230,7 @@ PanelFrame {
     // sink's processedUSecs is cumulative from play(), so the visible playhead
     // becomes clickTime + elapsed. Pause for the gesture and resume on release.
     function beginPlayheadSeek() {
+        playheadSeeking = true
         if (EditorState.playing) {
             resumePlaybackAfterSeek = true
             EditorState.playing = false
@@ -1219,6 +1239,7 @@ PanelFrame {
     }
 
     function endPlayheadSeek() {
+        playheadSeeking = false
         EditorState.endScrub()
         if (!resumePlaybackAfterSeek)
             return
@@ -1695,8 +1716,6 @@ PanelFrame {
                         panel: root
                         view: flick
                         playheadDragging: playhead.dragging
-                        renameDialog: bookmarkRenameDialog
-                        renameField: bookmarkRenameField
                     }
 
                     // Work area overlay across the track rows.
@@ -1726,7 +1745,7 @@ PanelFrame {
                         height: Math.max(root.totalTracksHeightCached + Theme.trackGap,
                                          flick.height - flick.headerHeight)
                         z: 0
-                        enabled: root.timelineTool === ""
+                        enabled: root.timelineTool === "" || root.timelineTool === "slip"
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         // CapCut: empty-space drag is marquee, not flick-scroll. A finger has no
                         // marquee: the same drag pans the timeline instead, so only a real
@@ -2527,52 +2546,6 @@ PanelFrame {
     }
 
     ThemedDialog {
-        id: bookmarkRenameDialog
-        title: qsTr("Rename bookmark")
-        acceptText: qsTr("Rename")
-        preferredWidth: Theme.dialogWidthSm
-
-        contentItem: Column {
-            width: parent ? parent.width : Theme.dialogWidthSm
-            spacing: Theme.spacingMd
-
-            ThemedLabel {
-                width: parent.width
-                text: qsTr("Label")
-                size: "sm"
-            }
-            ThemedTextField {
-                id: bookmarkRenameField
-                width: parent.width
-                placeholderText: qsTr("Bookmark name")
-                // Focus the field once the dialog is up so typing starts immediately.
-                Component.onCompleted: Qt.callLater(function() {
-                    if (bookmarkRenameDialog.visible)
-                        forceActiveFocus()
-                })
-            }
-        }
-
-        onOpened: {
-            bookmarkRenameField.forceActiveFocus()
-            bookmarkRenameField.selectAll()
-        }
-        onAccepted: {
-            if (seekStrip.bookmarkRenameIndex < 0)
-                return
-            const bookmarks = EditorState.bookmarks
-            if (seekStrip.bookmarkRenameIndex >= bookmarks.length)
-                return
-            const seconds = bookmarks[seekStrip.bookmarkRenameIndex].seconds
-            const label = bookmarkRenameField.text.trim()
-            EditorState.updateBookmark(seekStrip.bookmarkRenameIndex, seconds,
-                                       label.length > 0 ? label : qsTr("Bookmark"))
-            seekStrip.bookmarkRenameIndex = -1
-        }
-        onRejected: seekStrip.bookmarkRenameIndex = -1
-    }
-
-    ThemedDialog {
         id: convertToSubtitleDialog
         title: qsTr("Convert to subtitle?")
         acceptText: qsTr("Convert")
@@ -2643,6 +2616,27 @@ PanelFrame {
             root.renameClipTrack = -1
             root.renameClipIndex = -1
         }
+    }
+
+    NameDialog {
+        id: compositeNameDialog
+        acceptText: qsTr("Create")
+        allowEmpty: true
+        placeholder: EditorState.nextCompositeName()
+        onSubmitted: function(name) { EditorState.makeCompositeFromSelection(name) }
+    }
+
+    Connections {
+        target: EditorState
+        function onCompositeNameRequested() {
+            compositeNameDialog.openWith(qsTr("Composite name"), EditorState.nextCompositeName())
+        }
+    }
+
+    NameDialog {
+        id: titleTemplateNameDialog
+        placeholder: qsTr("My lower third")
+        onSubmitted: function(name) { EditorState.saveSelectionAsTitleTemplate(name) }
     }
 
     NameDialog {

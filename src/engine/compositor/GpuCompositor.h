@@ -4,6 +4,7 @@
 #include "core/project/clip/Clip.h"
 #include "core/effects/Effect.h"
 #include "core/effects/Mask.h"
+#include "core/text/TextShading.h"
 #include "core/base/Time.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
@@ -23,6 +24,7 @@
 #include <QTransform>
 #include <QVariant>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -81,6 +83,59 @@ struct GpuShaderAnim
     drift::TimeUs timeUs = 0;
 };
 
+// One video layer of a text clip, bottom first: `matte` is the layer's coverage (white on clear, the
+// same size as the layer's `vector`) and the GPU shows `video` through it over everything beneath,
+// then draws `above` (the layers up to the next video layer, null for none) over the result.
+struct GpuTextFillStep
+{
+    PreviewVideoFrame video;
+    std::shared_ptr<const drift::skia::VectorPainter> matte;
+    std::shared_ptr<const drift::skia::VectorPainter> above;
+    drift::TextTexture texture;
+};
+
+// A text clip whose fill or stroke is a video: `vector` holds the layers beneath the first video
+// layer. `box` and `baseSize` are in the raster's pixels at the size the mattes were built.
+struct GpuTextFill
+{
+    QList<GpuTextFillStep> steps;
+    QRectF box;
+    QSize baseSize;
+
+    bool active() const { return !steps.isEmpty(); }
+};
+
+// A text clip's glyph index raster, built only when an effect on the clip asks for it: the same size
+// as the layer's `vector`, plus the glyph, word and line counts the codes are normalised by.
+struct GpuTextGlyphs
+{
+    std::shared_ptr<const drift::skia::VectorPainter> painter;
+    std::array<float, 3> counts{};
+};
+
+// One instant inside a motion-blurred layer's shutter: the GpuLayer fields that place the layer, as
+// they stand at that instant. `opacity` is the whole of it, fades and transform-layer parents included.
+struct GpuMotionSample
+{
+    QRectF rect;
+    double rotation = 0.0;
+    drift::ClipPose3d pose3d;
+    QTransform parent;
+    bool hasParent = false;
+    QMatrix4x4 viewProj;
+    bool viewActive = false;
+    double opacity = 1.0;
+};
+
+// The poses a motion-blurred layer is drawn at and averaged over. Fixed capacity, so a blurred
+// layer costs one allocation per frame however many samples it takes.
+struct GpuMotionPath
+{
+    static constexpr int kMaxSamples = 64;
+    std::array<GpuMotionSample, kMaxSamples> samples;
+    int count = 0;
+};
+
 struct GpuLayer
 {
     QImage source; // null => fully transparent layer (unless video or vector is set)
@@ -96,6 +151,8 @@ struct GpuLayer
     // the struct has one layout; without DRIFT_WITH_SKIA nothing ever sets it. When Skia cannot
     // draw it, `source` is the fallback if the builder filled one.
     std::shared_ptr<const drift::skia::VectorPainter> vector;
+    GpuTextFill textFill;
+    GpuTextGlyphs glyphs;
     // A glTF model drawn by GlModelRenderer straight into a full-canvas layer target.
     std::shared_ptr<const drift::model3d::ModelDrawRequest> model3d;
     // A Lua-built scene drawn by GlProceduralRenderer into a full-canvas layer target, like a model.
@@ -153,6 +210,9 @@ struct GpuLayer
     // Drawn already in place (a model clip renders itself through the viewpoint into a
     // canvas-sized target): the layer covers the canvas and is not placed a second time.
     bool screenSpace = false;
+    // Transform motion blur: the layer's target is drawn once per sample, each pose at 1/count of
+    // the weight, instead of once at the fields above. Null draws it once, as without blur.
+    std::shared_ptr<const GpuMotionPath> motion;
     double opacity = 1.0;
     MaskViewMode maskView = MaskViewMode::Off;
     QColor maskViewTint = QColor(0xFF, 0x30, 0x30, 0x80);
@@ -247,8 +307,12 @@ struct GpuScene
     QColor backgroundColor = Qt::black;
     bool backgroundBlur = false;
     double blurStrengthPx = 20.0;
+    int blurScalePercent = 100;
     QSize blurReferenceSize; // project dimensions for the blur sample spacing
-    QImage blurSource; // bottommost visual frame, already decoded
+    QRectF blurReferenceRect; // blur sampling bounds in canvas pixels
+    // The bottommost video/image item, or -1. The blur samples the canvas as it stands once this item
+    // is drawn, so titles, logos and picture-in-picture clips above it stay out of the fill.
+    int blurReferenceItem = -1;
     QList<GpuItem> items; // back-to-front
     // Paused preview: keep converted video sources on the GPU between composites.
     bool cacheVideoSources = false;

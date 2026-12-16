@@ -37,7 +37,8 @@ struct PackageFile
 
 // What the addon contributes, and where it lives inside the package. `kind` is the extension
 // point: "fonts", "stickers", "whisper-model" today; "effects", "transitions", "animations", "audio-effects",
-// "onnx-model" are routable without a format change. A pack may provide several kinds, and a
+// "onnx-model" are routable without a format change. "text-styles" is caption style packs and "title-templates" title template packs: JSON files
+// directly in the kind's root. A pack may provide several kinds, and a
 // one-item pack is the same shape as a twenty-item one.
 struct PackageProvide
 {
@@ -64,7 +65,6 @@ struct PackageInfo
     quint64 installedSize{}; // uncompressed total, for the UI
     QList<PackageProvide> provides;
     QList<PackageFile> files;
-    QJsonObject raw;
 };
 
 // This build's platform tag: "<os>-<arch>", e.g. "linux-x64", "win-x64", "osx-arm64",

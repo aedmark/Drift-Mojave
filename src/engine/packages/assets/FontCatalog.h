@@ -3,11 +3,14 @@
 #include "core/base/Expected.h"
 #include "core/text/TextStyle.h"
 
+#include <QByteArray>
 #include <QFont>
 #include <QList>
 #include <QPair>
 #include <QString>
 #include <QStringList>
+
+#include <optional>
 
 // File-based font packages: fonts/<id>/{family.json, *.ttf, OFL.txt}, discovered the same way as
 // effect and transition packages. The bundle is fetched by scripts/fetch-fonts.py rather than
@@ -63,6 +66,32 @@ QStringList systemFontFamilies();
 // Resolve a style to a concrete face at pixelSizePx. Falls through to the system font database for
 // families that are not in the catalog, so projects written before the bundle still render.
 QFont fontForStyle(const drift::TextStyle &style, int pixelSizePx);
+
+// Where a family name resolves from. Catalog fonts ship with the app or an addon; user and system
+// fonts exist only on this machine, which is what a project bundle has to carry.
+enum class FontOrigin { Missing, Catalog, User, System };
+FontOrigin fontOrigin(const QString &family);
+
+// The file behind one face of a user or system family, for embedding in a bundle. Empty for
+// catalog families and where the platform exposes no file stream.
+struct EmbeddableFont
+{
+    QByteArray bytes;
+    QString suffix; // ttf | otf | ttc
+    int ttcIndex = 0;
+    bool restricted = false; // the font's licence bits forbid embedding it
+};
+std::optional<EmbeddableFont> embeddableFontFile(const QString &family, int weight, bool italic);
+
+// The wght axis of a variable family — catalog, user or system. variable is false for static fonts.
+struct FontWeightRange
+{
+    bool variable = false;
+    int min = 0;
+    int max = 0;
+    int def = 0;
+};
+FontWeightRange fontWeightRange(const QString &family);
 
 // What the Skia layout asks its font collection for. `family` is the face's file path when the
 // style resolved to a bundled face (registered under that name), else the requested family for

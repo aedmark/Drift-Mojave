@@ -1,6 +1,9 @@
 #include "core/edit/commands/ProjectCommands.h"
 
+#include "core/project/SaveFileJson.h"
+
 #include <QJsonArray>
+#include <QJsonDocument>
 
 namespace drift {
 
@@ -114,7 +117,7 @@ HistoryDocument historyToJson(const HistoryCapture &capture)
         const auto it = stateIndex.constFind(hash);
         if (it != stateIndex.constEnd())
             return it.value();
-        const int index = states.size();
+        const int index = static_cast<int>(states.size());
         states.append(state->project().toJson(false));
         stateIndex.insert(hash, index);
         document.states.append(state);
@@ -137,6 +140,31 @@ HistoryDocument historyToJson(const HistoryCapture &capture)
     return document;
 }
 
+std::optional<json::wire::HistoryDoc> historyDocForSave(const HistoryCapture &capture)
+{
+    const HistoryDocument document = historyToJson(capture);
+    if (document.json.isEmpty())
+        return std::nullopt;
+    json::wire::HistoryDoc history;
+    history.index = document.json.value(QStringLiteral("index")).toInt();
+    history.states.reserve(size_t(document.states.size()));
+    for (const HistoryStatePtr &state : document.states)
+        history.states.push_back(state->project().toDoc(false));
+    const QJsonArray steps = document.json.value(QStringLiteral("steps")).toArray();
+    history.steps.reserve(size_t(steps.size()));
+    for (const QJsonValue &value : steps) {
+        const QJsonObject step = value.toObject();
+        json::wire::HistoryStep item;
+        item.before = step.value(QStringLiteral("before")).toInt();
+        item.after = step.value(QStringLiteral("after")).toInt();
+        item.text = step.value(QStringLiteral("text")).toString();
+        history.steps.push_back(std::move(item));
+    }
+    if (history.steps.empty())
+        return std::nullopt;
+    return history;
+}
+
 std::optional<StoredHistory> historyFromJson(const QJsonObject &object)
 {
     const QJsonArray stored = object.value(QStringLiteral("states")).toArray();
@@ -149,10 +177,11 @@ std::optional<StoredHistory> historyFromJson(const QJsonObject &object)
     for (const QJsonValue &value : stored) {
         if (!value.isObject())
             return std::nullopt;
-        auto project = Project::fromJson(value.toObject());
-        if (!project)
+        const QByteArray bytes = QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact);
+        const auto loaded = readProjectFile(bytes);
+        if (!loaded)
             return std::nullopt;
-        history.states.append(std::move(*project));
+        history.states.append(std::move(loaded->project));
     }
 
     for (const QJsonValue &value : steps) {
@@ -164,7 +193,7 @@ std::optional<StoredHistory> historyFromJson(const QJsonObject &object)
             return std::nullopt;
         history.steps.append({before, after, step.value(QStringLiteral("text")).toString()});
     }
-    history.index = qBound(0, object.value(QStringLiteral("index")).toInt(history.steps.size()),
+    history.index = qBound(0, object.value(QStringLiteral("index")).toInt(static_cast<int>(history.steps.size())),
                            static_cast<int>(history.steps.size()));
     return history;
 }

@@ -4,6 +4,7 @@
 #include "core/base/Time.h"
 
 #include <QByteArray>
+#include <QColor>
 #include <QList>
 #include <QString>
 
@@ -39,10 +40,26 @@ QList<MetadataEntry> collectMetadataEntries(const Project &project,
                                             MetadataScope scope = MetadataScope::Auto,
                                             bool chapterPreferred = false);
 
+struct ChapterSpan
+{
+    int index = 0; // 1-based
+    TimeUs startUs = 0;
+    TimeUs endUs = 0;
+    QString title;
+    QColor color;
+};
+
+QList<ChapterSpan> chapterSpans(const Project &project, TimeUs rangeStartUs = 0, TimeUs rangeEndUs = -1);
+QString formatYouTubeTimestamp(TimeUs us);
+QString sanitizeChapterFilename(int index, int totalCount, const QString &title);
+
 QByteArray exportToFcpxml(const Project &project);
 QByteArray exportToEdl(const Project &project);
 QByteArray exportToOtio(const Project &project);
 QByteArray exportToVegasMarkersTsv(const Project &project);
+QByteArray exportToChaptersTxt(const Project &project);
+QByteArray exportToChaptersCsv(const Project &project);
+QByteArray exportToChaptersJson(const Project &project);
 
 QByteArray exportToCsv(const Project &project,
                        MetadataScope scope = MetadataScope::Auto,
@@ -75,7 +92,8 @@ bool exportProjectMetadata(const Project &project, const QString &filePath,
                            MetadataScope scope = MetadataScope::Auto,
                            QString *error = nullptr);
 
-// Exports the project to `.fcpxml`, `.edl`, `.otio`, `.txt` (VEGAS TSV), or any metadata format.
+// Exports the project to `.fcpxml`, `.edl`, `.otio`, `.txt` (VEGAS TSV / `chapters_txt`),
+// `.csv` (`csv` / `chapters_csv`), `.json` (`json` / `chapters_json`), or any metadata format.
 // When `format` is empty, the format is inferred from `filePath`'s suffix.
 [[nodiscard]] Expected<> exportProjectInterchange(const Project &project, const QString &filePath,
                                                   const QString &format = QString());

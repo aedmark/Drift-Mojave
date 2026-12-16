@@ -1,20 +1,40 @@
 #include "engine/project/ProjectBundle.h"
 
+#include "core/base/Json.h"
 #include "core/project/media/ImageSequence.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
 
 #include <zstd.h>
 
 #include <algorithm>
+#include <optional>
+
+template <>
+struct glz::meta<drift::bundle::AddonRef>
+{
+    using T = drift::bundle::AddonRef;
+    static constexpr auto value = glz::object(
+        "fontFamilies",
+        glz::custom<[](T &self, const QStringList &in) { self.fontFamilies = in; },
+                    [](const T &self) -> std::optional<QStringList> {
+                        if (self.fontFamilies.isEmpty())
+                            return std::nullopt;
+                        return self.fontFamilies;
+                    }>,
+        "id", &T::id, "kinds", &T::kinds, "name", &T::name, "version", &T::version);
+};
 
 namespace drift::bundle {
 namespace {
@@ -126,6 +146,7 @@ struct BlobRecord
     QString fileName;   // write side only
     QByteArray packed;  // write side only: compressed entries, held so they compress once
     QByteArray digest;  // write side only: set alongside `packed`, over the uncompressed bytes
+    QByteArray inlineData; // write side only: bytes with no file behind them (embedded fonts), stored raw
     quint64 offset = 0; // relative to the blob region
     quint64 storedSize = 0;
     quint64 size = 0;
@@ -134,25 +155,14 @@ struct BlobRecord
 
 QJsonObject addonToJson(const AddonRef &addon)
 {
-    QJsonArray kinds;
-    for (const QString &kind : addon.kinds)
-        kinds.append(kind);
-    return QJsonObject{
-        {QStringLiteral("id"), addon.id},
-        {QStringLiteral("version"), addon.version},
-        {QStringLiteral("name"), addon.name},
-        {QStringLiteral("kinds"), kinds},
-    };
+    return QJsonDocument::fromJson(drift::json::write(addon)).object();
 }
 
-AddonRef addonFromJson(const QJsonObject &object)
+Expected<AddonRef> addonFromJson(const QJsonObject &object)
 {
-    AddonRef addon;
-    addon.id = object.value(QStringLiteral("id")).toString();
-    addon.version = object.value(QStringLiteral("version")).toString();
-    addon.name = object.value(QStringLiteral("name")).toString();
-    for (const QJsonValue &value : object.value(QStringLiteral("kinds")).toArray())
-        addon.kinds.append(value.toString());
+    Expected<AddonRef> addon = drift::json::read<AddonRef>(QJsonDocument(object).toJson(QJsonDocument::Compact));
+    if (!addon)
+        qWarning().noquote() << "Unreadable addon record:" << addon.error();
     return addon;
 }
 
@@ -190,6 +200,133 @@ QByteArray compressBytes(const QByteArray &raw, int level, bool longRange = fals
     if (ZSTD_isError(written) || written != size_t(rawSize))
         return std::unexpected(QCoreApplication::translate("ProjectBundle", "compressed block is corrupt"));
     *out = raw;
+    return {};
+}
+
+// Skip one JSON value starting at i. i advances past it. Strings, numbers and the literals are
+// copied through unchanged, which is what keeps a spliced document byte-identical on read.
+bool skipJsonValue(const QByteArray &json, qsizetype &i)
+{
+    const qsizetype n = json.size();
+    if (i >= n)
+        return false;
+    const char c = json.at(i);
+    if (c == '"') {
+        ++i;
+        bool escape = false;
+        for (; i < n; ++i) {
+            const char ch = json.at(i);
+            if (escape) {
+                escape = false;
+                continue;
+            }
+            if (ch == '\\') {
+                escape = true;
+                continue;
+            }
+            if (ch == '"') {
+                ++i;
+                return true;
+            }
+        }
+        return false;
+    }
+    if (c == '{' || c == '[') {
+        const char close = c == '{' ? '}' : ']';
+        int depth = 0;
+        bool inString = false;
+        bool escape = false;
+        for (; i < n; ++i) {
+            const char ch = json.at(i);
+            if (inString) {
+                if (escape)
+                    escape = false;
+                else if (ch == '\\')
+                    escape = true;
+                else if (ch == '"')
+                    inString = false;
+                continue;
+            }
+            if (ch == '"')
+                inString = true;
+            else if (ch == c)
+                ++depth;
+            else if (ch == close) {
+                --depth;
+                if (depth == 0) {
+                    ++i;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    if (json.mid(i, 4) == "true") {
+        i += 4;
+        return true;
+    }
+    if (json.mid(i, 5) == "false") {
+        i += 5;
+        return true;
+    }
+    if (json.mid(i, 4) == "null") {
+        i += 4;
+        return true;
+    }
+    if (c == '-' || (c >= '0' && c <= '9')) {
+        ++i;
+        while (i < n) {
+            const char ch = json.at(i);
+            if ((ch >= '0' && ch <= '9') || ch == '+' || ch == '-' || ch == '.' || ch == 'e' || ch == 'E')
+                ++i;
+            else
+                break;
+        }
+        return true;
+    }
+    return false;
+}
+
+// The raw bytes of a top-level member, so a document stored by splicing is returned unchanged.
+QByteArray rawObjectMember(const QByteArray &json, const QByteArray &quotedKey)
+{
+    qsizetype i = 0;
+    const qsizetype n = json.size();
+    const auto skipWs = [&] {
+        while (i < n && (json.at(i) == ' ' || json.at(i) == '\n' || json.at(i) == '\r' || json.at(i) == '\t'))
+            ++i;
+    };
+    skipWs();
+    if (i >= n || json.at(i) != '{')
+        return {};
+    ++i;
+    while (i < n) {
+        skipWs();
+        if (i < n && json.at(i) == '}')
+            return {};
+        if (i >= n || json.at(i) != '"')
+            return {};
+        const qsizetype keyStart = i;
+        if (!skipJsonValue(json, i))
+            return {};
+        const QByteArray key = json.mid(keyStart, i - keyStart);
+        skipWs();
+        if (i >= n || json.at(i) != ':')
+            return {};
+        ++i;
+        skipWs();
+        const qsizetype valueStart = i;
+        if (!skipJsonValue(json, i))
+            return {};
+        if (key == quotedKey)
+            return json.mid(valueStart, i - valueStart);
+        skipWs();
+        if (i < n && json.at(i) == ',') {
+            ++i;
+            continue;
+        }
+        break;
+    }
     return {};
 }
 
@@ -258,8 +395,14 @@ QByteArray compressBytes(const QByteArray &raw, int level, bool longRange = fals
     info->modifiedAt =
         QDateTime::fromString(project.value(QStringLiteral("modifiedAt")).toString(), Qt::ISODate);
 
-    for (const QJsonValue &value : root.value(QStringLiteral("addons")).toArray())
-        info->addons.append(addonFromJson(value.toObject()));
+    for (const QJsonValue &value : root.value(QStringLiteral("addons")).toArray()) {
+        if (!value.isObject())
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "project manifest has an addon that is not an object"));
+        auto addon = addonFromJson(value.toObject());
+        if (!addon)
+            return std::unexpected(addon.error());
+        info->addons.append(std::move(*addon));
+    }
 
     // Entries are contiguous and ascending: extraction walks the file forward.
     quint64 expectedOffset = 0;
@@ -289,6 +432,11 @@ QByteArray compressBytes(const QByteArray &raw, int level, bool longRange = fals
             object.value(QStringLiteral("storage")).toString() == QLatin1String("embedded");
         entry.resourceOf = object.value(QStringLiteral("resourceOf")).toString();
         entry.blob = object.value(QStringLiteral("blob")).toInt(-1);
+        entry.family = object.value(QStringLiteral("family")).toString();
+        entry.weight = object.value(QStringLiteral("weight")).toInt(400);
+        entry.italic = object.value(QStringLiteral("italic")).toBool();
+        entry.fontSource = object.value(QStringLiteral("fontSource")).toString();
+        entry.ttcIndex = object.value(QStringLiteral("ttcIndex")).toInt();
         if (entry.embedded) {
             if (entry.blob < 0 || entry.blob >= blobs->size())
                 return std::unexpected(QCoreApplication::translate("ProjectBundle", "project media entry names no blob"));
@@ -300,8 +448,8 @@ QByteArray compressBytes(const QByteArray &raw, int level, bool longRange = fals
         info->media.append(entry);
     }
 
-    info->document = root.value(QStringLiteral("document")).toObject();
-    if (info->document.isEmpty())
+    info->document = rawObjectMember(manifestJson, QByteArrayLiteral("\"document\""));
+    if (info->document.isEmpty() || info->document == "{}")
         return std::unexpected(QCoreApplication::translate("ProjectBundle", "project file contains no timeline"));
 
     // The trailer must account for exactly one digest per blob.
@@ -333,6 +481,8 @@ QString mediaRoleToString(MediaRole role)
         return QStringLiteral("depth");
     case MediaRole::Stabilized:
         return QStringLiteral("stabilized");
+    case MediaRole::Font:
+        return QStringLiteral("font");
     case MediaRole::Source:
         break;
     }
@@ -351,6 +501,8 @@ MediaRole mediaRoleFromString(const QString &role)
         return MediaRole::Depth;
     if (role == QLatin1String("stabilized"))
         return MediaRole::Stabilized;
+    if (role == QLatin1String("font"))
+        return MediaRole::Font;
     return MediaRole::Source;
 }
 
@@ -389,8 +541,9 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
     // the save: the bytes are lost either way, and blocking the save loses the edit too.
     QSet<QString> embeddedDocuments;
     for (MediaEntry &entry : media) {
-        if (entry.embedded && !(QFileInfo(backingFile(entry.originalPath)).isFile()
-                                && QFileInfo(backingFile(entry.originalPath)).isReadable()))
+        if (entry.embedded && entry.data.isEmpty()
+            && !(QFileInfo(backingFile(entry.originalPath)).isFile()
+                 && QFileInfo(backingFile(entry.originalPath)).isReadable()))
             entry.embedded = false;
         if (entry.embedded && entry.resourceOf.isEmpty())
             embeddedDocuments.insert(entry.originalPath);
@@ -415,6 +568,42 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
     for (MediaEntry &entry : media) {
         if (!entry.embedded)
             continue;
+
+        if (!entry.data.isEmpty()) {
+            const QByteArray digest = QCryptographicHash::hash(entry.data, QCryptographicHash::Sha256);
+            const QString key = QStringLiteral("data:") + QString::fromLatin1(digest.toHex());
+            const auto shared = blobByPath.constFind(key);
+            if (shared != blobByPath.constEnd()) {
+                entry.blob = shared.value();
+                entry.fileName = blobs.at(entry.blob).fileName;
+                continue;
+            }
+            QString stem = entry.family;
+            stem.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]+")), QStringLiteral("_"));
+            if (stem.isEmpty())
+                stem = QStringLiteral("font");
+            const QString suffix = QFileInfo(entry.fileName).suffix();
+            const QString name = QStringLiteral("fonts/")
+                                 + uniqueName(QFileInfo(QStringLiteral("%1-%2%3.%4")
+                                                            .arg(stem).arg(entry.weight)
+                                                            .arg(entry.italic ? QStringLiteral("-italic") : QString(),
+                                                                 suffix.isEmpty() ? QStringLiteral("ttf") : suffix)),
+                                              usedNames);
+            usedNames.insert(QFileInfo(name).fileName());
+            BlobRecord blob;
+            blob.inlineData = entry.data;
+            blob.size = quint64(entry.data.size());
+            blob.storedSize = blob.size;
+            blob.offset = offset;
+            blob.fileName = name;
+            entry.blob = static_cast<int>(blobs.size());
+            entry.fileName = name;
+            blobByPath.insert(key, entry.blob);
+            blobs.append(blob);
+            offset += blob.storedSize;
+            totalRaw += blob.size;
+            continue;
+        }
 
         const QFileInfo info(backingFile(entry.originalPath));
         QString layoutName; // fixed by the document's layout rather than picked freely
@@ -468,7 +657,7 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
         }
         blob.fileName = name;
 
-        entry.blob = blobs.size();
+        entry.blob = static_cast<int>(blobs.size());
         entry.fileName = name;
         blobByPath.insert(key, entry.blob);
         blobs.append(blob);
@@ -501,6 +690,13 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
             object.insert(QStringLiteral("fileName"), entry.fileName);
             object.insert(QStringLiteral("blob"), entry.blob);
         }
+        if (entry.role == MediaRole::Font) {
+            object.insert(QStringLiteral("family"), entry.family);
+            object.insert(QStringLiteral("weight"), entry.weight);
+            object.insert(QStringLiteral("italic"), entry.italic);
+            object.insert(QStringLiteral("fontSource"), entry.fontSource);
+            object.insert(QStringLiteral("ttcIndex"), entry.ttcIndex);
+        }
         mediaArray.append(object);
     }
 
@@ -527,10 +723,16 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
         {QStringLiteral("addons"), addonArray},
         {QStringLiteral("blobs"), blobArray},
         {QStringLiteral("media"), mediaArray},
-        {QStringLiteral("document"), request.document},
     };
 
-    const QByteArray manifestJson = QJsonDocument(manifest).toJson(QJsonDocument::Compact);
+    // The document is spliced, not re-parsed: QJson would respell glaze numbers and key order.
+    QByteArray manifestJson = QJsonDocument(manifest).toJson(QJsonDocument::Compact);
+    if (manifestJson.isEmpty() || !manifestJson.endsWith('}'))
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot build the project manifest"));
+    manifestJson.chop(1);
+    manifestJson += ",\"document\":";
+    manifestJson += request.document.isEmpty() ? QByteArrayLiteral("{}") : request.document;
+    manifestJson += '}';
     if (quint64(manifestJson.size()) > kMaxDecompressedSize)
         return std::unexpected(QCoreApplication::translate("ProjectBundle", "project is too large to save"));
     const QByteArray manifestStored = compressText(manifestJson, 10);
@@ -568,6 +770,16 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
             if (out.write(blob.packed) != blob.packed.size())
                 return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot write project data"));
             hashes.append(blob.digest);
+            done += qint64(blob.size);
+            if (progress && !progress(done, qint64(totalRaw)))
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));
+            continue;
+        }
+
+        if (!blob.inlineData.isEmpty()) {
+            if (out.write(blob.inlineData) != blob.inlineData.size())
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot write project data"));
+            hashes.append(QCryptographicHash::hash(blob.inlineData, QCryptographicHash::Sha256));
             done += qint64(blob.size);
             if (progress && !progress(done, qint64(totalRaw)))
                 return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));
@@ -664,7 +876,7 @@ Expected<> extract(const QString &path, const QString &destDir, const ProgressFn
             }
             continue;
         }
-        if (pathRemap && entry.resourceOf.isEmpty())
+        if (pathRemap && entry.resourceOf.isEmpty() && entry.role != MediaRole::Font)
             pathRemap->insert(entry.originalPath, target);
         if (extracted.contains(entry.fileName))
             continue;

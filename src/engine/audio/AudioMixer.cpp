@@ -148,7 +148,7 @@ drift::TimeUs framesToUs(int frames, int sampleRate)
 quint64 clipAudioIdentity(const drift::Clip &clip)
 {
     return qHashMulti(0, clip.path, clip.srcIn, clip.srcOut, clip.timelineStart, clip.timelineDuration,
-                      clip.reverse, clip.speed, clip.pitchSemitones, clip.lockPitchToStretch,
+                      clip.reverse, clip.preservePitch, clip.speed, clip.pitchSemitones, clip.lockPitchToStretch,
                       static_cast<int>(clip.audioChannelMode), clip.invertPhase,
                       clip.speedCurve.isEmpty(), clip.speedCurve.speedAt(0.0),
                       clip.speedCurve.speedAt(0.25), clip.speedCurve.speedAt(0.5),
@@ -166,9 +166,9 @@ namespace {
 // to a block of the audio a cut was meant to remove, and a click where it stops.
 void silencePastEnd(QVector<float> &out, drift::TimeUs winStartUs, drift::TimeUs audibleEndUs, int sampleRate)
 {
-    const int frames = out.size() / 2;
+    const qsizetype frames = out.size() / 2;
     const int64_t tail = ((audibleEndUs - winStartUs) * sampleRate + drift::kUsPerSecond - 1) / drift::kUsPerSecond;
-    for (int i = static_cast<int>(std::clamp<int64_t>(tail, 0, frames)); i < frames; ++i) {
+    for (qsizetype i = std::clamp<qsizetype>(static_cast<qsizetype>(tail), 0, frames); i < frames; ++i) {
         out[i * 2] = 0.0f;
         out[i * 2 + 1] = 0.0f;
     }
@@ -410,9 +410,11 @@ void AudioMixer::readClipAudio(QVector<float> &out, const drift::Clip &clip, qui
     // order, which is exactly what the retimer's cursor means; it walks backwards from there.
     block.sourceStartUs = toSource(playStartUs);
     // Varispeed needs the magnitude of a reversed curve; the pull handles direction.
-    block.tempo = clip.lockPitchToStretch && clip.reverse && clip.hasSpeedCurve() ? std::abs(tempo) : tempo;
+    const bool lockPitch = clip.lockPitchToStretch || !clip.preservePitch;
+    block.tempo = lockPitch && clip.reverse && clip.hasSpeedCurve() ? std::abs(tempo) : tempo;
     block.pitchSemitones = clip.pitchSemitones;
-    block.lockPitchToStretch = clip.lockPitchToStretch;
+    block.lockPitchToStretch = lockPitch;
+    block.preservePitch = !lockPitch;
     block.reverse = clip.reverse;
 
     const QString path = clip.path;
@@ -646,7 +648,7 @@ void accumulateClipAudio(const drift::Project &project, const drift::Clip &clip,
                                   &state.retimer, source, audibleStartUs, audibleEndUs);
     }
 
-    const int frames = qMin(sampleCount, chunk.size() / 2);
+    const int frames = static_cast<int>(qMin(static_cast<qsizetype>(sampleCount), chunk.size() / 2));
     // Pan is a plain scalar, so it is constant across the block — hoisted out of the loop.
     float panL = 1.0f;
     float panR = 1.0f;

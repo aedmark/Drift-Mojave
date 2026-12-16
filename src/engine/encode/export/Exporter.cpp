@@ -13,6 +13,7 @@
 #include "engine/compositor/GpuCompositor.h"
 #include "engine/gpu/device/GpuPreference.h"
 #include "engine/decode/hw/HwAccel.h"
+#include "core/interchange/TimelineExporter.h"
 #include "core/project/Project.h"
 #include "core/base/Time.h"
 
@@ -53,6 +54,7 @@ extern "C" {
 #include <libavutil/hwcontext.h>
 #include <libavutil/imgutils.h>
 #include <libavutil/log.h>
+#include <libavutil/mem.h>
 #include <libavutil/opt.h>
 #include <libavutil/pixdesc.h>
 #include <libavutil/rational.h>
@@ -1230,7 +1232,7 @@ void applyExportChapters(AVFormatContext *fmt, const drift::Project &project, co
         }
 
         applyExportMetadata(fmt.get(), settings);
-        applyExportChapters(fmt.get(), project, settings, settings.startUs, settings.endUs);
+        applyExportChapters(fmt.get(), project, settings, rangeStartUs, rangeEndUs);
 
         if (avformat_write_header(fmt.get(), nullptr) < 0) {
             error = QStringLiteral("Could not write the file header");
@@ -1302,7 +1304,7 @@ void applyExportChapters(AVFormatContext *fmt, const drift::Project &project, co
 
         while (audioSamplesGenerated < totalAudioSamples) {
             if (onProgress && totalAudioSamples > 0
-                && !onProgress(static_cast<double>(audioSamplesGenerated) / totalAudioSamples)) {
+                && !onProgress(static_cast<double>(audioSamplesGenerated) / static_cast<double>(totalAudioSamples))) {
                 cancelled = true;
                 break;
             }
@@ -1550,7 +1552,7 @@ drift::AvFramePtr rgbaImageToFrame(const QImage &image, int64_t pts)
         compositor.setProject(&project);
 
         for (int64_t i = 0; i < totalFrames; ++i) {
-            if (onProgress && !onProgress(static_cast<double>(i) / (totalFrames + 1))) {
+            if (onProgress && !onProgress(static_cast<double>(i) / static_cast<double>(totalFrames + 1))) {
                 cancelled = true;
                 break;
             }
@@ -1608,7 +1610,7 @@ drift::AvFramePtr rgbaImageToFrame(const QImage &image, int64_t pts)
                 }
 
                 if (onProgress)
-                    onProgress(static_cast<double>(outPts) / (totalFrames + 1));
+                    onProgress(static_cast<double>(outPts) / static_cast<double>(totalFrames + 1));
             }
 
             if (auto r = encodeWriteFrame(fmt.get(), vctx.get(), vstream, nullptr, pkt.get()); !r) {
@@ -2529,8 +2531,8 @@ Expected<> Exporter::run(const drift::Project &project, const ExportSettings &se
             }
         }
 
-        if (fmt) {
-            applyExportChapters(fmt.get(), project, settings, settings.startUs, settings.endUs);
+        if (fmt.get()) {
+            applyExportChapters(fmt.get(), project, settings, rangeStartUs, rangeEndUs);
             AVDictionary *muxOpts = nullptr;
             if (longGopSmartActive && fmt->oformat && fmt->oformat->name
                 && (std::strcmp(fmt->oformat->name, "mp4") == 0
@@ -2735,6 +2737,8 @@ Expected<> Exporter::run(const drift::Project &project, const ExportSettings &se
             std::llround(2.0 * 1e6 * frameRate.den / frameRate.num));
         composeOptions.useBakes = settings.useBakes;
         composeOptions.exporting = true;
+        composeOptions.frameDurationUs = static_cast<drift::TimeUs>(
+            std::llround(1e6 * frameRate.den / frameRate.num));
 
         std::vector<uint8_t> nv12Y;
         std::vector<uint8_t> nv12Uv;
@@ -2930,7 +2934,7 @@ Expected<> Exporter::run(const drift::Project &project, const ExportSettings &se
         bool fedVideoEncoder = false;
 
         for (int64_t i = 0; i < totalFrames; ++i) {
-            if (onProgress && !onProgress(static_cast<double>(i) / totalFrames)) {
+            if (onProgress && !onProgress(static_cast<double>(i) / static_cast<double>(totalFrames))) {
                 cancelled = true;
                 break;
             }

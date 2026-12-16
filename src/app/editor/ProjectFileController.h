@@ -3,6 +3,7 @@
 #include "core/base/Expected.h"
 #include "core/edit/commands/ProjectCommands.h"
 #include "core/interchange/InterchangeReport.h"
+#include "core/project/GuideSet.h"
 #include "core/project/Project.h"
 #include "core/project/folder/ProjectFolder.h"
 #include "engine/project/ProjectBundle.h"
@@ -39,10 +40,12 @@ struct ProjectBackground
     Q_PROPERTY(QString kind MEMBER kind FINAL)
     Q_PROPERTY(QString color MEMBER color FINAL)
     Q_PROPERTY(double blurStrength MEMBER blurStrength FINAL)
+    Q_PROPERTY(int blurScalePercent MEMBER blurScalePercent FINAL)
 public:
     QString kind;
     QString color;
     double blurStrength = 0.0;
+    int blurScalePercent = 100;
     bool operator==(const ProjectBackground &) const = default;
 };
 
@@ -97,6 +100,47 @@ public:
     QString version;
     QStringList kinds;
     bool operator==(const MissingAddon &) const = default;
+};
+
+// A font family the project uses that is not installed, with the names of the clips that use it.
+struct MissingFontFamily
+{
+    Q_GADGET
+    Q_PROPERTY(QString family MEMBER family FINAL)
+    Q_PROPERTY(QStringList clips MEMBER clips FINAL)
+public:
+    QString family;
+    QStringList clips;
+    bool operator==(const MissingFontFamily &) const = default;
+};
+
+// A fonts addon the project was saved with that this machine lacks, with the families it would supply.
+struct MissingFontAddon
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString version MEMBER version FINAL)
+    Q_PROPERTY(QList<drift::MissingFontFamily> families MEMBER families FINAL)
+public:
+    QString id;
+    QString name;
+    QString version;
+    QList<MissingFontFamily> families;
+    bool operator==(const MissingFontAddon &) const = default;
+};
+
+// The missing families as MissingFontsDialog shows them: `addons` supply some families, `missing`
+// are families nothing is known to provide.
+struct MissingFontGroups
+{
+    Q_GADGET
+    Q_PROPERTY(QList<drift::MissingFontAddon> addons MEMBER addons FINAL)
+    Q_PROPERTY(QList<drift::MissingFontFamily> missing MEMBER missing FINAL)
+public:
+    QList<MissingFontAddon> addons;
+    QList<MissingFontFamily> missing;
+    bool operator==(const MissingFontGroups &) const = default;
 };
 
 // Empty when no autosave is waiting.
@@ -189,6 +233,14 @@ public:
     bool collectingMedia() const { return m_collectingMedia; }
     double collectMediaProgress() const { return m_collectMediaProgress; }
     bool projectLoadPending() const { return m_projectLoadPending; }
+    // What the last project open reported about fonts: families imported from the bundle, and
+    // families still unavailable ({family, clips, addonId, addonName}).
+    QStringList lastImportedFonts() const { return m_lastImportedFonts; }
+    QVariantList lastMissingFonts() const { return m_lastMissingFonts; }
+    // The missing families as the dialog shows them, recomputed against what is installed now:
+    // `addons` are fonts addons the project was saved with that this machine lacks, each with the
+    // families it would supply; `missing` are families nothing is known to provide.
+    Q_INVOKABLE drift::MissingFontGroups missingFontGroups() const;
     double projectLoadProgress() const { return m_projectLoadProgress; }
     bool hasUnsavedChanges() const { return m_dirty; }
     // The project as it was when it last became clean (saved, loaded or new): what
@@ -213,7 +265,8 @@ public:
     quint64 documentRevision() const { return m_dirtyRevision; }
     QJsonObject currentDocument() const;
     // The folder changed on disk: the open project becomes `project` as one undo step.
-    void applyFolderProject(drift::Project project, const QJsonObject &root, const QString &label);
+    void applyFolderProject(drift::Project project, bool guidesPresent, bool guidesEnabled, QStringList guidesActive,
+                            QList<drift::GuideSet> guideSets, const QString &label);
     // Clears generatedBy on one clip (and its track), or on everything `script` made (every script when
     // empty). One undo step; not subject to the lock that generated clips are under.
     void detachGenerated(const QString &clipId, const QString &script);
@@ -367,6 +420,9 @@ signals:
     // Addons the freshly opened project needs but that are not installed. Each entry is
     // id / name / version / kinds, for MissingAddonsDialog.
     void missingAddons(const QList<drift::MissingAddon> &addons);
+    // family / clips (names of the clips that use it), for MissingFontsDialog. Not blocking: the
+    // project renders with a fallback face meanwhile.
+    void missingFonts(const QVariantList &fonts);
     // Terminal result of loadProject()/loadProjectJson()/restoreAutosave(): exactly one per call that
     // reaches a load generation still current when it finishes. A bundle with embedded
     // media raises the "Unpacking project media…" lastMessage first and this only once
@@ -423,6 +479,7 @@ private:
         quint64 dirtyRevision = 0;
         QString projectId;
         QSet<QString> embeddedSources;
+        QStringList fontsNotEmbedded;
     };
     // Shared by saveProject and packageProject. `embedSource` forces every source asset into the
     // bundle; otherwise each keeps whatever mode it had, tracked in m_embeddedSources. GUI thread
@@ -448,6 +505,8 @@ private:
     void adoptProjectIdentity(const std::optional<ProjectIdentity> &adopt);
     void rememberEmbeddedSources(const QList<drift::bundle::MediaEntry> &media);
     void reportMissingAddons(const QList<drift::bundle::AddonRef> &addons);
+    void reportMissingFonts(const QList<drift::bundle::AddonRef> &bundleAddons);
+    void warnFontsNotEmbedded(const QStringList &families);
     void addRecentProject(const QString &path);
     void queueSaveThumbnail(const QString &location);
     // Off the GUI thread unless `synchronous` (quitting), which waits out any write in flight.
@@ -471,6 +530,9 @@ private:
     bool m_collectingMedia = false;
     double m_collectMediaProgress = 0.0;
     QAtomicInt m_collectMediaCancel = 0;
+    QStringList m_lastImportedFonts;
+    QVariantList m_lastMissingFonts;
+    QList<drift::bundle::AddonRef> m_bundleAddons;
     int m_loadGeneration = 0; // bumped per loadProject; stale extracts are dropped
     bool m_projectLoadPending = false;
     double m_projectLoadProgress = 0.0;

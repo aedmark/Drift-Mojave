@@ -23,10 +23,12 @@ Item {
     property var panel
     readonly property var trackRow: parent
     property var timelineColumn
-    // Filled by Repeater when used as a delegate (AOT-safe).
+    // Filled by Repeater when used as a delegate (AOT-safe). index is the row in the filtered
+    // overlay model; the clip's index on the track is the source row.
     required property int index
+    required property int sourceIndex
     property int trackIndex
-    property int clipIndex: index
+    property int clipIndex: sourceIndex
     // Wider trim hit areas for phones; desktop leaves this false.
     property bool touchMode: false
     // The renderer, told about the live trim so it draws the body where the edge currently is.
@@ -170,7 +172,9 @@ Item {
     // Subtitles keep cue-owned timing; text clips use the same edge fades as video. On touch the
     // fades live in the toolbar's Fade sheet: a dot a finger can hit sits right next to the trim
     // handle, and one of the two always got grabbed instead of the other.
+    // The volume line follows the same policy: it is a pointer-only grab.
     readonly property bool timelineFadeHandles: trackType !== "subtitle" && !touchMode
+                                                 && panel.timelineTool !== "slip"
 
     // Four ToolTips — each a Popup — existed on every clip in the project for the sake of the
     // one clip the pointer is actually over. Gated on the clip being touched at all; each
@@ -234,6 +238,7 @@ Item {
 
     // Below the width floor the whole clip is a move target; trim it after zooming in.
     readonly property bool showTrimHandles: selected && !pinnedToClip && width >= Theme.clipControlsMinWidth
+                                             && panel.timelineTool !== "slip"
     readonly property real minDurationSeconds: Math.max(
         1.0 / Math.max(1, EditorState.projectFile.projectFps()),
         Theme.clipMinWidth / panel.pxPerSecond)
@@ -360,6 +365,11 @@ Item {
             }
         }
         onLoaded: clipItem.popupContextMenu(item)
+    }
+
+    // Below the trim handles and fade dots, which keep the corners; the hit band is the line only.
+    TimelineVolumeLine {
+        owner: clipItem
     }
 
     // Fade dots sit above trim handles so they stay

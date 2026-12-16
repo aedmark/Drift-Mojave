@@ -1685,41 +1685,86 @@ PreviewBox PreviewController::clipAtCanvasPoint(double canvasX, double canvasY, 
     for (const PreviewBox &box : clipsAtPlayhead(viewport)) {
         // A transform layer's box is the group's frame, not something drawn: picking through it
         // reaches the clips it moves.
-        if (box.kind == QLatin1String("transform"))
-            continue;
-        // With a camera the box is already projected into canvas space by previewClipsAtPlayhead,
-        // parents and all, so the pointer is tested against those corners directly rather than
-        // being mapped back into the clip's own frame — there is no flat frame left to map into.
-        if (box.cameraActive) {
-            if (box.quad.size() == 4 && QPolygonF(box.quad).containsPoint(QPointF(canvasX, canvasY), Qt::OddEvenFill))
-                return box;
-            continue;
-        }
-        const QPointF local = mapToClipSpace(box, canvasX, canvasY);
-        const double x = box.x;
-        const double y = box.y;
-        const double w = box.width;
-        const double h = box.height;
-        const drift::ClipPose3d pose = previewBoxPose(box);
-        if (pose.isActive()) {
-            const QPolygonF quad = drift::projectedClipQuad(QRectF(x, y, w, h), box.rotation, pose,
-                                                            QSizeF(box.canvasWidth, box.canvasHeight));
-            if (quad.containsPoint(local, Qt::OddEvenFill))
-                return box;
-            continue;
-        }
-        const double radians = qDegreesToRadians(box.rotation);
-        const double cx = x + w / 2.0;
-        const double cy = y + h / 2.0;
-        // Into the box's own frame: undo its rotation about its centre.
-        const double dx = local.x() - cx;
-        const double dy = local.y() - cy;
-        const double lx = dx * std::cos(-radians) - dy * std::sin(-radians);
-        const double ly = dx * std::sin(-radians) + dy * std::cos(-radians);
-        if (qAbs(lx) <= w / 2.0 && qAbs(ly) <= h / 2.0)
+        if (box.kind != QLatin1String("transform") && canvasBoxContains(box, QPointF(canvasX, canvasY)))
             return box;
     }
     return {};
+}
+
+bool PreviewController::canvasBoxContains(const PreviewBox &box, const QPointF &point) const
+{
+    // With a camera the box is already projected into canvas space by previewClipsAtPlayhead,
+    // parents and all, so the pointer is tested against those corners directly rather than
+    // being mapped back into the clip's own frame — there is no flat frame left to map into.
+    if (box.cameraActive)
+        return box.quad.size() == 4 && QPolygonF(box.quad).containsPoint(point, Qt::OddEvenFill);
+    const QPointF local = mapToClipSpace(box, point.x(), point.y());
+    const double x = box.x;
+    const double y = box.y;
+    const double w = box.width;
+    const double h = box.height;
+    const drift::ClipPose3d pose = previewBoxPose(box);
+    if (pose.isActive()) {
+        const QPolygonF quad = drift::projectedClipQuad(QRectF(x, y, w, h), box.rotation, pose,
+                                                        QSizeF(box.canvasWidth, box.canvasHeight));
+        return quad.containsPoint(local, Qt::OddEvenFill);
+    }
+    const double radians = qDegreesToRadians(box.rotation);
+    // Into the box's own frame: undo its rotation about its centre.
+    const double dx = local.x() - (x + w / 2.0);
+    const double dy = local.y() - (y + h / 2.0);
+    const double lx = dx * std::cos(-radians) - dy * std::sin(-radians);
+    const double ly = dx * std::sin(-radians) + dy * std::cos(-radians);
+    return qAbs(lx) <= w / 2.0 && qAbs(ly) <= h / 2.0;
+}
+
+PreviewBox PreviewController::selectCanvasClip(const QPointF &canvasPoint, int viewport, bool additive,
+                                               bool doubleTap)
+{
+    QList<PreviewBox> hits;
+    PreviewBox layer;
+    for (const PreviewBox &box : clipsAtPlayhead(viewport)) {
+        if (m_app.trackLocked(box.track) || !canvasBoxContains(box, canvasPoint))
+            continue;
+        // A layer's frame is picked through to the clips it moves, and only taken when no clip is
+        // under the point: its frame is otherwise empty canvas, and the layer is still selectable.
+        if (box.kind == QLatin1String("transform")) {
+            if (layer.track < 0)
+                layer = box;
+            continue;
+        }
+        hits.append(box);
+    }
+    if (hits.isEmpty() && layer.track >= 0)
+        hits.append(layer);
+    if (hits.isEmpty()) {
+        if (!additive)
+            m_app.clearSelection();
+        return {};
+    }
+
+    PreviewBox hit = hits.constFirst();
+    if (additive) {
+        if (m_app.selectionContains(hit.track, hit.clip)) {
+            QList<ClipRefView> selection = m_app.selection();
+            selection.removeIf([&hit](const ClipRefView &ref) { return ref.track == hit.track && ref.clip == hit.clip; });
+            m_app.setSelection(selection);
+        } else {
+            m_app.addToSelection(hit.track, hit.clip);
+        }
+        return hit;
+    }
+
+    if (!doubleTap) {
+        for (qsizetype i = 0; i < hits.size(); ++i) {
+            if (hits.at(i).track == m_app.selectedTrack() && hits.at(i).clip == m_app.selectedClip()) {
+                hit = hits.at((i + 1) % hits.size());
+                break;
+            }
+        }
+    }
+    m_app.selectClip(hit.track, hit.clip);
+    return hit;
 }
 
 drift::PreviewDropPlan PreviewController::planDrop(const QString &kind, const QString &payload,
@@ -1821,6 +1866,53 @@ drift::PreviewDropPlan PreviewController::dropAsset(const QString &kind, const Q
     return plan;
 }
 
+namespace {
+bool hasTextPaddingGuide(const drift::TextStyle &style)
+{
+    const QMarginsF padding = style.boxPaddingInsets();
+    return style.boxEnabled && !padding.isNull();
+}
+
+QRectF textPaddingGuide(const FrameCompositor::TextEditGeometry &geometry)
+{
+    return geometry.set ? geometry.set->ink.translated(
+        geometry.layoutRect.topLeft() - geometry.boundsRect.topLeft()) : QRectF{};
+}
+}
+
+QRectF PreviewController::textPaddingGuideAtPlayhead(int trackIndex, int clipIndex) const
+{
+    if (!m_app.isValidClipIndex(trackIndex, clipIndex))
+        return {};
+    const auto &project = m_app.m_project;
+    const drift::Clip &clip = project.tracks().at(trackIndex).clips.at(clipIndex);
+    if (clip.type != drift::ClipType::Text)
+        return {};
+    const auto relative = m_app.m_playheadUs - clip.timelineStart;
+    const drift::TextStyle style = clip.textStyle.isAnimated()
+        ? clip.textStyle.resolvedAt(relative) : clip.textStyle;
+    if (!hasTextPaddingGuide(style))
+        return {};
+    const QString &text = clip.textContent.isEmpty() ? clip.name : clip.textContent;
+    return textPaddingGuide(FrameCompositor::textEditGeometry(
+        clip, text, m_app.m_playheadUs, project.width(), project.height(), 1.0));
+}
+
+double PreviewController::textFontDisplayScale(int trackIndex, int clipIndex, double atSeconds) const
+{
+    if (!m_app.isValidClipIndex(trackIndex, clipIndex))
+        return 1.0;
+    const auto &project = m_app.m_project;
+    const drift::Clip &clip = project.tracks().at(trackIndex).clips.at(clipIndex);
+    if (clip.type != drift::ClipType::Text)
+        return 1.0;
+    const auto relative = drift::secondsToUs(atSeconds) - clip.timelineStart;
+    const drift::ClipLayout layout = drift::clipLayoutAt(
+        clip, relative, QSizeF(project.width(), project.height()));
+    // The text compositor scales glyphs by the smaller absolute transform axis.
+    return qMax(1e-6, qMin(qAbs(layout.scaleX), qAbs(layout.scaleY)));
+}
+
 QList<PreviewBox> PreviewController::clipsAtPlayhead(int viewport) const
 {
     QList<PreviewBox> out;
@@ -1897,6 +1989,26 @@ QList<PreviewBox> PreviewController::clipsAtPlayhead(int viewport) const
             entry.canvasWidth = canvasWidth;
             entry.canvasHeight = canvasHeight;
             insertBoxLayout(entry, clip, relative, QSizeF(canvasWidth, canvasHeight));
+            if (clip.type == drift::ClipType::Text) {
+                entry.textLayoutMode = drift::textLayoutModeToString(clip.textLayoutMode);
+                const drift::TextStyle style = clip.textStyle.isAnimated()
+                    ? clip.textStyle.resolvedAt(relative) : clip.textStyle;
+                const bool autoHeight = clip.textLayoutMode == drift::TextLayoutMode::AutoHeight;
+                const bool guide = trackIndex == m_app.selectedTrack() && clipIndex == m_app.selectedClip()
+                    && hasTextPaddingGuide(style);
+                if (autoHeight || guide) {
+                    const QString &text = clip.textContent.isEmpty() ? clip.name : clip.textContent;
+                    const auto geometry = FrameCompositor::textEditGeometry(
+                        clip, text, m_app.m_playheadUs, canvasWidth, canvasHeight, 1.0);
+                    if (autoHeight) {
+                        entry.y = geometry.boundsRect.y();
+                        entry.height = geometry.boundsRect.height();
+                        entry.frameH = geometry.boundsRect.height() / qMax(1e-6, qAbs(entry.scaleY));
+                    }
+                    if (guide)
+                        entry.textInkGuide = textPaddingGuide(geometry);
+                }
+            }
             insertBoxPose(entry, clip, relative, canvasHeight);
             if (clip.type == drift::ClipType::Procedural) {
                 // The scene last built for the clip, as the selection's guide box uses. A script
@@ -2132,14 +2244,8 @@ void PreviewController::applyGroupTransform(const QList<PreviewBox> &startBoxes,
         } else {
             m_app.previewSetClipPosition(trackIndex, clipIndex, local.x(), local.y());
         }
-        if (rotationDeg != 0.0) {
-            double deg = std::fmod(box.rotation + rotationDeg, 360.0);
-            if (deg > 180.0)
-                deg -= 360.0;
-            if (deg <= -180.0)
-                deg += 360.0;
-            m_app.previewSetClipRotation(trackIndex, clipIndex, deg);
-        }
+        if (rotationDeg != 0.0)
+            m_app.previewSetClipRotation(trackIndex, clipIndex, box.rotation + rotationDeg);
     }
 }
 

@@ -326,7 +326,9 @@ ThemedDialog {
 
                 delegate: Column {
                     id: workerRow
-                    required property farmWorker modelData
+                    // var, not farmWorker: that value type is not registered on Android/WASM,
+                    // yet EditorHeader compiles this dialog inline on every platform.
+                    required property var modelData
                     width: ListView.view.width
 
                     Rectangle {

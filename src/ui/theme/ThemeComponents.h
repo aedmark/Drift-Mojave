@@ -103,6 +103,7 @@ class ThemeGroupAudioMixerStrip;
 class ThemeGroupAudioSheetPanel;
 class ThemeGroupAutoSelectIllustration;
 class ThemeGroupBakesDialogRow;
+class ThemeGroupBinAssetPicker;
 class ThemeGroupBinBreadcrumb;
 class ThemeGroupBlendCard;
 class ThemeGroupBlendingInspector;
@@ -303,6 +304,7 @@ class ThemeGroupMediaPreviewTrimHandle;
 class ThemeGroupMediaPreviewTrimShade;
 class ThemeGroupMediaPreviewTrimSpan;
 class ThemeGroupMediaPreviewWindow;
+class ThemeGroupMediaRepair;
 class ThemeGroupMissingAddonsRow;
 class ThemeGroupMissingMediaWarning;
 class ThemeGroupMixerChannelArmTint;
@@ -466,6 +468,8 @@ class ThemeGroupSubtitleLane;
 class ThemeGroupSubtitleLaneCue;
 class ThemeGroupSubtitleTextPanel;
 class ThemeGroupSubtitleTimingPanel;
+class ThemeGroupSubtitleWordChip;
+class ThemeGroupSubtitleWordPopover;
 class ThemeGroupSubtitlesTab;
 class ThemeGroupSurfaceLearn;
 class ThemeGroupTeleprompterOverlay;
@@ -484,6 +488,8 @@ class ThemeGroupTextInspectorDecorations;
 class ThemeGroupTextInspectorFontSection;
 class ThemeGroupTextInspectorLookSection;
 class ThemeGroupTextInspectorPresetSection;
+class ThemeGroupTextInspectorRolesSection;
+class ThemeGroupTextInspectorSolidSection;
 class ThemeGroupTextInspectorSpacingSection;
 class ThemeGroupTextLookPicker;
 class ThemeGroupTextLookTile;
@@ -542,6 +548,7 @@ class ThemeGroupTimelineOverviewShade;
 class ThemeGroupTimelinePanel;
 class ThemeGroupTimelinePlayheadHead;
 class ThemeGroupTimelinePlayheadLine;
+class ThemeGroupTimelinePlayheadTimecode;
 class ThemeGroupTimelinePlayheadTip;
 class ThemeGroupTimelineRulerTick;
 class ThemeGroupTimelineSeekStripEdge;
@@ -569,6 +576,7 @@ class ThemeGroupTimelineTransitionEar;
 class ThemeGroupTimelineTransitionToffee;
 class ThemeGroupTimelineTrimGrip;
 class ThemeGroupTimelineTrimHandle;
+class ThemeGroupTimelineVolumeLine;
 class ThemeGroupTimelineWorkAreaEdge;
 class ThemeGroupTimelineWorkAreaShade;
 class ThemeGroupTitleTemplateCard;
@@ -635,6 +643,7 @@ class ThemeGroupViewAxisKnob;
 class ThemeGroupViewAxisShaft;
 class ThemeGroupViewAxisWidget;
 class ThemeGroupViewport3dPanel;
+class ThemeGroupVoiceIsolationWindow;
 class ThemeGroupVoiceoverBarDivider;
 class ThemeGroupVoiceoverControlBar;
 class ThemeGroupVoiceoverGainControl;
@@ -752,6 +761,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupAudioSheetPanel *audioSheetPanel READ audioSheetPanel CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupAutoSelectIllustration *autoSelectIllustration READ autoSelectIllustration CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupBakesDialogRow *bakesDialogRow READ bakesDialogRow CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupBinAssetPicker *binAssetPicker READ binAssetPicker CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupBinBreadcrumb *binBreadcrumb READ binBreadcrumb CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupBlendCard *blendCard READ blendCard CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupBlendingInspector *blendingInspector READ blendingInspector CONSTANT FINAL)
@@ -952,6 +962,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupMediaPreviewTrimShade *mediaPreviewTrimShade READ mediaPreviewTrimShade CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupMediaPreviewTrimSpan *mediaPreviewTrimSpan READ mediaPreviewTrimSpan CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupMediaPreviewWindow *mediaPreviewWindow READ mediaPreviewWindow CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupMediaRepair *mediaRepair READ mediaRepair CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupMissingAddonsRow *missingAddonsRow READ missingAddonsRow CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupMissingMediaWarning *missingMediaWarning READ missingMediaWarning CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupMixerChannelArmTint *mixerChannelArmTint READ mixerChannelArmTint CONSTANT FINAL)
@@ -1115,6 +1126,8 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupSubtitleLaneCue *subtitleLaneCue READ subtitleLaneCue CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupSubtitleTextPanel *subtitleTextPanel READ subtitleTextPanel CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupSubtitleTimingPanel *subtitleTimingPanel READ subtitleTimingPanel CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupSubtitleWordChip *subtitleWordChip READ subtitleWordChip CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupSubtitleWordPopover *subtitleWordPopover READ subtitleWordPopover CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupSubtitlesTab *subtitlesTab READ subtitlesTab CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupSurfaceLearn *surfaceLearn READ surfaceLearn CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTeleprompterOverlay *teleprompterOverlay READ teleprompterOverlay CONSTANT FINAL)
@@ -1133,6 +1146,8 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupTextInspectorFontSection *textInspectorFontSection READ textInspectorFontSection CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTextInspectorLookSection *textInspectorLookSection READ textInspectorLookSection CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTextInspectorPresetSection *textInspectorPresetSection READ textInspectorPresetSection CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupTextInspectorRolesSection *textInspectorRolesSection READ textInspectorRolesSection CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupTextInspectorSolidSection *textInspectorSolidSection READ textInspectorSolidSection CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTextInspectorSpacingSection *textInspectorSpacingSection READ textInspectorSpacingSection CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTextLookPicker *textLookPicker READ textLookPicker CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTextLookTile *textLookTile READ textLookTile CONSTANT FINAL)
@@ -1191,6 +1206,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupTimelinePanel *timelinePanel READ timelinePanel CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelinePlayheadHead *timelinePlayheadHead READ timelinePlayheadHead CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelinePlayheadLine *timelinePlayheadLine READ timelinePlayheadLine CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupTimelinePlayheadTimecode *timelinePlayheadTimecode READ timelinePlayheadTimecode CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelinePlayheadTip *timelinePlayheadTip READ timelinePlayheadTip CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelineRulerTick *timelineRulerTick READ timelineRulerTick CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelineSeekStripEdge *timelineSeekStripEdge READ timelineSeekStripEdge CONSTANT FINAL)
@@ -1218,6 +1234,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupTimelineTransitionToffee *timelineTransitionToffee READ timelineTransitionToffee CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelineTrimGrip *timelineTrimGrip READ timelineTrimGrip CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelineTrimHandle *timelineTrimHandle READ timelineTrimHandle CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupTimelineVolumeLine *timelineVolumeLine READ timelineVolumeLine CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelineWorkAreaEdge *timelineWorkAreaEdge READ timelineWorkAreaEdge CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelineWorkAreaShade *timelineWorkAreaShade READ timelineWorkAreaShade CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTitleTemplateCard *titleTemplateCard READ titleTemplateCard CONSTANT FINAL)
@@ -1284,6 +1301,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupViewAxisShaft *viewAxisShaft READ viewAxisShaft CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupViewAxisWidget *viewAxisWidget READ viewAxisWidget CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupViewport3dPanel *viewport3dPanel READ viewport3dPanel CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupVoiceIsolationWindow *voiceIsolationWindow READ voiceIsolationWindow CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupVoiceoverBarDivider *voiceoverBarDivider READ voiceoverBarDivider CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupVoiceoverControlBar *voiceoverControlBar READ voiceoverControlBar CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupVoiceoverGainControl *voiceoverGainControl READ voiceoverGainControl CONSTANT FINAL)
@@ -1391,6 +1409,7 @@ public:
     ThemeGroupAudioSheetPanel *audioSheetPanel() const { return m_audioSheetPanel; }
     ThemeGroupAutoSelectIllustration *autoSelectIllustration() const { return m_autoSelectIllustration; }
     ThemeGroupBakesDialogRow *bakesDialogRow() const { return m_bakesDialogRow; }
+    ThemeGroupBinAssetPicker *binAssetPicker() const { return m_binAssetPicker; }
     ThemeGroupBinBreadcrumb *binBreadcrumb() const { return m_binBreadcrumb; }
     ThemeGroupBlendCard *blendCard() const { return m_blendCard; }
     ThemeGroupBlendingInspector *blendingInspector() const { return m_blendingInspector; }
@@ -1591,6 +1610,7 @@ public:
     ThemeGroupMediaPreviewTrimShade *mediaPreviewTrimShade() const { return m_mediaPreviewTrimShade; }
     ThemeGroupMediaPreviewTrimSpan *mediaPreviewTrimSpan() const { return m_mediaPreviewTrimSpan; }
     ThemeGroupMediaPreviewWindow *mediaPreviewWindow() const { return m_mediaPreviewWindow; }
+    ThemeGroupMediaRepair *mediaRepair() const { return m_mediaRepair; }
     ThemeGroupMissingAddonsRow *missingAddonsRow() const { return m_missingAddonsRow; }
     ThemeGroupMissingMediaWarning *missingMediaWarning() const { return m_missingMediaWarning; }
     ThemeGroupMixerChannelArmTint *mixerChannelArmTint() const { return m_mixerChannelArmTint; }
@@ -1754,6 +1774,8 @@ public:
     ThemeGroupSubtitleLaneCue *subtitleLaneCue() const { return m_subtitleLaneCue; }
     ThemeGroupSubtitleTextPanel *subtitleTextPanel() const { return m_subtitleTextPanel; }
     ThemeGroupSubtitleTimingPanel *subtitleTimingPanel() const { return m_subtitleTimingPanel; }
+    ThemeGroupSubtitleWordChip *subtitleWordChip() const { return m_subtitleWordChip; }
+    ThemeGroupSubtitleWordPopover *subtitleWordPopover() const { return m_subtitleWordPopover; }
     ThemeGroupSubtitlesTab *subtitlesTab() const { return m_subtitlesTab; }
     ThemeGroupSurfaceLearn *surfaceLearn() const { return m_surfaceLearn; }
     ThemeGroupTeleprompterOverlay *teleprompterOverlay() const { return m_teleprompterOverlay; }
@@ -1772,6 +1794,8 @@ public:
     ThemeGroupTextInspectorFontSection *textInspectorFontSection() const { return m_textInspectorFontSection; }
     ThemeGroupTextInspectorLookSection *textInspectorLookSection() const { return m_textInspectorLookSection; }
     ThemeGroupTextInspectorPresetSection *textInspectorPresetSection() const { return m_textInspectorPresetSection; }
+    ThemeGroupTextInspectorRolesSection *textInspectorRolesSection() const { return m_textInspectorRolesSection; }
+    ThemeGroupTextInspectorSolidSection *textInspectorSolidSection() const { return m_textInspectorSolidSection; }
     ThemeGroupTextInspectorSpacingSection *textInspectorSpacingSection() const { return m_textInspectorSpacingSection; }
     ThemeGroupTextLookPicker *textLookPicker() const { return m_textLookPicker; }
     ThemeGroupTextLookTile *textLookTile() const { return m_textLookTile; }
@@ -1830,6 +1854,7 @@ public:
     ThemeGroupTimelinePanel *timelinePanel() const { return m_timelinePanel; }
     ThemeGroupTimelinePlayheadHead *timelinePlayheadHead() const { return m_timelinePlayheadHead; }
     ThemeGroupTimelinePlayheadLine *timelinePlayheadLine() const { return m_timelinePlayheadLine; }
+    ThemeGroupTimelinePlayheadTimecode *timelinePlayheadTimecode() const { return m_timelinePlayheadTimecode; }
     ThemeGroupTimelinePlayheadTip *timelinePlayheadTip() const { return m_timelinePlayheadTip; }
     ThemeGroupTimelineRulerTick *timelineRulerTick() const { return m_timelineRulerTick; }
     ThemeGroupTimelineSeekStripEdge *timelineSeekStripEdge() const { return m_timelineSeekStripEdge; }
@@ -1857,6 +1882,7 @@ public:
     ThemeGroupTimelineTransitionToffee *timelineTransitionToffee() const { return m_timelineTransitionToffee; }
     ThemeGroupTimelineTrimGrip *timelineTrimGrip() const { return m_timelineTrimGrip; }
     ThemeGroupTimelineTrimHandle *timelineTrimHandle() const { return m_timelineTrimHandle; }
+    ThemeGroupTimelineVolumeLine *timelineVolumeLine() const { return m_timelineVolumeLine; }
     ThemeGroupTimelineWorkAreaEdge *timelineWorkAreaEdge() const { return m_timelineWorkAreaEdge; }
     ThemeGroupTimelineWorkAreaShade *timelineWorkAreaShade() const { return m_timelineWorkAreaShade; }
     ThemeGroupTitleTemplateCard *titleTemplateCard() const { return m_titleTemplateCard; }
@@ -1923,6 +1949,7 @@ public:
     ThemeGroupViewAxisShaft *viewAxisShaft() const { return m_viewAxisShaft; }
     ThemeGroupViewAxisWidget *viewAxisWidget() const { return m_viewAxisWidget; }
     ThemeGroupViewport3dPanel *viewport3dPanel() const { return m_viewport3dPanel; }
+    ThemeGroupVoiceIsolationWindow *voiceIsolationWindow() const { return m_voiceIsolationWindow; }
     ThemeGroupVoiceoverBarDivider *voiceoverBarDivider() const { return m_voiceoverBarDivider; }
     ThemeGroupVoiceoverControlBar *voiceoverControlBar() const { return m_voiceoverControlBar; }
     ThemeGroupVoiceoverGainControl *voiceoverGainControl() const { return m_voiceoverGainControl; }
@@ -2036,6 +2063,7 @@ private:
     ThemeGroupAudioSheetPanel *m_audioSheetPanel = nullptr;
     ThemeGroupAutoSelectIllustration *m_autoSelectIllustration = nullptr;
     ThemeGroupBakesDialogRow *m_bakesDialogRow = nullptr;
+    ThemeGroupBinAssetPicker *m_binAssetPicker = nullptr;
     ThemeGroupBinBreadcrumb *m_binBreadcrumb = nullptr;
     ThemeGroupBlendCard *m_blendCard = nullptr;
     ThemeGroupBlendingInspector *m_blendingInspector = nullptr;
@@ -2236,6 +2264,7 @@ private:
     ThemeGroupMediaPreviewTrimShade *m_mediaPreviewTrimShade = nullptr;
     ThemeGroupMediaPreviewTrimSpan *m_mediaPreviewTrimSpan = nullptr;
     ThemeGroupMediaPreviewWindow *m_mediaPreviewWindow = nullptr;
+    ThemeGroupMediaRepair *m_mediaRepair = nullptr;
     ThemeGroupMissingAddonsRow *m_missingAddonsRow = nullptr;
     ThemeGroupMissingMediaWarning *m_missingMediaWarning = nullptr;
     ThemeGroupMixerChannelArmTint *m_mixerChannelArmTint = nullptr;
@@ -2399,6 +2428,8 @@ private:
     ThemeGroupSubtitleLaneCue *m_subtitleLaneCue = nullptr;
     ThemeGroupSubtitleTextPanel *m_subtitleTextPanel = nullptr;
     ThemeGroupSubtitleTimingPanel *m_subtitleTimingPanel = nullptr;
+    ThemeGroupSubtitleWordChip *m_subtitleWordChip = nullptr;
+    ThemeGroupSubtitleWordPopover *m_subtitleWordPopover = nullptr;
     ThemeGroupSubtitlesTab *m_subtitlesTab = nullptr;
     ThemeGroupSurfaceLearn *m_surfaceLearn = nullptr;
     ThemeGroupTeleprompterOverlay *m_teleprompterOverlay = nullptr;
@@ -2417,6 +2448,8 @@ private:
     ThemeGroupTextInspectorFontSection *m_textInspectorFontSection = nullptr;
     ThemeGroupTextInspectorLookSection *m_textInspectorLookSection = nullptr;
     ThemeGroupTextInspectorPresetSection *m_textInspectorPresetSection = nullptr;
+    ThemeGroupTextInspectorRolesSection *m_textInspectorRolesSection = nullptr;
+    ThemeGroupTextInspectorSolidSection *m_textInspectorSolidSection = nullptr;
     ThemeGroupTextInspectorSpacingSection *m_textInspectorSpacingSection = nullptr;
     ThemeGroupTextLookPicker *m_textLookPicker = nullptr;
     ThemeGroupTextLookTile *m_textLookTile = nullptr;
@@ -2475,6 +2508,7 @@ private:
     ThemeGroupTimelinePanel *m_timelinePanel = nullptr;
     ThemeGroupTimelinePlayheadHead *m_timelinePlayheadHead = nullptr;
     ThemeGroupTimelinePlayheadLine *m_timelinePlayheadLine = nullptr;
+    ThemeGroupTimelinePlayheadTimecode *m_timelinePlayheadTimecode = nullptr;
     ThemeGroupTimelinePlayheadTip *m_timelinePlayheadTip = nullptr;
     ThemeGroupTimelineRulerTick *m_timelineRulerTick = nullptr;
     ThemeGroupTimelineSeekStripEdge *m_timelineSeekStripEdge = nullptr;
@@ -2502,6 +2536,7 @@ private:
     ThemeGroupTimelineTransitionToffee *m_timelineTransitionToffee = nullptr;
     ThemeGroupTimelineTrimGrip *m_timelineTrimGrip = nullptr;
     ThemeGroupTimelineTrimHandle *m_timelineTrimHandle = nullptr;
+    ThemeGroupTimelineVolumeLine *m_timelineVolumeLine = nullptr;
     ThemeGroupTimelineWorkAreaEdge *m_timelineWorkAreaEdge = nullptr;
     ThemeGroupTimelineWorkAreaShade *m_timelineWorkAreaShade = nullptr;
     ThemeGroupTitleTemplateCard *m_titleTemplateCard = nullptr;
@@ -2568,6 +2603,7 @@ private:
     ThemeGroupViewAxisShaft *m_viewAxisShaft = nullptr;
     ThemeGroupViewAxisWidget *m_viewAxisWidget = nullptr;
     ThemeGroupViewport3dPanel *m_viewport3dPanel = nullptr;
+    ThemeGroupVoiceIsolationWindow *m_voiceIsolationWindow = nullptr;
     ThemeGroupVoiceoverBarDivider *m_voiceoverBarDivider = nullptr;
     ThemeGroupVoiceoverControlBar *m_voiceoverControlBar = nullptr;
     ThemeGroupVoiceoverGainControl *m_voiceoverGainControl = nullptr;

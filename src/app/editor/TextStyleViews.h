@@ -4,10 +4,13 @@
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/KeyValueEntry.h"
 
+#include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <QVariant>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QtCore/qobjectdefs.h>
 
 // A text style (and the shading layers a shape style shares) as QML and MCP see it. Field names and
@@ -69,12 +72,23 @@ struct TextTextureView
     Q_PROPERTY(double angle MEMBER angle FINAL)
     Q_PROPERTY(QList<double> offset MEMBER offset FINAL)
     Q_PROPERTY(bool tile MEMBER tile FINAL)
+    Q_PROPERTY(QString source MEMBER source FINAL)
+    Q_PROPERTY(QString asset MEMBER asset FINAL)
+    Q_PROPERTY(double videoOffset MEMBER videoOffset FINAL)
+    Q_PROPERTY(double videoSpeed MEMBER videoSpeed FINAL)
+    Q_PROPERTY(bool videoLoop MEMBER videoLoop FINAL)
 public:
     QString path;
     double scale = 1.0;
     double angle = 0.0;
     QList<double> offset; // [x, y]
     bool tile = true;
+    // "image" or "video". The video fields only apply to a video fill, `asset` to one from the bin.
+    QString source = QStringLiteral("image");
+    QString asset;
+    double videoOffset = 0.0;
+    double videoSpeed = 1.0;
+    bool videoLoop = true;
     bool operator==(const TextTextureView &) const = default;
 };
 
@@ -140,6 +154,9 @@ struct ShadingLayerView
     Q_PROPERTY(int extrudeSteps MEMBER extrudeSteps FINAL)
     Q_PROPERTY(double extrudeAngle MEMBER extrudeAngle FINAL)
     Q_PROPERTY(double extrudeDarken MEMBER extrudeDarken FINAL)
+    Q_PROPERTY(QString extrudeMode MEMBER extrudeMode FINAL)
+    Q_PROPERTY(double extrudeFade MEMBER extrudeFade FINAL)
+    Q_PROPERTY(QString extrudeColorEnd MEMBER extrudeColorEnd FINAL)
 public:
     QString id;
     QString kind;
@@ -169,6 +186,10 @@ public:
     int extrudeSteps = 8;
     double extrudeAngle = 45.0;
     double extrudeDarken = 0.5;
+    // "long" is one swept shadow; the tail colour is empty when it follows the layer colour.
+    QString extrudeMode = QStringLiteral("extrude");
+    double extrudeFade = 0.0;
+    QString extrudeColorEnd;
     bool operator==(const ShadingLayerView &) const = default;
 };
 
@@ -179,11 +200,17 @@ struct TextHighlightView
     Q_PROPERTY(QString color MEMBER color FINAL)
     Q_PROPERTY(double padding MEMBER padding FINAL)
     Q_PROPERTY(double radius MEMBER radius FINAL)
+    Q_PROPERTY(int tweenMs MEMBER tweenMs FINAL)
+    Q_PROPERTY(QVariant ease MEMBER ease FINAL)
 public:
     bool enabled = false;
     QString color;
     double padding = 6.0;
     double radius = 4.0;
+    // The active word's glide between words; `ease` is a TextEaseSpec as JSON. Both are left out of
+    // MCP and clip maps while tweenMs is 0.
+    int tweenMs = 0;
+    QVariant ease;
     bool operator==(const TextHighlightView &) const = default;
 };
 
@@ -233,7 +260,6 @@ struct TextAnimationSlotView
     Q_PROPERTY(QVariant order MEMBER order FINAL)
     Q_PROPERTY(QVariant ease MEMBER ease FINAL)
     Q_PROPERTY(QVariant amount MEMBER amount FINAL)
-    Q_PROPERTY(QVariantList animators MEMBER animators FINAL)
 public:
     QString preset;
     bool enabled = true;
@@ -247,7 +273,8 @@ public:
     QVariant order;
     QVariant ease;
     QVariant amount;
-    QVariantList animators;
+    // Not a property: QML never reads them; MCP adds them back (textAnimationSlotViewToVariant).
+    QList<QJsonObject> animators;
     bool operator==(const TextAnimationSlotView &) const = default;
 };
 
@@ -298,6 +325,120 @@ public:
     bool operator==(const TextAnimationSetView &) const = default;
 };
 
+// The underline of a word role; MCP writes it only when enabled.
+struct WordUnderlineView
+{
+    Q_GADGET
+    Q_PROPERTY(bool enabled MEMBER enabled FINAL)
+    Q_PROPERTY(QString color MEMBER color FINAL)
+    Q_PROPERTY(double width MEMBER width FINAL)
+    Q_PROPERTY(double offset MEMBER offset FINAL)
+    Q_PROPERTY(bool sweep MEMBER sweep FINAL)
+public:
+    bool enabled = false;
+    QString color;
+    double width = 3.0;
+    double offset = 4.0;
+    bool sweep = false;
+    bool operator==(const WordUnderlineView &) const = default;
+};
+
+// One entry of a style's role palette. weight 0, italic -1 and an empty fontFamily or
+// emphasisAnimation inherit; MCP and the patch format leave those keys out and write italic as a bool.
+struct WordRoleView
+{
+    Q_GADGET
+    Q_PROPERTY(bool colorEnabled MEMBER colorEnabled FINAL)
+    Q_PROPERTY(QString color MEMBER color FINAL)
+    Q_PROPERTY(double scale MEMBER scale FINAL)
+    Q_PROPERTY(int weight MEMBER weight FINAL)
+    Q_PROPERTY(int italic MEMBER italic FINAL)
+    Q_PROPERTY(QString fontFamily MEMBER fontFamily FINAL)
+    Q_PROPERTY(bool strokeEnabled MEMBER strokeEnabled FINAL)
+    Q_PROPERTY(QString strokeColor MEMBER strokeColor FINAL)
+    Q_PROPERTY(double strokeWidth MEMBER strokeWidth FINAL)
+    Q_PROPERTY(drift::TextHighlightView highlight MEMBER highlight FINAL)
+    Q_PROPERTY(drift::WordUnderlineView underline MEMBER underline FINAL)
+    Q_PROPERTY(QString emphasisAnimation MEMBER emphasisAnimation FINAL)
+public:
+    bool colorEnabled = false;
+    QString color;
+    double scale = 1.0;
+    int weight = 0;
+    int italic = -1;
+    QString fontFamily;
+    bool strokeEnabled = false;
+    QString strokeColor;
+    double strokeWidth = 0.0;
+    TextHighlightView highlight;
+    WordUnderlineView underline;
+    QString emphasisAnimation;
+    bool operator==(const WordRoleView &) const = default;
+};
+
+// How a subtitle clip pages its words. The defaults are the layout of a style with none.
+struct CaptionLayoutView
+{
+    Q_GADGET
+    Q_PROPERTY(QString chunking MEMBER chunking FINAL)
+    Q_PROPERTY(int wordsPerLine MEMBER wordsPerLine FINAL)
+    Q_PROPERTY(int linesPerPage MEMBER linesPerPage FINAL)
+    Q_PROPERTY(int maxChars MEMBER maxChars FINAL)
+    Q_PROPERTY(int pauseBreakMs MEMBER pauseBreakMs FINAL)
+    Q_PROPERTY(double positionY MEMBER positionY FINAL)
+    Q_PROPERTY(QString caseOverride MEMBER caseOverride FINAL)
+    Q_PROPERTY(bool hidePunctuation MEMBER hidePunctuation FINAL)
+    Q_PROPERTY(QString emoji MEMBER emoji FINAL)
+    Q_PROPERTY(bool autoEmphasis MEMBER autoEmphasis FINAL)
+public:
+    QString chunking = QStringLiteral("cues");
+    int wordsPerLine = 0;
+    int linesPerPage = 2;
+    int maxChars = 42;
+    int pauseBreakMs = 3000;
+    double positionY = -1.0;
+    QString caseOverride = QStringLiteral("none");
+    bool hidePunctuation = false;
+    QString emoji = QStringLiteral("off");
+    bool autoEmphasis = false;
+    bool operator==(const CaptionLayoutView &) const = default;
+};
+
+// The extruded 3D text solid. An empty sideColor or bevelColor derives from the text colour, and
+// MCP leaves the two keys out then.
+struct TextSolidView
+{
+    Q_GADGET
+    Q_PROPERTY(bool enabled MEMBER enabled FINAL)
+    Q_PROPERTY(double depth MEMBER depth FINAL)
+    Q_PROPERTY(double bevelSize MEMBER bevelSize FINAL)
+    Q_PROPERTY(int bevelSegments MEMBER bevelSegments FINAL)
+    Q_PROPERTY(QString bevelProfile MEMBER bevelProfile FINAL)
+    Q_PROPERTY(QString sideColor MEMBER sideColor FINAL)
+    Q_PROPERTY(QString bevelColor MEMBER bevelColor FINAL)
+    Q_PROPERTY(double metallic MEMBER metallic FINAL)
+    Q_PROPERTY(double roughness MEMBER roughness FINAL)
+    Q_PROPERTY(double lightYaw MEMBER lightYaw FINAL)
+    Q_PROPERTY(double lightPitch MEMBER lightPitch FINAL)
+    Q_PROPERTY(double lightIntensity MEMBER lightIntensity FINAL)
+    Q_PROPERTY(double ambient MEMBER ambient FINAL)
+public:
+    bool enabled = false;
+    double depth = 0.25;
+    double bevelSize = 0.03;
+    int bevelSegments = 2;
+    QString bevelProfile = QStringLiteral("round");
+    QString sideColor;
+    QString bevelColor;
+    double metallic = 0.0;
+    double roughness = 0.45;
+    double lightYaw = 30.0;
+    double lightPitch = 20.0;
+    double lightIntensity = 1.0;
+    double ambient = 0.35;
+    bool operator==(const TextSolidView &) const = default;
+};
+
 // The flat v6 spelling of the In / Out slot (animIn / animOut), read-only.
 struct LegacyTextAnimationView
 {
@@ -345,6 +486,11 @@ struct TextStyleView
     Q_PROPERTY(bool boxEnabled MEMBER boxEnabled FINAL)
     Q_PROPERTY(QString boxColor MEMBER boxColor FINAL)
     Q_PROPERTY(double boxPadding MEMBER boxPadding FINAL)
+    Q_PROPERTY(double boxPaddingLeft MEMBER boxPaddingLeft FINAL)
+    Q_PROPERTY(double boxPaddingTop MEMBER boxPaddingTop FINAL)
+    Q_PROPERTY(double boxPaddingRight MEMBER boxPaddingRight FINAL)
+    Q_PROPERTY(double boxPaddingBottom MEMBER boxPaddingBottom FINAL)
+    Q_PROPERTY(drift::ShadingLayerView boxBorder MEMBER boxBorder FINAL)
     Q_PROPERTY(double boxRadius MEMBER boxRadius FINAL)
     Q_PROPERTY(drift::TextHighlightView wordHighlight MEMBER wordHighlight FINAL)
     Q_PROPERTY(bool underlineEnabled MEMBER underlineEnabled FINAL)
@@ -374,6 +520,10 @@ struct TextStyleView
     Q_PROPERTY(double glowOpacity MEMBER glowOpacity FINAL)
     Q_PROPERTY(drift::LegacyTextAnimationView animIn MEMBER animIn FINAL)
     Q_PROPERTY(drift::LegacyTextAnimationView animOut MEMBER animOut FINAL)
+    Q_PROPERTY(QList<drift::WordRoleView> roles MEMBER roles FINAL)
+    Q_PROPERTY(drift::CaptionLayoutView caption MEMBER caption FINAL)
+    Q_PROPERTY(drift::TextSolidView solid3d MEMBER solid3d FINAL)
+    Q_PROPERTY(bool boxFrame MEMBER boxFrame FINAL)
 public:
     QString packId;
     QString fontFamily;
@@ -396,6 +546,11 @@ public:
     bool boxEnabled = false;
     QString boxColor;
     double boxPadding = 8.0;
+    double boxPaddingLeft = 8.0;
+    double boxPaddingTop = 8.0;
+    double boxPaddingRight = 8.0;
+    double boxPaddingBottom = 8.0;
+    ShadingLayerView boxBorder;
     double boxRadius = 0.0;
     TextHighlightView wordHighlight;
     bool underlineEnabled = false;
@@ -425,6 +580,12 @@ public:
     double glowOpacity = 0.8;
     LegacyTextAnimationView animIn;
     LegacyTextAnimationView animOut;
+    // MCP leaves each out while the style has no per-role overrides, the default caption layout or
+    // no extrusion.
+    QList<WordRoleView> roles;
+    CaptionLayoutView caption;
+    TextSolidView solid3d;
+    bool boxFrame = false;
     bool operator==(const TextStyleView &) const = default;
 };
 
@@ -437,12 +598,66 @@ struct TextPresetView
     Q_PROPERTY(QString label MEMBER label FINAL)
     Q_PROPERTY(QString sampleText MEMBER sampleText FINAL)
     Q_PROPERTY(drift::TextStyleView style MEMBER style FINAL)
+    Q_PROPERTY(QStringList effects MEMBER effects FINAL)
 public:
     QString id;
     QString label;
     QString sampleText;
     TextStyleView style;
+    // Ids of the effects the pack applies with its style.
+    QStringList effects;
     bool operator==(const TextPresetView &) const = default;
+};
+
+// The underline of a word role.
+struct TextRoleUnderlineView
+{
+    Q_GADGET
+    Q_PROPERTY(bool enabled MEMBER enabled FINAL)
+    Q_PROPERTY(QString color MEMBER color FINAL)
+    Q_PROPERTY(double width MEMBER width FINAL)
+    Q_PROPERTY(double offset MEMBER offset FINAL)
+    Q_PROPERTY(bool sweep MEMBER sweep FINAL)
+public:
+    bool enabled = false;
+    QString color = QStringLiteral("#ffffffff");
+    double width = 3.0;
+    double offset = 4.0;
+    bool sweep = false;
+    bool operator==(const TextRoleUnderlineView &) const = default;
+};
+
+// One word role's style as the Word roles section edits it (textRoleStyles lists them all). The
+// defaults are what the section shows when there is no clip.
+struct TextRoleStyleView
+{
+    Q_GADGET
+    Q_PROPERTY(bool colorEnabled MEMBER colorEnabled FINAL)
+    Q_PROPERTY(QString color MEMBER color FINAL)
+    Q_PROPERTY(double scale MEMBER scale FINAL)
+    Q_PROPERTY(int weight MEMBER weight FINAL)
+    Q_PROPERTY(int italic MEMBER italic FINAL)
+    Q_PROPERTY(QString fontFamily MEMBER fontFamily FINAL)
+    Q_PROPERTY(bool strokeEnabled MEMBER strokeEnabled FINAL)
+    Q_PROPERTY(QString strokeColor MEMBER strokeColor FINAL)
+    Q_PROPERTY(double strokeWidth MEMBER strokeWidth FINAL)
+    Q_PROPERTY(drift::TextHighlightView highlight MEMBER highlight FINAL)
+    Q_PROPERTY(drift::TextRoleUnderlineView underline MEMBER underline FINAL)
+    Q_PROPERTY(QString emphasisAnimation MEMBER emphasisAnimation FINAL)
+public:
+    bool colorEnabled = false;
+    QString color = QStringLiteral("#ffffffff");
+    double scale = 1.0;
+    int weight = 0;
+    int italic = -1;
+    QString fontFamily;
+    bool strokeEnabled = false;
+    QString strokeColor = QStringLiteral("#ff000000");
+    double strokeWidth = 0.0;
+    TextHighlightView highlight{false, QStringLiteral("#ffe62828"), 6.0, 4.0, 0, {}};
+    TextRoleUnderlineView underline;
+    QString emphasisAnimation;
+    bool operator==(const TextRoleStyleView &) const = default;
 };
 
 } // namespace drift

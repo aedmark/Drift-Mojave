@@ -1,5 +1,9 @@
 #include <QtTest>
 
+#include "core/project/ProjectJson.h"
+#include "core/project/sources/SourcesJson.h"
+#include "core/tracking/TrackingJson.h"
+#include "core/text/TextJson.h"
 #include "core/project/media/SourceFrameFit.h"
 
 #include <QColor>
@@ -8,6 +12,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointF>
 #include <QSet>
@@ -21,6 +26,9 @@
 #include "core/project/media/ImageSequence.h"
 #include "core/animation/Keyframe.h"
 #include "core/project/Project.h"
+#include "core/project/SaveFileJson.h"
+#include "core/text/CaptionEmphasis.h"
+#include "core/text/CaptionPages.h"
 #include "core/project/clip/Stabilize.h"
 #include "core/shapes/ShapePath.h"
 #include "core/interchange/KdenliveReader.h"
@@ -74,6 +82,7 @@ private slots:
     void timeConversion();
     void projectRationalFpsAndSmpteTimecode();
     void transcriptJsonRoundTrip();
+    void transcriptJsonUnchanged();
     void transcriptWordsInRange();
     void transcriptPhrasePacking();
     void transcriptCuesUseMeasuredTimings();
@@ -93,6 +102,7 @@ private slots:
     void segmentsFromSourceRangesReverseAndSpeed();
     void segmentsFromSourceRangesRejectsSpeedCurve();
     void sourceRangeToTimelineMapsSpeedAndReverse();
+    void sourceLabAndGuideJsonUnchanged();
     void audioHandlesForwardReverseSpeed();
     void audioTransitionEdgeOwnsButtCutOnly();
     void transcriptWordsFollowClipsOnTimeline();
@@ -125,13 +135,26 @@ private slots:
     void projectMetadataRoundTrip();
     void effectColorParamSurvivesRoundTrip();
     void clipTransformSerialization();
+    void clipMotionBlurRoundTrip();
     void legacyFractionalTransformMigration();
     void volumeKeyframeSerialization();
     void projectLoadsLegacyV1Format();
     void projectRejectsUnreadableDocuments();
+    void projectFormat49LoadsFlat48();
     void trackAllowsClipTypes();
     void subtitleCueSerialization();
     void subtitleCueLookup();
+    void subtitleCueWordsRoundTripAndLegacy();
+    void captionChunkingModes();
+    void captionCueStyleRoundTrip();
+    void captionPageCacheSeesWordStyleOverrides();
+    void captionEmphasisScoresFixedSentences();
+    void captionEmojiOnePerPageAndLocks();
+    void subtitleCueWordsFromTranscript();
+    void subtitleCueWordsActiveIndex();
+    void subtitleCueWordsRediffKeepsTimes();
+    void subtitleCueWordsFollowEdits();
+    void subtitleCueWordsFromVttTimestamps();
     void subtitleCuePacking();
     void subtitleShiftEdges();
     void subtitleLinearResyncAndScale();
@@ -151,6 +174,9 @@ private slots:
     void blendModeRoundTripsEveryMode();
     void legacyBoldMigratesToFontWeight();
     void textPresetsAreWellFormed();
+    void longShadowAndGlowPropRoundTrip();
+    void textStyleCatalogLoadsEveryFile();
+    void textPresetEffectsRoundTrip();
     void userTextPresetsRoundTrip();
     void effectStackJsonRoundTrip();
     void effectStackRejectsForeignPayloads();
@@ -160,11 +186,30 @@ private slots:
     void staggerMatchesMovingRamp();
     void animatorCompositionOrder();
     void trackingLineAdjust();
+    void textVideoFillRoundTrip();
+    void textVideoFillMigratesToBinAsset();
+    void textVideoFillTiming();
+    void textVideoFillTransformFitsTheBox();
+    void karaokeEnvelopeCoverage();
+    void wordAnimationFiresInsideItsWindow();
+    void captionHighlightAndUnderlineRoundTrip();
+    void scrambleSliceEchoAnimators();
+    void textParticleAnimators();
+    void captionLibraryPresetsBehave();
     void caretTiming();
     void animationBoundsCoverTheEnvelope();
     void textStyleMigratesFromV6();
+    void textJsonKeepsItsBytes();
+    void textLegacySlicesMigrateInPlace();
+    void textStyleKeepsEmptyLayersFromV48();
+    void textAnimationVariantsRoundTrip();
+    void textPresetBoolParamsSubstituteAsBools();
     void textStyleV7RoundTrip();
+    void textBoxGeometryRoundTrip();
+    void textSolid3dRoundTrip();
+    void textSolid3dFormat45Loads();
     void textAnimationPresetsAreWellFormed();
+    void shaderTextSlotRoundTripsAndTimes();
     void legacyTextAnimationParity();
     void textKeyframeKeysAreDynamic();
     void textLooksRegenerate();
@@ -172,9 +217,11 @@ private slots:
     void karaokeWordIndexTracksTheCue();
     void shapeStyleSerialization();
     void legacyShapeStyleLoadsWithDefaults();
+    void shapeStyleJsonSlices();
     void sourceLabAnnotationsRoundTrip();
     void clipEnabledRoundTrip();
     void maskingTrackingFieldsRoundTrip();
+    void motionTrackerJsonUnchanged();
     void maskFramePatchesRoundTripAndLookUpByMediaTime();
     void maskFaceSlotRoundTrip();
     void projectWithoutMaskPatchesLoadsEmpty();
@@ -184,18 +231,23 @@ private slots:
     void shapeCatalogMakeEditableRebuildsOutline();
     void cloudHasNoHoleWhereTwoPuffsOverlap();
     void shapePathStyleJsonRoundTrip();
+    void shapeContourJsonUnchanged();
     void shapePathKeysInterpolateOrHold();
     void shapeStrokeCapJson();
     void vectorSourceSerialization();
+    void vectorSourceJsonUnchanged();
     void dotLottieUnpacks();
     void textStyleKeyframesSerialization();
     void sketchSeedKeyframable();
     void vectorClipIsSyntheticOnGraphicTracks();
     void model3dSourceSerialization();
+    void model3dJsonUnchanged();
     void proceduralSourceSerializationAndSplit();
+    void proceduralAndPdfJsonUnchanged();
     void model3dScalarClampsAndResolves();
     void model3dPoseMigratesToTransform();
     void model3dKeyLightKeysMigrate();
+    void model3dJsonSlices();
     void foldVectorTimeTable_data();
     void foldVectorTimeTable();
     void effectCatalogIdSerialization();
@@ -241,6 +293,8 @@ private slots:
     void transitionEasingRemapsProgress();
     void bezierCurveShapesProgress();
     void bezierShapeRoundTrips();
+    void easingAndFadeShapeJsonUnchanged();
+    void keyframeTrackJsonUnchanged();
     void clipAnimationBezierHandlesRoundTrip();
     void clipAnimationProgressWindows();
     void textEaseParsesCubicBezier();
@@ -250,6 +304,8 @@ private slots:
     void placeClipStartNoOverlapPrefersLeftSlot();
     void clampTrimEdgesIgnoreExistingOverlaps();
     void backgroundSerialization();
+    void projectCoreJsonSlices();
+    void projectCoreJsonUnchanged();
     void fadeSerializationAndMultiplier();
     void clipAnimationSerializationAndSample();
     void clipAnimationUnknownKindAndParametersRoundTrip();
@@ -301,6 +357,9 @@ private slots:
     void analyzeExportReportsEdlLosses();
     void analyzeExportTsvDropsClips();
     void timelineExporterRoundTripsFcpxmlEdlOtioAndTsv();
+    void chapterSpansSortingClampingDedupAndFallback();
+    void chapterExportersTxtCsvAndJson();
+    void sanitizeChapterFilenameCases();
     void mogrtAnalyzeReadsWithoutWritingFiles();
     void kdenliveIgnoresOutOfRangeTimes();
     void otioIgnoresOutOfRangeFrameRate();
@@ -369,7 +428,7 @@ void CoreTest::disabledKeyframesFreezeAtFirstKey()
     // The switch survives a save/load round trip.
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-kf");
     clip.type = drift::ClipType::Text;
@@ -519,6 +578,8 @@ void CoreTest::legacyTrackInterpolationMigratesLosslessly()
         trackJson.insert(QStringLiteral("clips"), clips);
         tracks[0] = trackJson;
         projectJson.insert(QStringLiteral("tracks"), tracks);
+        // The legacy interpolation key is rewritten only for documents from before format 49.
+        projectJson.insert(QStringLiteral("version"), 48);
 
         const auto loadedParsed = drift::Project::fromJson(projectJson);
         QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
@@ -636,7 +697,7 @@ void CoreTest::easingFunctionSerializationRoundTrip()
     track.setSegmentEasing(0, spec);
 
     const drift::KeyframeTrack<double> loaded =
-        drift::keyframesFromJson(drift::keyframesToJson(track));
+        drift::keyframesFromJson(drift::keyframesToJson(track)).value();
     QVERIFY(loaded.keyframes() == track.keyframes());
     QCOMPARE(loaded.keyframes().value(0).fn, drift::EasingFn::ElasticOut);
     QCOMPARE(loaded.keyframes().value(0).fnAmplitude, 1.5);
@@ -811,6 +872,7 @@ void CoreTest::clipPose3dRoundTrip()
     track.insert(QStringLiteral("clips"), clips);
     tracks.replace(0, track);
     json3d.insert(QStringLiteral("tracks"), tracks);
+    json3d.insert(QStringLiteral("version"), 48);
     const drift::Clip migrated = drift::Project::fromJson(json3d).value().tracks()[0].clips[0];
     QVERIFY(migrated.layer3d);
     QCOMPARE(migrated.rotationY.evaluateAt(0), -30.0);
@@ -844,7 +906,7 @@ void CoreTest::projectSerializationRoundTrip()
     clip.srcOut = drift::secondsToUs(5.0);
     project.tracks()[0].clips.append(clip);
 
-    project.bookmarks().append({.timeUs = drift::secondsToUs(3.0), .label = QStringLiteral("Mark")});
+    project.bookmarks().append({.timeUs = drift::secondsToUs(3.0), .label = QStringLiteral("Mark"), .color = {}});
     project.setWorkAreaInUs(drift::secondsToUs(1.0));
     project.setWorkAreaOutUs(drift::secondsToUs(4.0));
 
@@ -873,7 +935,7 @@ void CoreTest::bookmarkColourRoundTrip()
                                 .label = QStringLiteral("Intro"),
                                 .color = QColor(QStringLiteral("#e5484d"))});
     project.bookmarks().append(
-        {.timeUs = drift::secondsToUs(2.0), .label = QStringLiteral("Plain")});
+        {.timeUs = drift::secondsToUs(2.0), .label = QStringLiteral("Plain"), .color = {}});
 
     const QJsonObject json = project.toJson();
     // A flag on the theme colour writes no colour at all, so projects that never used one are
@@ -906,7 +968,7 @@ void CoreTest::compositeSequenceRoundTrip()
     inner.timelineStart = 0;
     inner.timelineDuration = drift::secondsToUs(4.0);
     inner.srcOut = inner.timelineDuration;
-    drift::TrackList innerTracks = {drift::Track{.type = drift::TrackType::Shape, .clips = {inner}}};
+    drift::TrackList innerTracks = {drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {inner}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}};
     const QString sequenceId = project.addSequence(innerTracks);
 
     drift::MediaAsset asset;
@@ -949,7 +1011,7 @@ void CoreTest::activateSequenceSwapsTracks()
     drift::Project project;
     const QString mainTrackId = project.tracks().at(0).id;
     const QString sequenceId =
-        project.addSequence({drift::Track{.type = drift::TrackType::Audio}});
+        project.addSequence({drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}});
 
     QVERIFY(!project.activateSequence(QStringLiteral("missing")));
     QVERIFY(project.activateSequence(sequenceId));
@@ -958,7 +1020,7 @@ void CoreTest::activateSequenceSwapsTracks()
     QCOMPARE(project.rootTracks().at(0).id, mainTrackId);
 
     // Edits made while open land in the sequence, and a snapshot carries them independently.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     const drift::Project snapshot = project.detachedCopy();
     QVERIFY(project.activateSequence({}));
     QCOMPARE(project.tracks().at(0).id, mainTrackId);
@@ -983,13 +1045,13 @@ void CoreTest::exportViewLeavesOutReviewTracks()
     script.id = QStringLiteral("script");
     script.type = drift::ClipType::Subtitle;
     script.timelineDuration = drift::secondsToUs(10.0);
-    drift::Track review{.id = QStringLiteral("review"), .type = drift::TrackType::Subtitle, .clips = {script}};
+    drift::Track review{.id = QStringLiteral("review"), .type = drift::TrackType::Subtitle, .clips = {script}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     review.excludeFromExport = true;
     review.solo = true;
     project.tracks().append(review);
-    drift::Track innerReview{.id = QStringLiteral("inner-review"), .type = drift::TrackType::Text};
+    drift::Track innerReview{.id = QStringLiteral("inner-review"), .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     innerReview.excludeFromExport = true;
-    const QString sequenceId = project.addSequence({innerReview, drift::Track{.id = QStringLiteral("inner-kept"), .type = drift::TrackType::Shape}});
+    const QString sequenceId = project.addSequence({innerReview, drift::Track{.id = QStringLiteral("inner-kept"), .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}});
     QVERIFY(project.hasExportExcludedTracks());
 
     // Saved only when set, and loaded back.
@@ -1226,11 +1288,57 @@ void CoreTest::effectColorParamSurvivesRoundTrip()
     QCOMPARE(out.parameters.value(QStringLiteral("lipCustom")).toBool(), true);
 }
 
+void CoreTest::clipMotionBlurRoundTrip()
+{
+    drift::Project project;
+    project.tracks().clear();
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    drift::Clip clip;
+    clip.id = QStringLiteral("clip-mb");
+    clip.type = drift::ClipType::Text;
+    clip.timelineDuration = drift::secondsToUs(1.0);
+    project.tracks()[0].clips.append(clip);
+
+    const auto clipJson = [](const QJsonObject &json) {
+        return json.value(QStringLiteral("tracks")).toArray().at(0).toObject()
+            .value(QStringLiteral("clips")).toArray().at(0).toObject();
+    };
+    QVERIFY(!clipJson(project.toJson()).contains(QStringLiteral("motionBlur")));
+
+    drift::Project toggled = project;
+    toggled.tracks()[0].clips[0].motionBlur = {true, 90.0, drift::MotionBlurQuality::High};
+    const drift::ProjectDiff diff = drift::diffProjects(project, toggled);
+    QCOMPARE(diff.clips.size(), 1);
+    QCOMPARE(diff.clips.first().fields, QStringList{QStringLiteral("transform")});
+
+    QJsonObject json = toggled.toJson();
+    QVERIFY(clipJson(json).contains(QStringLiteral("motionBlur")));
+    auto loaded = drift::Project::fromJson(json);
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    const drift::ClipMotionBlur &mb = loaded->tracks()[0].clips[0].motionBlur;
+    QVERIFY(mb.enabled);
+    QCOMPARE(mb.shutterAngle, 90.0);
+    QCOMPARE(mb.quality, drift::MotionBlurQuality::High);
+
+    QJsonObject clipObject = clipJson(json);
+    clipObject.insert(QStringLiteral("motionBlur"),
+                      QJsonObject{{QStringLiteral("enabled"), true},
+                                  {QStringLiteral("shutterAngle"), 500.0},
+                                  {QStringLiteral("quality"), QStringLiteral("high")}});
+    QJsonObject track = json.value(QStringLiteral("tracks")).toArray().at(0).toObject();
+    track.insert(QStringLiteral("clips"), QJsonArray{clipObject});
+    json.insert(QStringLiteral("tracks"), QJsonArray{track});
+    loaded = drift::Project::fromJson(json);
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QCOMPARE(loaded->tracks()[0].clips[0].motionBlur.shutterAngle, 360.0);
+    QCOMPARE(loaded->tracks()[0].clips[0].motionBlur.quality, drift::MotionBlurQuality::High);
+}
+
 void CoreTest::clipTransformSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-transform");
@@ -1313,7 +1421,7 @@ void CoreTest::volumeKeyframeSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-volume");
@@ -1421,22 +1529,22 @@ void CoreTest::projectRejectsUnreadableDocuments()
 
 void CoreTest::trackAllowsClipTypes()
 {
-    drift::Track videoTrack{.type = drift::TrackType::Video};
+    drift::Track videoTrack{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(videoTrack.allowsClipType(drift::ClipType::Video));
     QVERIFY(!videoTrack.allowsClipType(drift::ClipType::Image));
     QVERIFY(!videoTrack.allowsClipType(drift::ClipType::Audio));
 
-    drift::Track audioTrack{.type = drift::TrackType::Audio};
+    drift::Track audioTrack{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(audioTrack.allowsClipType(drift::ClipType::Audio));
     QVERIFY(!audioTrack.allowsClipType(drift::ClipType::Video));
 
-    drift::Track shapeTrack{.type = drift::TrackType::Shape};
+    drift::Track shapeTrack{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(shapeTrack.allowsClipType(drift::ClipType::Image));
     QVERIFY(shapeTrack.allowsClipType(drift::ClipType::Shape));
     QVERIFY(shapeTrack.allowsClipType(drift::ClipType::Vector));
     QVERIFY(!shapeTrack.allowsClipType(drift::ClipType::Video));
 
-    drift::Track subtitleTrack{.type = drift::TrackType::Subtitle};
+    drift::Track subtitleTrack{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(subtitleTrack.allowsClipType(drift::ClipType::Subtitle));
     QVERIFY(!subtitleTrack.allowsClipType(drift::ClipType::Text));
 }
@@ -1445,7 +1553,7 @@ void CoreTest::subtitleCueSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-subtitle");
@@ -1454,8 +1562,8 @@ void CoreTest::subtitleCueSerialization()
     clip.timelineStart = 0;
     clip.timelineDuration = drift::secondsToUs(30.0);
     clip.subtitleCues = {
-        {drift::secondsToUs(1.0), drift::secondsToUs(4.0), QStringLiteral("Hello")},
-        {drift::secondsToUs(5.0), drift::secondsToUs(8.0), QStringLiteral("World"), QStringLiteral("asset-1")},
+        {drift::secondsToUs(1.0), drift::secondsToUs(4.0), QStringLiteral("Hello"), {}, {}, {}, {}},
+        {drift::secondsToUs(5.0), drift::secondsToUs(8.0), QStringLiteral("World"), QStringLiteral("asset-1"), {}, {}, {}},
     };
     project.tracks()[0].clips.append(clip);
 
@@ -1473,11 +1581,413 @@ void CoreTest::subtitleCueSerialization()
     QCOMPARE(loadedClip.subtitleCues[1].source, QStringLiteral("asset-1"));
 }
 
+void CoreTest::subtitleCueWordsRoundTripAndLegacy()
+{
+    QCOMPARE(drift::Project::kCurrentVersion, 50);
+    drift::Project project;
+    project.tracks().clear();
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    drift::Clip clip;
+    clip.id = QStringLiteral("clip-subtitle");
+    clip.type = drift::ClipType::Subtitle;
+    clip.timelineDuration = drift::secondsToUs(10.0);
+    drift::SubtitleCue withWords{drift::secondsToUs(1.0), drift::secondsToUs(3.0), QStringLiteral("Hello world"), {}, {}, {}, {}};
+    drift::CueWord a{0, drift::secondsToUs(0.5), QStringLiteral("Hello"), -1, {}, false, {}};
+    a.role = 2;
+    a.emoji = QStringLiteral("x");
+    drift::CueWord b{drift::secondsToUs(0.7), drift::secondsToUs(2.0), QStringLiteral("world"), -1, {}, false, {}};
+    b.hidden = true;
+    b.style = drift::WordStyleOverride{QStringLiteral("#ff0000"), 1.5};
+    withWords.words = {a, b};
+    clip.subtitleCues = {withWords,
+                         {drift::secondsToUs(4.0), drift::secondsToUs(5.0), QStringLiteral("Plain"), {}, {}, {}, {}}};
+    project.tracks()[0].clips.append(clip);
+
+    QJsonObject json = project.toJson();
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
+    const auto parsed = drift::Project::fromJson(json);
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
+    drift::Project loaded = *parsed;
+    const auto &cues = loaded.tracks()[0].clips[0].subtitleCues;
+    QCOMPARE(cues[0].words, withWords.words);
+    QVERIFY(cues[1].words.isEmpty());
+
+    QJsonArray cueArray = json.value(QStringLiteral("tracks")).toArray().at(0).toObject()
+                              .value(QStringLiteral("clips")).toArray().at(0).toObject()
+                              .value(QStringLiteral("subtitleCues")).toArray();
+    QVERIFY(!cueArray.at(1).toObject().contains(QStringLiteral("words")));
+
+    QJsonObject legacyCue = cueArray.at(0).toObject();
+    legacyCue.remove(QStringLiteral("words"));
+    cueArray[0] = legacyCue;
+    QJsonObject clipJson = json.value(QStringLiteral("tracks")).toArray().at(0).toObject()
+                               .value(QStringLiteral("clips")).toArray().at(0).toObject();
+    clipJson.insert(QStringLiteral("subtitleCues"), cueArray);
+    QJsonObject trackJson = json.value(QStringLiteral("tracks")).toArray().at(0).toObject();
+    trackJson.insert(QStringLiteral("clips"), QJsonArray{clipJson});
+    json.insert(QStringLiteral("tracks"), QJsonArray{trackJson});
+    json.insert(QStringLiteral("version"), 35);
+    const auto legacyParsed = drift::Project::fromJson(json);
+    QVERIFY2(legacyParsed.has_value(), legacyParsed ? "" : qPrintable(legacyParsed.error()));
+    loaded = *legacyParsed;
+    QVERIFY(loaded.tracks()[0].clips[0].subtitleCues[0].words.isEmpty());
+    QCOMPARE(loaded.tracks()[0].clips[0].subtitleCues[0].text, QStringLiteral("Hello world"));
+}
+
+namespace {
+
+// "one two ... " eight words, 0.5 s each from 0, in a single cue.
+QList<drift::SubtitleCue> captionTestCues(const QString &text = QStringLiteral("One two, three four five six seven eight."))
+{
+    drift::SubtitleCue cue{0, drift::secondsToUs(4.0), text, {}, {}, {}, {}};
+    int i = 0;
+    for (const QString &token : text.split(QLatin1Char(' '))) {
+        cue.words.append({drift::secondsToUs(0.5 * i), drift::secondsToUs(0.5 * i + 0.4), token, -1, {}, false, {}});
+        ++i;
+    }
+    return {cue};
+}
+
+} // namespace
+
+void CoreTest::captionChunkingModes()
+{
+    const QList<drift::SubtitleCue> cues = captionTestCues();
+    drift::CaptionLayout layout;
+
+    QCOMPARE(drift::captionPagesFor(cues, layout).size(), 1);
+
+    layout.chunking = drift::CaptionChunking::Page;
+    layout.wordsPerLine = 2;
+    layout.linesPerPage = 2;
+    layout.maxChars = 40;
+    QList<drift::CaptionPage> pages = drift::captionPagesFor(cues, layout);
+    QCOMPARE(pages.size(), 2);
+    QCOMPARE(pages.at(0).cue.text, QStringLiteral("One two,\nthree four"));
+    QCOMPARE(pages.at(0).cue.words.size(), 4);
+    QCOMPARE(pages.at(1).cue.text, QStringLiteral("five six\nseven eight."));
+    QCOMPARE(pages.at(1).cue.startUs, drift::secondsToUs(2.0));
+    QVERIFY(pages.at(0).cue.endUs >= drift::secondsToUs(1.9));
+
+    layout.hidePunctuation = true;
+    pages = drift::captionPagesFor(cues, layout);
+    QCOMPARE(pages.at(0).cue.text, QStringLiteral("One two\nthree four"));
+    QCOMPARE(pages.at(1).cue.text, QStringLiteral("five six\nseven eight"));
+    layout.hidePunctuation = false;
+
+    layout.chunking = drift::CaptionChunking::KaraokeLine;
+    pages = drift::captionPagesFor(cues, layout);
+    QCOMPARE(pages.size(), 4);
+    QCOMPARE(pages.at(1).cue.text, QStringLiteral("three four"));
+
+    layout.chunking = drift::CaptionChunking::SingleWord;
+    pages = drift::captionPagesFor(cues, layout);
+    QCOMPARE(pages.size(), 8);
+    QCOMPARE(pages.at(2).cue.text, QStringLiteral("three"));
+    QCOMPARE(pages.at(2).cue.startUs, drift::secondsToUs(1.0));
+
+    layout.chunking = drift::CaptionChunking::Accumulate;
+    pages = drift::captionPagesFor(cues, layout);
+    QCOMPARE(pages.size(), 8);
+    QCOMPARE(pages.at(0).cue.text, QStringLiteral("One"));
+    QCOMPARE(pages.at(2).cue.text, QStringLiteral("One two,\nthree"));
+    QCOMPARE(pages.at(2).cue.words.size(), 3);
+    QCOMPARE(pages.at(2).windowStartUs, 0);
+    QCOMPARE(pages.at(3).windowEndUs, pages.at(0).windowEndUs);
+    QCOMPARE(drift::activeWordIndexAt(pages.at(2).cue, drift::secondsToUs(1.1)), 2);
+    QVERIFY(drift::captionPageAt(pages, drift::secondsToUs(0.7)) == &pages.at(1));
+
+    drift::TextStyle clipStyle;
+    clipStyle.caption = layout;
+    QCOMPARE(drift::captionPagesForClip(clipStyle, cues)->size(), 8);
+    QVERIFY(!drift::captionIsPlain(clipStyle, cues));
+    QVERIFY(drift::captionIsPlain(drift::TextStyle{}, cues));
+}
+
+void CoreTest::captionCueStyleRoundTrip()
+{
+    drift::TextStyle style;
+    style.caption.chunking = drift::CaptionChunking::Accumulate;
+    style.caption.wordsPerLine = 3;
+    style.caption.positionY = 0.7;
+    style.caption.caseOverride = drift::TextCase::Upper;
+    style.caption.emoji = drift::CaptionEmoji::Above;
+    style.caption.autoEmphasis = true;
+    const drift::TextStyle back = drift::textStyleFromJson(drift::textStyleToJson(style)).value();
+    QCOMPARE(back.caption, style.caption);
+    QVERIFY(!drift::textStyleToJson(drift::TextStyle{}).contains(QStringLiteral("caption")));
+
+    drift::Project project;
+    project.tracks().clear();
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    drift::Clip clip;
+    clip.id = QStringLiteral("c");
+    clip.type = drift::ClipType::Subtitle;
+    clip.timelineDuration = drift::secondsToUs(10.0);
+    drift::SubtitleCue styled{0, drift::secondsToUs(2.0), QStringLiteral("hello there"), {}, {}, {}, {}};
+    styled.styleId = QStringLiteral("hormozi");
+    styled.styleOverride = QJsonObject{{QStringLiteral("pixelSize"), 120}};
+    drift::SubtitleCue plain{drift::secondsToUs(3.0), drift::secondsToUs(4.0), QStringLiteral("plain"), {}, {}, {}, {}};
+    clip.subtitleCues = {styled, plain};
+    project.tracks()[0].clips.append(clip);
+
+    const auto parsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
+    const drift::Project &loaded = *parsed;
+    const auto &cues = loaded.tracks()[0].clips[0].subtitleCues;
+    QCOMPARE(cues[0].styleId, QStringLiteral("hormozi"));
+    QCOMPARE(cues[0].styleOverride.value(QStringLiteral("pixelSize")).toInt(), 120);
+    QVERIFY(cues[1].styleId.isEmpty() && cues[1].styleOverride.isEmpty());
+
+    const drift::TextStyle clipStyle;
+    const drift::TextStyle shown = drift::captionCueStyle(clipStyle, cues[0]);
+    QCOMPARE(shown.pixelSize, 120);
+    QCOMPARE(shown.fontFamily, drift::textPresetForId(QStringLiteral("hormozi"))->style.fontFamily);
+    QCOMPARE(shown.textCase, drift::TextCase::Upper);
+    QCOMPARE(drift::captionCueStyle(clipStyle, cues[1]).pixelSize, clipStyle.pixelSize);
+    QVERIFY(!drift::captionIsPlain(clipStyle, cues));
+
+    const auto pages = drift::captionPagesForClip(clipStyle, cues);
+    QVERIFY(pages->size() >= 2);
+    QCOMPARE(pages->first().cue.styleId, QStringLiteral("hormozi"));
+    QVERIFY(pages->last().cue.styleId.isEmpty());
+    QCOMPARE(pages->last().cue.text, QStringLiteral("plain"));
+}
+
+namespace {
+QList<drift::CueWord> wordsOf(const QString &text)
+{
+    QList<drift::CueWord> out;
+    drift::TimeUs t = 0;
+    for (const QString &token : text.split(QLatin1Char(' '))) {
+        out.append({t, t + 500000, token, -1, {}, false, {}});
+        t += 500000;
+    }
+    return out;
+}
+} // namespace
+
+void CoreTest::captionPageCacheSeesWordStyleOverrides()
+{
+    drift::TextStyle clipStyle;
+    clipStyle.caption.chunking = drift::CaptionChunking::Accumulate;
+    clipStyle.caption.wordsPerLine = 2;
+    drift::SubtitleCue cue{0, drift::secondsToUs(2.0), QStringLiteral("alpha beta gamma"), {}, {}, {}, {}};
+    cue.words = wordsOf(QStringLiteral("alpha beta gamma"));
+    cue.words[0].style = drift::WordStyleOverride{QStringLiteral("#ff0000"), 1.0};
+    const auto red = drift::captionPagesForClip(clipStyle, {cue});
+    QCOMPARE(red->first().cue.words.at(0).style->color, QStringLiteral("#ff0000"));
+    cue.words[0].style = drift::WordStyleOverride{QStringLiteral("#00ff00"), 1.0};
+    const auto green = drift::captionPagesForClip(clipStyle, {cue});
+    QCOMPARE(green->first().cue.words.at(0).style->color, QStringLiteral("#00ff00"));
+    cue.words[0].style = drift::WordStyleOverride{QStringLiteral("#00ff00"), 2.0};
+    QCOMPARE(drift::captionPagesForClip(clipStyle, {cue})->first().cue.words.at(0).style->scale, 2.0);
+}
+
+void CoreTest::captionEmphasisScoresFixedSentences()
+{
+    QCOMPARE(drift::captionEmphasisRoles(wordsOf(QStringLiteral("We sold 500 units in Paris last summer"))),
+             (QList<int>{-1, -1, 3, -1, -1, 4, -1, -1}));
+    QList<drift::CueWord> words = wordsOf(QStringLiteral("This is an incredible opportunity"));
+    QCOMPARE(drift::captionEmphasisRoles(words), (QList<int>{-1, -1, -1, 2, 2}));
+    words[3].confidence = 0.2f;
+    QCOMPARE(drift::captionEmphasisRoles(words), (QList<int>{-1, -1, -1, -1, 2}));
+    QCOMPARE(drift::captionEmphasisRoles(wordsOf(QStringLiteral("Today Paris"))), (QList<int>{-1, 4}));
+    QCOMPARE(drift::captionEmphasisRoles(wordsOf(QStringLiteral("it is a"))), (QList<int>{-1, -1, -1}));
+}
+
+void CoreTest::captionEmojiOnePerPageAndLocks()
+{
+    drift::TextStyle style;
+    style.caption.chunking = drift::CaptionChunking::Page;
+    style.caption.wordsPerLine = 2;
+    style.caption.linesPerPage = 1;
+    style.caption.maxChars = 100;
+    style.caption.emoji = drift::CaptionEmoji::Inline;
+    drift::SubtitleCue cue{0, drift::secondsToUs(2.0), QStringLiteral("money cash today fire"), {}, {}, {}, {}};
+    cue.words = wordsOf(cue.text);
+    QList<drift::SubtitleCue> cues{cue};
+
+    QVERIFY(drift::applyCaptionEmphasis(cues, style, -1, -1, true) > 0);
+    const QString money = drift::captionEmojiForWord(QStringLiteral("money"));
+    const QString fire = drift::captionEmojiForWord(QStringLiteral("fire"));
+    QVERIFY(!money.isEmpty() && !fire.isEmpty());
+    QCOMPARE(cues[0].words[0].emoji, money);
+    QVERIFY(cues[0].words[1].emoji.isEmpty());
+    QVERIFY(cues[0].words[2].emoji.isEmpty());
+    QCOMPARE(cues[0].words[3].emoji, fire);
+
+    QList<drift::CaptionPage> pages = drift::captionPagesFor(cues, style.caption);
+    QCOMPARE(pages.size(), 2);
+    QCOMPARE(pages[0].cue.words.size(), 3);
+    QCOMPARE(pages[0].cue.text, QStringLiteral("money %1 cash").arg(money));
+    style.caption.emoji = drift::CaptionEmoji::Above;
+    pages = drift::captionPagesFor(cues, style.caption);
+    QCOMPARE(pages[1].cue.text, QStringLiteral("%1\ntoday fire").arg(fire));
+    style.caption.emoji = drift::CaptionEmoji::Off;
+    QCOMPARE(drift::captionPagesFor(cues, style.caption)[0].cue.words.size(), 2);
+
+    cues[0].words[0].emoji = QStringLiteral("X");
+    cues[0].words[0].locked = true;
+    cues[0].words[2].role = 3;
+    cues[0].words[2].locked = true;
+    drift::applyCaptionEmphasis(cues, style, -1, -1, true);
+    QCOMPARE(cues[0].words[0].emoji, QStringLiteral("X"));
+    QCOMPARE(cues[0].words[2].role, 3);
+    QCOMPARE(cues[0].words[3].emoji, fire);
+
+    cues[0].words[3].role = 2;
+    QList<drift::CueWord> edited = cues[0].words;
+    edited[1].role = 4;
+    drift::lockEditedCueWords(cues[0].words, edited);
+    QVERIFY(edited[1].locked);
+    QVERIFY(!edited[3].locked);
+
+    drift::Project project;
+    project.tracks().clear();
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    drift::Clip clip;
+    clip.type = drift::ClipType::Subtitle;
+    clip.timelineDuration = drift::secondsToUs(10.0);
+    cues[0].words[2].confidence = 0.75f;
+    clip.subtitleCues = cues;
+    project.tracks()[0].clips.append(clip);
+    const auto parsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
+    const drift::Project &loaded = *parsed;
+    const QList<drift::CueWord> &back = loaded.tracks()[0].clips[0].subtitleCues[0].words;
+    QVERIFY(back[0].locked && back[2].locked && !back[1].locked);
+    QCOMPARE(back[2].confidence, 0.75f);
+    QCOMPARE(back[0].confidence, -1.f);
+    QCOMPARE(back, cues[0].words);
+}
+
+void CoreTest::subtitleCueWordsActiveIndex()
+{
+    drift::SubtitleCue cue{drift::secondsToUs(2.0), drift::secondsToUs(6.0), QStringLiteral("one two three"), {}, {}, {}, {}};
+    cue.words = {{0, drift::secondsToUs(1.0), QStringLiteral("one"), -1, {}, false, {}},
+                 {drift::secondsToUs(1.5), drift::secondsToUs(2.0), QStringLiteral("two"), -1, {}, false, {}},
+                 {drift::secondsToUs(3.0), drift::secondsToUs(4.0), QStringLiteral("three"), -1, {}, false, {}}};
+    QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(1.0)), -1);
+    QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(2.5)), 0);
+    QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(3.2)), 0);
+    QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(3.6)), 1);
+    QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(5.5)), 2);
+
+    drift::SubtitleCue legacy{cue.startUs, cue.endUs, cue.text, {}, {}, {}, {}};
+    QCOMPARE(drift::activeWordIndexAt(legacy, drift::secondsToUs(2.0)),
+             drift::activeWordIndexAt(cue.text, cue.startUs, cue.endUs, drift::secondsToUs(2.0)));
+    QCOMPARE(drift::activeWordIndexAt(legacy, drift::secondsToUs(5.9)), 2);
+}
+
+void CoreTest::subtitleCueWordsRediffKeepsTimes()
+{
+    drift::SubtitleCue cue{0, drift::secondsToUs(4.0), QStringLiteral("the quick fox"), {}, {}, {}, {}};
+    cue.words = {{0, drift::secondsToUs(1.0), QStringLiteral("the"), -1, {}, false, {}},
+                 {drift::secondsToUs(1.0), drift::secondsToUs(3.0), QStringLiteral("quick"), -1, {}, false, {}},
+                 {drift::secondsToUs(3.0), drift::secondsToUs(4.0), QStringLiteral("fox"), -1, {}, false, {}}};
+    cue.words[1].role = 3;
+
+    cue.text = QStringLiteral("the quick brown fox");
+    drift::syncCueWords(cue);
+    QCOMPARE(cue.words.size(), 4);
+    QCOMPARE(cue.words[0], (drift::CueWord{0, drift::secondsToUs(1.0), QStringLiteral("the"), -1, {}, false, {}}));
+    QCOMPARE(cue.words[1].role, 3);
+    QCOMPARE(cue.words[1].endUs, drift::secondsToUs(3.0));
+    QCOMPARE(cue.words[2].text, QStringLiteral("brown"));
+    QCOMPARE(cue.words[2].startUs, drift::secondsToUs(3.0));
+    QCOMPARE(cue.words[2].endUs, drift::secondsToUs(3.0));
+    QCOMPARE(cue.words[3].startUs, drift::secondsToUs(3.0));
+    QCOMPARE(cue.words[3].endUs, drift::secondsToUs(4.0));
+
+    cue.text = QStringLiteral("a quick fox jumps");
+    drift::syncCueWords(cue);
+    QCOMPARE(cue.words.size(), 4);
+    QCOMPARE(cue.words[0].text, QStringLiteral("a"));
+    QCOMPARE(cue.words[0].startUs, 0);
+    QCOMPARE(cue.words[1].text, QStringLiteral("quick"));
+    QCOMPARE(cue.words[1].startUs, drift::secondsToUs(1.0));
+    QCOMPARE(cue.words[3].text, QStringLiteral("jumps"));
+    QCOMPARE(cue.words[3].endUs, drift::secondsToUs(4.0));
+    QVERIFY(cue.words[0].endUs <= cue.words[1].startUs);
+    QVERIFY(cue.words[3].startUs >= cue.words[2].endUs);
+
+    drift::SubtitleCue legacy{0, drift::secondsToUs(1.0), QStringLiteral("x"), {}, {}, {}, {}};
+    drift::syncCueWords(legacy);
+    QVERIFY(legacy.words.isEmpty());
+}
+
+void CoreTest::subtitleCueWordsFollowEdits()
+{
+    drift::SubtitleCue cue{drift::secondsToUs(10.0), drift::secondsToUs(14.0), QStringLiteral("a b"), {}, {}, {}, {}};
+    cue.words = {{0, drift::secondsToUs(2.0), QStringLiteral("a"), -1, {}, false, {}},
+                 {drift::secondsToUs(2.0), drift::secondsToUs(4.0), QStringLiteral("b"), -1, {}, false, {}}};
+
+    QList<drift::SubtitleCue> cues{cue};
+    drift::shiftCues(cues, {0}, drift::secondsToUs(1.0), drift::SubtitleEdges::Both);
+    QCOMPARE(cues[0].words, cue.words);
+
+    cues = {cue};
+    drift::shiftCues(cues, {0}, drift::secondsToUs(1.0), drift::SubtitleEdges::Start);
+    QCOMPARE(cues[0].startUs, drift::secondsToUs(11.0));
+    QCOMPARE(cues[0].words[1].startUs, drift::secondsToUs(1.0));
+    QCOMPARE(cues[0].words[0].endUs, drift::secondsToUs(1.0));
+
+    cues = {cue};
+    drift::scaleCues(cues, {0}, 2.0, 0);
+    QCOMPARE(cues[0].words[0].endUs, drift::secondsToUs(4.0));
+    QCOMPARE(cues[0].words[1].endUs, drift::secondsToUs(8.0));
+
+    drift::Clip head;
+    head.id = QStringLiteral("c");
+    head.type = drift::ClipType::Subtitle;
+    head.timelineStart = 0;
+    head.timelineDuration = drift::secondsToUs(20.0);
+    head.srcOut = head.timelineDuration;
+    head.subtitleCues = {cue};
+    drift::Clip tail;
+    QVERIFY(drift::splitClipAtOffset(head, tail, drift::secondsToUs(12.0)));
+    QCOMPARE(head.subtitleCues.size(), 1);
+    QCOMPARE(head.subtitleCues[0].text, QStringLiteral("a"));
+    QCOMPARE(head.subtitleCues[0].words.size(), 1);
+    QCOMPARE(head.subtitleCues[0].words[0].endUs, drift::secondsToUs(2.0));
+    QCOMPARE(tail.subtitleCues.size(), 1);
+    QCOMPARE(tail.subtitleCues[0].text, QStringLiteral("b"));
+    QCOMPARE(tail.subtitleCues[0].startUs, 0);
+    QCOMPARE(tail.subtitleCues[0].words[0].startUs, 0);
+    QCOMPARE(tail.subtitleCues[0].words[0].endUs, drift::secondsToUs(2.0));
+
+    drift::Clip other = tail;
+    other.timelineStart = drift::secondsToUs(30.0);
+    const drift::Clip merged = drift::mergeSubtitleClips({tail, other});
+    QCOMPARE(merged.subtitleCues.size(), 2);
+    QCOMPARE(merged.subtitleCues[1].startUs, other.timelineStart - tail.timelineStart);
+    QCOMPARE(merged.subtitleCues[1].words[0].endUs, drift::secondsToUs(2.0));
+}
+
+void CoreTest::subtitleCueWordsFromVttTimestamps()
+{
+    const QString vtt = QStringLiteral(
+        "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello <00:00:01.500>big <00:00:02.250>world\n\n"
+        "00:00:04.000 --> 00:00:05.000\nPlain\n");
+    QList<drift::SubtitleCue> cues;
+    QVERIFY(drift::parseVtt(vtt, &cues).has_value());
+    QCOMPARE(cues[0].text, QStringLiteral("Hello big world"));
+    QCOMPARE(cues[0].words.size(), 3);
+    QCOMPARE(cues[0].words[0].startUs, 0);
+    QCOMPARE(cues[0].words[0].endUs, drift::secondsToUs(0.5));
+    QCOMPARE(cues[0].words[1].startUs, drift::secondsToUs(0.5));
+    QCOMPARE(cues[0].words[2].startUs, drift::secondsToUs(1.25));
+    QCOMPARE(cues[0].words[2].endUs, drift::secondsToUs(2.0));
+    QVERIFY(cues[1].words.isEmpty());
+    QVERIFY(!drift::writeVtt(cues).contains(QLatin1Char('<')));
+}
+
 void CoreTest::subtitleCueLookup()
 {
     QList<drift::SubtitleCue> cues;
-    cues.append({drift::secondsToUs(1.0), drift::secondsToUs(3.0), QStringLiteral("A")});
-    cues.append({drift::secondsToUs(4.0), drift::secondsToUs(6.0), QStringLiteral("B")});
+    cues.append({drift::secondsToUs(1.0), drift::secondsToUs(3.0), QStringLiteral("A"), {}, {}, {}, {}});
+    cues.append({drift::secondsToUs(4.0), drift::secondsToUs(6.0), QStringLiteral("B"), {}, {}, {}, {}});
 
     const drift::SubtitleCue *active =
         drift::activeSubtitleCueAt(cues, drift::secondsToUs(2.5));
@@ -1493,7 +2003,7 @@ void CoreTest::subtitleCuePacking()
     QList<drift::SubtitleCue> input;
     input.append({drift::secondsToUs(0.0), drift::secondsToUs(10.0),
                   QStringLiteral("Hello everyone welcome to the show today we will talk about "
-                                 "video editing and automatic subtitles.")});
+                                 "video editing and automatic subtitles."), {}, {}, {}, {}});
 
     const QList<drift::SubtitleCue> packed = drift::packSubtitleCues(input, 42, 1);
     QVERIFY(packed.size() >= 2);
@@ -1509,7 +2019,7 @@ void CoreTest::subtitleCuePacking()
     // Short cues under the limit stay as a single cue.
     QList<drift::SubtitleCue> shortInput;
     shortInput.append(
-        {drift::secondsToUs(1.0), drift::secondsToUs(2.0), QStringLiteral("Hi there")});
+        {drift::secondsToUs(1.0), drift::secondsToUs(2.0), QStringLiteral("Hi there"), {}, {}, {}, {}});
     const QList<drift::SubtitleCue> shortPacked = drift::packSubtitleCues(shortInput, 42, 1);
     QCOMPARE(shortPacked.size(), 1);
     QCOMPARE(shortPacked.first().text, QStringLiteral("Hi there"));
@@ -1536,7 +2046,7 @@ timedCues(std::initializer_list<std::pair<drift::TimeUs, drift::TimeUs>> spans)
 {
     QList<drift::SubtitleCue> cues;
     for (const auto &span : spans)
-        cues.append({span.first, span.second, QStringLiteral("x")});
+        cues.append({span.first, span.second, QStringLiteral("x"), {}, {}, {}, {}});
     return cues;
 }
 
@@ -1712,7 +2222,7 @@ void CoreTest::subtitleScopeIndexList()
 {
     QList<drift::SubtitleCue> cues;
     for (int s = 0; s < 5; ++s)
-        cues.append({drift::secondsToUs(s), drift::secondsToUs(s + 0.5), QStringLiteral("x")});
+        cues.append({drift::secondsToUs(s), drift::secondsToUs(s + 0.5), QStringLiteral("x"), {}, {}, {}, {}});
 
     QCOMPARE(drift::subtitleScopeIndices(cues, 0, {}, 0), QList<int>({0, 1, 2, 3, 4}));
     QCOMPARE(drift::subtitleScopeIndices(cues, 1, {4, 1, 1, 9, -1}, 0), QList<int>({1, 4}));
@@ -1723,9 +2233,9 @@ void CoreTest::subtitleScopeIndexList()
 void CoreTest::srtRoundTrip()
 {
     QList<drift::SubtitleCue> cues;
-    cues.append({drift::secondsToUs(1.0), drift::secondsToUs(4.0), QStringLiteral("Hello")});
+    cues.append({drift::secondsToUs(1.0), drift::secondsToUs(4.0), QStringLiteral("Hello"), {}, {}, {}, {}});
     cues.append({drift::secondsToUs(65.5), drift::secondsToUs(70.25),
-                 QStringLiteral("Line one\nLine two")});
+                 QStringLiteral("Line one\nLine two"), {}, {}, {}, {}});
 
     const QString srt = drift::writeSrt(cues);
     QVERIFY(srt.contains(QStringLiteral("00:00:01,000 --> 00:00:04,000")));
@@ -1796,9 +2306,9 @@ void CoreTest::srtDetailedEndBeforeStartError()
 void CoreTest::vttRoundTrip()
 {
     QList<drift::SubtitleCue> cues;
-    cues.append({drift::secondsToUs(1.0), drift::secondsToUs(4.0), QStringLiteral("Hello")});
+    cues.append({drift::secondsToUs(1.0), drift::secondsToUs(4.0), QStringLiteral("Hello"), {}, {}, {}, {}});
     cues.append({drift::secondsToUs(65.5), drift::secondsToUs(70.25),
-                 QStringLiteral("Line one\nLine two")});
+                 QStringLiteral("Line one\nLine two"), {}, {}, {}, {}});
 
     const QString vtt = drift::writeVtt(cues);
     QVERIFY(vtt.startsWith(QStringLiteral("WEBVTT\n\n")));
@@ -1875,10 +2385,10 @@ void CoreTest::multiTrackSerializationRoundTrip()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video, .muted = true});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio, .clipDisplay = drift::Track::ClipDisplay::Waveform});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video, .hidden = true});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .muted = true, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .clipDisplay = drift::Track::ClipDisplay::Waveform, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .hidden = true, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-v2");
@@ -1910,7 +2420,7 @@ void CoreTest::blendModeRoundTripsEveryMode()
         const auto mode = drift::BlendMode(i);
         drift::Project project;
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip;
         clip.id = QStringLiteral("clip-blend");
         clip.type = drift::ClipType::Text;
@@ -1927,7 +2437,7 @@ void CoreTest::blendModeRoundTripsEveryMode()
     QJsonObject json = [] {
         drift::Project project;
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip;
         clip.id = QStringLiteral("clip-blend");
         clip.type = drift::ClipType::Text;
@@ -1945,15 +2455,15 @@ void CoreTest::blendModeRoundTripsEveryMode()
     track.insert(QStringLiteral("clips"), clips);
     tracks.replace(0, track);
     json.insert(QStringLiteral("tracks"), tracks);
-    const drift::Project loaded = drift::Project::fromJson(json).value();
-    QCOMPARE(loaded.tracks().at(0).clips.at(0).blendMode, drift::BlendMode::Normal);
+    const auto loaded = drift::Project::fromJson(json);
+    QVERIFY(!loaded.has_value());
 }
 
 void CoreTest::textStyleAndBlendModeSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-textstyle");
@@ -1981,7 +2491,7 @@ void CoreTest::textStyleAndBlendModeSerialization()
     clip.textStyle.boxPadding = 12.0;
     clip.textStyle.boxRadius = 5.0;
     clip.textStyle.packId = QStringLiteral("hormozi");
-    clip.textStyle.wordHighlight = {true, QColor(12, 34, 56), 9.0, 3.0};
+    clip.textStyle.wordHighlight = {true, QColor(12, 34, 56), 9.0, 3.0, 0, {}};
     clip.textStyle.underlineEnabled = true;
     clip.textStyle.underlineColor = QColor(200, 100, 50);
     clip.textStyle.underlineWidth = 7.5;
@@ -1995,7 +2505,7 @@ void CoreTest::textStyleAndBlendModeSerialization()
     clip.textStyle.accent.outlineEnabled = true;
     clip.textStyle.accent.outlineWidth = 4.5;
     clip.textStyle.accent.outlineColor = QColor(1, 2, 3);
-    clip.textStyle.accent.highlight = {true, QColor(60, 70, 80), 11.0, 6.0};
+    clip.textStyle.accent.highlight = {true, QColor(60, 70, 80), 11.0, 6.0, 0, {}};
     clip.textStyle.animation.in = drift::legacyTextAnimationSlot(
         QStringLiteral("pop"), drift::secondsToUs(0.3), QStringLiteral("back"), QStringLiteral("block"), 60000, QStringLiteral("forward"));
     clip.textStyle.animation.out = drift::legacyTextAnimationSlot(
@@ -2133,9 +2643,116 @@ void CoreTest::legacyBoldMigratesToFontWeight()
     }
 }
 
+void CoreTest::textStyleCatalogLoadsEveryFile()
+{
+    const QStringList files = QDir(QStringLiteral(":/text-styles")).entryList({QStringLiteral("*.json")});
+    QVERIFY(files.size() >= 35);
+    const QList<drift::TextPreset> presets = drift::textPresets();
+    QCOMPARE(presets.size(), files.size());
+    for (const char *id : {"plain", "title", "hormozi", "karaoke-pop", "word-background", "editorial"})
+        QVERIFY2(drift::textPresetForId(QLatin1String(id)).has_value(), id);
+    for (const drift::TextPreset &preset : presets) {
+        QVERIFY(files.contains(preset.id + QStringLiteral(".json")));
+        const std::optional<drift::TextPreset> again = drift::textPresetFromJson(drift::textPresetToJson(preset));
+        QVERIFY(again.has_value());
+        QCOMPARE(drift::textStyleToJson(again->style), drift::textStyleToJson(preset.style));
+        QVERIFY(preset.category == "text" || preset.category == "caption" || preset.category == "both");
+    }
+    for (int i = 1; i < presets.size(); ++i)
+        QVERIFY(presets.at(i - 1).order <= presets.at(i).order);
+    QVERIFY(drift::textPresetIsCaption(*drift::textPresetForId(QStringLiteral("hormozi"))));
+    QVERIFY(!drift::textPresetIsCaption(*drift::textPresetForId(QStringLiteral("neon"))));
+}
+
+void CoreTest::textPresetEffectsRoundTrip()
+{
+    const QJsonObject json{
+        {QStringLiteral("id"), QStringLiteral("fx-pack")},
+        {QStringLiteral("style"), drift::textStyleToJson(drift::TextStyle{})},
+        {QStringLiteral("effects"),
+         QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("text.rgb_split")},
+                                {QStringLiteral("params"), QJsonObject{{QStringLiteral("amount"), 7.5}}}},
+                    QJsonObject{{QStringLiteral("params"), QJsonObject{}}}}}, // no id: dropped
+    };
+    const std::optional<drift::TextPreset> preset = drift::textPresetFromJson(json);
+    QVERIFY(preset.has_value());
+    QCOMPARE(preset->effects.size(), 1);
+    QCOMPARE(preset->effects.first().id, QStringLiteral("text.rgb_split"));
+    QCOMPARE(preset->effects.first().params.value(QStringLiteral("amount")).toDouble(), 7.5);
+
+    const std::optional<drift::TextPreset> again = drift::textPresetFromJson(drift::textPresetToJson(*preset));
+    QVERIFY(again.has_value());
+    QCOMPARE(again->effects.size(), 1);
+    QCOMPARE(again->effects.first().id, preset->effects.first().id);
+    QCOMPARE(again->effects.first().params, preset->effects.first().params);
+
+    // A pack without effects writes no key, so existing packs round-trip byte for byte.
+    drift::TextPreset plain = *preset;
+    plain.effects.clear();
+    QVERIFY(!drift::textPresetToJson(plain).contains(QStringLiteral("effects")));
+
+    drift::Effect effect;
+    effect.catalogId = QStringLiteral("text.rgb_split");
+    effect.fromStyle = true;
+    const QList<drift::Effect> back = drift::effectsFromJson(drift::effectsToJson({effect})).value();
+    QCOMPARE(back.size(), 1);
+    QVERIFY(back.first().fromStyle);
+    QVERIFY(!drift::effectsFromJson(drift::effectsToJson({drift::Effect{}})).value().first().fromStyle);
+
+    for (const char *id : {"glitch", "glitch-caption"}) {
+        const std::optional<drift::TextPreset> glitch = drift::textPresetForId(QLatin1String(id));
+        QVERIFY2(glitch.has_value(), id);
+        QCOMPARE(glitch->effects.size(), 1);
+        QCOMPARE(glitch->effects.first().id, QStringLiteral("text.rgb_split"));
+    }
+}
+
+void CoreTest::longShadowAndGlowPropRoundTrip()
+{
+    drift::TextShadingLayer layer = drift::solidFillLayer(QColor(10, 20, 30), QStringLiteral("shadow"));
+    layer.kind = drift::TextLayerKind::Extrude;
+    const QJsonObject plain = drift::textShadingLayerToJson(layer);
+    QVERIFY(!plain.contains(QStringLiteral("extrudeMode")));
+    QVERIFY(!plain.contains(QStringLiteral("extrudeFade")));
+    QVERIFY(!plain.contains(QStringLiteral("extrudeColorEnd")));
+
+    QList<drift::TextShadingLayer> stacked{layer};
+    layer.extrudeLong = true;
+    layer.extrudeFade = 0.6;
+    layer.extrudeColorEnd = QColor(255, 0, 0, 0);
+    layer.width = 180.0;
+    const QJsonObject json = drift::textShadingLayerToJson(layer);
+    QCOMPARE(json.value(QStringLiteral("extrudeMode")).toString(), QStringLiteral("long"));
+    const drift::TextShadingLayer back = drift::textShadingLayerFromJson(json).value();
+    QVERIFY(back.extrudeLong);
+    QCOMPARE(back.extrudeFade, 0.6);
+    QCOMPARE(back.extrudeColorEnd, QColor(255, 0, 0, 0));
+    QCOMPARE(drift::textShadingLayerToJson(back), json);
+    const quint64 longHash = drift::textLayersHash({layer});
+    QVERIFY(longHash != drift::textLayersHash(stacked));
+    layer.extrudeFade = 0.3;
+    QVERIFY(longHash != drift::textLayersHash({layer}));
+    layer.extrudeFade = 0.6;
+    layer.extrudeColorEnd = QColor(0, 255, 0, 0);
+    QVERIFY(longHash != drift::textLayersHash({layer}));
+
+    drift::TextAnimationSet set;
+    drift::TextAnimator flick;
+    flick.props.glow = 40.0;
+    flick.props.hasGlow = true;
+    set.loop.animators = {flick};
+    const quint64 before = drift::textAnimationSetHash(set);
+    const drift::TextAnimationSet round = drift::textAnimationSetFromJson(drift::textAnimationSetToJson(set)).value();
+    QVERIFY(round.loop.animators.at(0).props.hasGlow);
+    QCOMPARE(round.loop.animators.at(0).props.glow.value, 40.0);
+    QCOMPARE(drift::textAnimationSetHash(round), before);
+    set.loop.animators[0].props.glow = 80.0;
+    QVERIFY(drift::textAnimationSetHash(set) != before);
+}
+
 void CoreTest::textPresetsAreWellFormed()
 {
-    const QList<drift::TextPreset> &presets = drift::textPresets();
+    const QList<drift::TextPreset> presets = drift::textPresets();
     QVERIFY(!presets.isEmpty());
 
     QSet<QString> ids;
@@ -2159,7 +2776,8 @@ void CoreTest::textPresetsAreWellFormed()
         QVERIFY(accent.sizeScale > 0.0);
         if (accent.rule != drift::WordAccentRule::None) {
             QVERIFY(accent.colorEnabled || accent.outlineEnabled || accent.highlight.enabled
-                    || !qFuzzyCompare(accent.sizeScale, 1.0));
+                    || !qFuzzyCompare(accent.sizeScale, 1.0)
+                    || drift::textRoleStyle(preset.style, drift::kRoleActive).underline.enabled);
         }
         if (accent.colorEnabled)
             QVERIFY(accent.color.isValid());
@@ -2247,7 +2865,7 @@ void CoreTest::shapeStyleSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-shape");
@@ -2339,6 +2957,50 @@ void CoreTest::shapeStyleSerialization()
              drift::Project::kCurrentVersion);
 }
 
+void CoreTest::projectFormat49LoadsFlat48()
+{
+    drift::Project project;
+    project.setName(QStringLiteral("Round"));
+    project.setFps(24);
+    const QByteArray saved = drift::writeProjectFile(project, {}, false);
+    QVERIFY(saved.contains("\"version\":50"));
+    QVERIFY(saved.contains("\"project\":"));
+    const auto roundTrip = drift::readProjectFile(saved);
+    QVERIFY2(roundTrip.has_value(), roundTrip ? "" : qPrintable(roundTrip.error()));
+    QCOMPARE(roundTrip->project.name(), QStringLiteral("Round"));
+    QCOMPARE(roundTrip->project.fps(), 24);
+
+    // A flat version-48 document, including an integer clipDisplay, still loads.
+    const QJsonObject flat{
+        {QStringLiteral("version"), 48},
+        {QStringLiteral("projectName"), QStringLiteral("Flat")},
+        {QStringLiteral("fps"), 24},
+        {QStringLiteral("width"), 1280},
+        {QStringLiteral("height"), 720},
+        {QStringLiteral("sampleRate"), 48000},
+        {QStringLiteral("playheadSeconds"), 1.5},
+        {QStringLiteral("tracks"),
+         QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("t1")},
+                                {QStringLiteral("type"), QStringLiteral("video")},
+                                {QStringLiteral("clipDisplay"), 1},
+                                {QStringLiteral("clips"), QJsonArray{}},
+                                {QStringLiteral("transitions"), QJsonArray{}}}}},
+        {QStringLiteral("assets"), QJsonArray{}},
+        {QStringLiteral("bookmarks"), QJsonArray{}},
+        {QStringLiteral("background"),
+         QJsonObject{{QStringLiteral("kind"), QStringLiteral("color")},
+                     {QStringLiteral("color"), QStringLiteral("#ff000000")}}},
+    };
+    const auto loaded = drift::readProjectFile(QJsonDocument(flat).toJson(QJsonDocument::Compact));
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QCOMPARE(loaded->project.name(), QStringLiteral("Flat"));
+    QCOMPARE(loaded->project.fps(), 24);
+    QCOMPARE(loaded->project.width(), 1280);
+    QCOMPARE(loaded->project.tracks().at(0).clipDisplay, drift::Track::ClipDisplay::Both);
+    QVERIFY(loaded->session);
+    QCOMPARE(loaded->session->playheadUs, drift::secondsToUs(1.5));
+}
+
 void CoreTest::sourceLabAnnotationsRoundTrip()
 {
     drift::Project project;
@@ -2357,7 +3019,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 35);
+    QCOMPARE(drift::Project::kCurrentVersion, 50);
 
     const auto loadedParsed = drift::Project::fromJson(json);
     QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
@@ -2385,7 +3047,7 @@ void CoreTest::maskFramePatchesRoundTripAndLookUpByMediaTime()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-cutout");
     clip.type = drift::ClipType::Adjustment;
@@ -2428,7 +3090,7 @@ void CoreTest::maskFaceSlotRoundTrip()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip generated;
     generated.id = QStringLiteral("mask-face");
@@ -2471,7 +3133,7 @@ void CoreTest::projectWithoutMaskPatchesLoadsEmpty()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-plain");
     clip.type = drift::ClipType::Adjustment;
@@ -2504,7 +3166,7 @@ void CoreTest::maskingTrackingFieldsRoundTrip()
     project.addAsset(asset);
 
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-mask");
     clip.timelineDuration = drift::secondsToUs(4.0);
@@ -2525,7 +3187,7 @@ void CoreTest::maskingTrackingFieldsRoundTrip()
     tracker.points.append(point);
     tracker.planarRegion = {QPointF(0.1, 0.1), QPointF(0.9, 0.1), QPointF(0.9, 0.9), QPointF(0.1, 0.9)};
     tracker.homographies.insert(drift::secondsToUs(2), std::array<double, 9>{1, 0, 0.1, 0, 1, 0.2, 0, 0, 1});
-    tracker.targets.append(drift::TrackerTarget{QStringLiteral("adj-1"), drift::TrackerTarget::Mode::FollowClip});
+    tracker.targets.append(drift::TrackerTarget{QStringLiteral("adj-1"), drift::TrackerTarget::Mode::FollowClip, false, false, {}, 0, drift::TrackerTarget::Via::Clip, 1.0, {}});
     clip.motionTrackers.append(tracker);
     project.tracks()[0].clips.append(clip);
 
@@ -2574,6 +3236,51 @@ void CoreTest::maskingTrackingFieldsRoundTrip()
     QCOMPARE(backTracker.targets.size(), 1);
     QCOMPARE(backTracker.targets.at(0).clipId, QStringLiteral("adj-1"));
     QCOMPARE(backTracker.targets.at(0).mode, drift::TrackerTarget::Mode::FollowClip);
+}
+
+void CoreTest::motionTrackerJsonUnchanged()
+{
+    drift::MotionTracker tracker;
+    tracker.id = QStringLiteral("t1");
+    tracker.name = QStringLiteral("T");
+    tracker.kind = drift::MotionTracker::Kind::Planar;
+    tracker.solve = drift::MotionTracker::Solve::Perspective;
+    tracker.referenceUs = 1000;
+    tracker.minConfidence = 0.5;
+    drift::TrackPoint point;
+    point.patternSize = QSizeF(0.1, 0.2);
+    point.searchSize = QSizeF(0.3, 0.4);
+    point.samples.insert(0, drift::TrackSample{QPointF(0.5, 0.25), 0.5f, false});
+    point.samples.insert(1000, drift::TrackSample{QPointF(0.75, 0.5), 1.0f, true});
+    tracker.points.append(point);
+    tracker.planarRegion = {QPointF(0, 0), QPointF(1, 0)};
+    tracker.homographies.insert(1000, std::array<double, 9>{1, 0, 0, 0, 1, 0, 0, 0, 1});
+    drift::TrackerTarget target;
+    target.clipId = QStringLiteral("c");
+    target.mode = drift::TrackerTarget::Mode::Stabilize;
+    target.centerOnTrack = true;
+    target.hasRest = true;
+    target.restRect = QRectF(0.1, 0.2, 0.3, 0.4);
+    target.restRotation = 15;
+    target.via = drift::TrackerTarget::Via::Camera;
+    target.zoom = 2.0;
+    target.restCamera = {1, 2, 3};
+    tracker.targets.append(target);
+    tracker.targets.append(drift::TrackerTarget{QStringLiteral("m"), drift::TrackerTarget::Mode::Mask, false, false, {}, 0, drift::TrackerTarget::Via::Clip, 1.0, {}});
+
+    QCOMPARE(QJsonDocument(drift::toJson(tracker)).toJson(QJsonDocument::Compact),
+             QByteArray(R"({"homographies":[[1000,1,0,0,0,1,0,0,0,1]],"id":"t1","kind":"planar","minConfidence":0.5,)"
+                        R"("name":"T","points":[{"pattern":[0.1,0.2],"samples":[[0,0.5,0.25,0.5,0],[1000,0.75,0.5,1,1]],)"
+                        R"("search":[0.3,0.4]}],"referenceUs":1000,"region":[[0,0],[1,0]],"solve":"perspective",)"
+                        R"("targets":[{"anchor":"center","clipId":"c","mode":"stabilize","rest":[0.1,0.2,0.3,0.4,15],)"
+                        R"("restCamera":[1,2,3],"via":"camera","zoom":2},{"anchor":"offset","clipId":"m","mode":"mask"}]})"));
+    const drift::MotionTracker back = drift::motionTrackerFromJson(drift::toJson(tracker)).value();
+    QCOMPARE(drift::toJson(back), drift::toJson(tracker));
+    QCOMPARE(back.targets.at(0).via, drift::TrackerTarget::Via::Camera);
+    QCOMPARE(back.points.at(0).samples.value(1000).userKey, true);
+    QCOMPARE(drift::trackerTargetModeFromString(QStringLiteral("nonsense")), drift::TrackerTarget::Mode::Mask);
+    QCOMPARE(drift::motionTrackerSolveToString(drift::MotionTracker::Solve::TranslateRotateScale),
+             QStringLiteral("translateRotateScale"));
 }
 
 void CoreTest::assetWithoutSourceLabKeysLoadsEmpty()
@@ -2712,11 +3419,67 @@ void CoreTest::legacyShapeStyleLoadsWithDefaults()
     QVERIFY(!hollow.layers[1].enabled);
 }
 
+// Slices S1-S4 take the pre-v48 shapes to the current one, and leave the current one alone.
+void CoreTest::shapeStyleJsonSlices()
+{
+    const auto compact = [](const QJsonValue &value) {
+        return value.isArray() ? QJsonDocument(value.toArray()).toJson(QJsonDocument::Compact)
+                               : QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact);
+    };
+    const QJsonObject legacy{
+        {QStringLiteral("kind"), QStringLiteral("circle")},
+        {QStringLiteral("fill"), QStringLiteral("#ff102030")},
+        {QStringLiteral("strokeWidth"), 6.0},
+        {QStringLiteral("contours"),
+         QJsonArray{QJsonObject{
+             {QStringLiteral("closed"), true},
+             {QStringLiteral("vertices"),
+              QJsonArray{QJsonObject{{QStringLiteral("x"), 0.0}, {QStringLiteral("y"), 0.0}, {QStringLiteral("smooth"), true}},
+                         QJsonObject{{QStringLiteral("x"), 1.0},
+                                     {QStringLiteral("y"), 0.0},
+                                     {QStringLiteral("smooth"), true},
+                                     {QStringLiteral("mode"), QStringLiteral("aligned")}},
+                         QJsonObject{{QStringLiteral("x"), 1.0}, {QStringLiteral("y"), 1.0}, {QStringLiteral("smooth"), false}}}}}}},
+        {QStringLiteral("keyframes"),
+         QJsonObject{{QStringLiteral("cornerRadius"), drift::keyframesToJson({})},
+                     {QStringLiteral("layer.nope.width"), drift::keyframesToJson({})},
+                     {QStringLiteral("bogus"), drift::keyframesToJson({})}}},
+    };
+    drift::json::Generic slice = drift::json::toGeneric(legacy);
+    drift::migrateShapeStyleJson(slice);
+    const QJsonObject migrated = drift::json::toQJson(slice).toObject();
+    QCOMPARE(migrated.value(QStringLiteral("kind")).toString(), QStringLiteral("ellipse"));
+    for (const char *key : {"fill", "fillSecondary", "fillKind", "stroke", "strokeWidth", "strokeStyle", "gradientAngle"})
+        QVERIFY2(!migrated.contains(QLatin1String(key)), key);
+    const QJsonArray layers = migrated.value(QStringLiteral("layers")).toArray();
+    QCOMPARE(layers.size(), 2);
+    QCOMPARE(layers.at(1).toObject().value(QStringLiteral("width")).toDouble(), 6.0);
+    const QJsonArray vertices =
+        migrated.value(QStringLiteral("contours")).toArray().at(0).toObject().value(QStringLiteral("vertices")).toArray();
+    QCOMPARE(compact(vertices),
+             QByteArray(R"([{"mode":"mirrored","x":0,"y":0},{"mode":"aligned","x":1,"y":0},{"x":1,"y":1}])"));
+    QVERIFY(migrated.value(QStringLiteral("keyframes")).toObject().contains(QStringLiteral("cornerRadius")));
+    QCOMPARE(migrated.value(QStringLiteral("keyframes")).toObject().size(), 1);
+
+    const QByteArray once = drift::json::writeGeneric(slice);
+    drift::migrateShapeStyleJson(slice);
+    QCOMPARE(drift::json::writeGeneric(slice), once);
+
+    // The wrapper reads the same thing, and what it writes is read back unchanged.
+    const drift::ShapeStyle loaded = drift::shapeStyleFromJson(legacy).value();
+    QCOMPARE(loaded.kind, drift::ShapeKind::Ellipse);
+    QCOMPARE(loaded.contours.at(0).vertices.at(0).mode, drift::TangentMode::Mirrored);
+    QCOMPARE(loaded.contours.at(0).vertices.at(1).mode, drift::TangentMode::Aligned);
+    QCOMPARE(loaded.contours.at(0).vertices.at(2).mode, drift::TangentMode::Corner);
+    QCOMPARE(loaded.keyframes.size(), 1);
+    QCOMPARE(drift::shapeStyleFromJson(drift::shapeStyleToJson(loaded)).value().contours, loaded.contours);
+}
+
 void CoreTest::vectorSourceSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-vector");
@@ -2790,18 +3553,67 @@ void CoreTest::vectorSourceSerialization()
     drift::VectorSource file;
     file.kind = drift::VectorKind::Svg;
     file.path = QStringLiteral("/media/icon.svg");
-    const drift::VectorSource fileLoaded = drift::VectorSource::fromJson(file.toJson());
+    const drift::VectorSource fileLoaded = drift::VectorSource::fromJson(file.toJson()).value();
     QCOMPARE(fileLoaded.kind, drift::VectorKind::Svg);
     QCOMPARE(fileLoaded.path, file.path);
     QVERIFY(!fileLoaded.isInline());
     QVERIFY(!fileLoaded.isEmpty());
     QVERIFY(drift::VectorSource().isEmpty());
-    QCOMPARE(drift::VectorSource::fromJson(QJsonObject()).loop, drift::VectorLoop::Hold);
+    QCOMPARE(drift::VectorSource::fromJson(QJsonObject()).value().loop, drift::VectorLoop::Hold);
 
     QCOMPARE(drift::clipTypeFromString(QStringLiteral("vector")), drift::ClipType::Vector);
     QCOMPARE(drift::clipTypeToString(drift::ClipType::Vector), QStringLiteral("vector"));
     QCOMPARE(drift::mediaKindFromString(QStringLiteral("vector")), drift::MediaKind::Vector);
     QCOMPARE(drift::mediaKindToString(drift::MediaKind::Vector), QStringLiteral("vector"));
+}
+
+void CoreTest::vectorSourceJsonUnchanged()
+{
+    drift::VectorSource source;
+    source.kind = drift::VectorKind::Svg;
+    source.source = QStringLiteral("<svg/>");
+    source.hash = QStringLiteral("h");
+    source.width = 10;
+    source.height = 20;
+    source.title = QStringLiteral("t");
+    source.fit = drift::VectorFit::Cover;
+    source.loop = drift::VectorLoop::PingPong;
+    source.startOffsetUs = 5;
+    source.slotValues.insert(QStringLiteral("c"), drift::VectorSlotValue::fromColor(QColor(255, 0, 0, 128)));
+    source.slotValues.insert(QStringLiteral("n"), drift::VectorSlotValue::fromScalar(1.5));
+    source.slotValues.insert(QStringLiteral("p"), drift::VectorSlotValue::fromVec2(QPointF(1, 2.5)));
+    source.slotValues.insert(QStringLiteral("t"), drift::VectorSlotValue::fromText(QStringLiteral("hi")));
+    source.slotValues.insert(QStringLiteral("i"), drift::VectorSlotValue::fromImage(QStringLiteral("/x.png")));
+    QCOMPARE(QJsonDocument(source.toJson()).toJson(QJsonDocument::Compact),
+             QByteArray(R"({"durationUs":0,"fit":"cover","fps":0,"hash":"h","height":20,"kind":"svg","loop":"pingpong",)"
+                        R"("path":"","slots":{"c":{"type":"color","value":"#80ff0000"},)"
+                        R"("i":{"type":"image","value":"/x.png"},"n":{"type":"scalar","value":1.5},)"
+                        R"("p":{"type":"vec2","value":[1,2.5]},"t":{"type":"text","value":"hi"}},)"
+                        R"("source":"<svg/>","startOffsetUs":5,"title":"t","width":10})"));
+    const drift::VectorSource back = drift::VectorSource::fromJson(source.toJson()).value();
+    QCOMPARE(back.fit, drift::VectorFit::Cover);
+    QCOMPARE(back.loop, drift::VectorLoop::PingPong);
+    QCOMPARE(back.slotValues, source.slotValues);
+
+    // A slot whose value does not fit its type is an error in the strict reader.
+    const auto mismatched = drift::json::read<drift::VectorSlotValue>(R"({"type":"color","value":3})");
+    QVERIFY(!mismatched.has_value());
+    QCOMPARE(drift::vectorLoopFromString(QStringLiteral("nonsense")), drift::VectorLoop::Hold);
+    QCOMPARE(drift::vectorLoopToString(drift::VectorLoop::PingPong), QStringLiteral("pingpong"));
+
+    // E1: a track-wide interpolation inside a source's keyframes is rewritten by the slice.
+    drift::json::Generic slice = drift::json::toGeneric(QJsonObject{
+        {QStringLiteral("keyframes"),
+         QJsonObject{{QStringLiteral("svg.opacity"),
+                      QJsonObject{{QStringLiteral("interpolation"), QStringLiteral("hold")},
+                                  {QStringLiteral("keyframes"),
+                                   QJsonArray{QJsonObject{{QStringLiteral("timeUs"), 0}, {QStringLiteral("value"), 0.0}},
+                                              QJsonObject{{QStringLiteral("timeUs"), 100}, {QStringLiteral("value"), 1.0}}}}}}}}});
+    drift::migrateVectorJson(slice);
+    QVERIFY(!drift::json::writeGeneric(slice).contains("interpolation"));
+    const QByteArray once = drift::json::writeGeneric(slice);
+    drift::migrateVectorJson(slice);
+    QCOMPARE(drift::json::writeGeneric(slice), once);
 }
 
 void CoreTest::textStyleKeyframesSerialization()
@@ -2836,7 +3648,7 @@ void CoreTest::textStyleKeyframesSerialization()
     // Through the whole project file.
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("t");
     clip.type = drift::ClipType::Text;
@@ -2860,14 +3672,14 @@ void CoreTest::textStyleKeyframesSerialization()
     fill->paint.gradient.stops = {{0.0, QColor(255, 0, 0)}, {1.0, QColor(1, 2, 3, 4)}};
     fill->paint.gradient.angle = 33.0;
     look.pathBend = -40.0;
-    const drift::TextStyle lookBack = drift::textStyleFromJson(drift::textStyleToJson(look));
+    const drift::TextStyle lookBack = drift::textStyleFromJson(drift::textStyleToJson(look)).value();
     const drift::TextShadingLayer *fillBack = drift::firstTextLayerOfKind(lookBack.layers, drift::TextLayerKind::Fill, false);
     QVERIFY(fillBack);
     QCOMPARE(fillBack->paint.kind, drift::TextPaintKind::Gradient);
     QCOMPARE(fillBack->paint.gradient.stops.last().color, QColor(1, 2, 3, 4));
     QCOMPARE(fillBack->paint.gradient.angle, 33.0);
     QCOMPARE(lookBack.pathBend, -40.0);
-    const drift::TextStyle bare = drift::textStyleFromJson(QJsonObject{{QStringLiteral("pixelSize"), 12}});
+    const drift::TextStyle bare = drift::textStyleFromJson(QJsonObject{{QStringLiteral("pixelSize"), 12}}).value();
     QCOMPARE(drift::firstTextLayerOfKind(bare.layers, drift::TextLayerKind::Fill, true)->paint.kind, drift::TextPaintKind::Solid);
     QCOMPARE(bare.pathBend, 0.0);
 
@@ -3266,15 +4078,15 @@ void CoreTest::vectorClipIsSyntheticOnGraphicTracks()
 
 void CoreTest::proceduralSourceSerializationAndSplit()
 {
-    drift::Track shapeTrack{.type = drift::TrackType::Shape};
+    drift::Track shapeTrack{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(shapeTrack.allowsClipType(drift::ClipType::Procedural));
-    QVERIFY(!drift::Track{.type = drift::TrackType::Video}.allowsClipType(drift::ClipType::Procedural));
+    QVERIFY(!(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}).allowsClipType(drift::ClipType::Procedural));
     QCOMPARE(drift::clipTypeFromString(drift::clipTypeToString(drift::ClipType::Procedural)),
              drift::ClipType::Procedural);
 
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-proc");
     clip.type = drift::ClipType::Procedural;
@@ -3321,11 +4133,59 @@ void CoreTest::proceduralSourceSerializationAndSplit()
     QCOMPARE(tailTrack.evaluateAt(drift::secondsToUs(2.0)), 4.0);
 }
 
+void CoreTest::proceduralAndPdfJsonUnchanged()
+{
+    const auto compact = [](const QJsonObject &object) { return QJsonDocument(object).toJson(QJsonDocument::Compact); };
+
+    drift::ProceduralSource procedural;
+    procedural.packageId = QStringLiteral("p");
+    procedural.seed = 7;
+    procedural.parameters.insert(QStringLiteral("a"), 1);
+    procedural.parameters.insert(QStringLiteral("b"), QStringLiteral("x"));
+    procedural.paramKeyframes[QStringLiteral("a")].setKeyframe(0, 1.0);
+    procedural.paramKeyframes[QStringLiteral("empty")];
+    QCOMPARE(compact(procedural.toJson()),
+             QByteArray(R"({"packageId":"p","paramKeyframes":{"a":{"keyframes":[{"timeUs":0,"value":1}]}},)"
+                        R"("parameters":{"a":1,"b":"x"},"seed":7})"));
+    const drift::ProceduralSource procBack = drift::ProceduralSource::fromJson(procedural.toJson()).value();
+    QCOMPARE(procBack.packageId, QStringLiteral("p"));
+    QCOMPARE(procBack.seed, 7);
+    QCOMPARE(procBack.parameters.value(QStringLiteral("b")).toString(), QStringLiteral("x"));
+    QCOMPARE(procBack.paramKeyframes.size(), 1);
+
+    drift::PdfSource pdf;
+    pdf.path = QStringLiteral("/a.pdf");
+    pdf.pageCount = 2;
+    pdf.pageSizes = {QSizeF(612, 792), QSizeF(595.5, 842)};
+    pdf.layout = drift::PdfLayout::Grid;
+    pdf.gridColumns = 3;
+    pdf.gap = 8.0;
+    pdf.scrollX = 0.5;
+    pdf.zoom = 1.25;
+    pdf.keyframes[QStringLiteral("zoom")].setKeyframe(0, 1.0);
+    pdf.keyframes[QStringLiteral("zoom")].setKeyframe(1000000, 2.0);
+    QCOMPARE(compact(pdf.toJson()),
+             QByteArray(R"({"firstPage":1,"gap":8,"gridColumns":3,"keyframes":{"zoom":{"keyframes":)"
+                        R"([{"timeUs":0,"value":1},{"timeUs":1000000,"value":2}]}},"lastPage":0,"layout":"grid",)"
+                        R"("pageCount":2,"pageSizes":[[612,792],[595.5,842]],"path":"/a.pdf","scrollX":0.5,)"
+                        R"("scrollY":0,"zoom":1.25})"));
+    const drift::PdfSource pdfBack = drift::PdfSource::fromJson(pdf.toJson()).value();
+    QCOMPARE(pdfBack.layout, drift::PdfLayout::Grid);
+    QCOMPARE(pdfBack.pageSizes, pdf.pageSizes);
+    QCOMPARE(pdfBack.keyframes.value(QStringLiteral("zoom")).keyframes().size(), 2);
+    // Values are clamped as they are read, as they always were.
+    QJsonObject wild = pdf.toJson();
+    wild.insert(QStringLiteral("zoom"), 1000.0);
+    wild.insert(QStringLiteral("gridColumns"), 0);
+    QCOMPARE(drift::PdfSource::fromJson(wild).value().zoom, 64.0);
+    QCOMPARE(drift::PdfSource::fromJson(wild).value().gridColumns, 1);
+}
+
 void CoreTest::model3dSourceSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-model");
@@ -3408,7 +4268,7 @@ void CoreTest::model3dSourceSerialization()
     QVERIFY(!c.model3d.legacyPose.present);
     QVERIFY(c.model3d.isAnimated());
 
-    QCOMPARE(drift::Model3dSource::fromJson(QJsonObject()).loop, drift::VectorLoop::Loop);
+    QCOMPARE(drift::Model3dSource::fromJson(QJsonObject()).value().loop, drift::VectorLoop::Loop);
     QVERIFY(drift::Model3dSource().isEmpty());
     QVERIFY(!drift::Model3dSource().hasAabb());
     QCOMPARE(drift::Model3dSource().animationDurationUs(), 0);
@@ -3419,15 +4279,57 @@ void CoreTest::model3dSourceSerialization()
     QCOMPARE(drift::mediaKindToString(drift::MediaKind::Model3d), QStringLiteral("model3d"));
 
     QCOMPARE(drift::trackTypeForClipType(drift::ClipType::Model3d), drift::TrackType::Shape);
-    drift::Track shapeTrack{.type = drift::TrackType::Shape};
+    drift::Track shapeTrack{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(shapeTrack.allowsClipType(drift::ClipType::Model3d));
-    drift::Track videoTrack{.type = drift::TrackType::Video};
+    drift::Track videoTrack{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(!videoTrack.allowsClipType(drift::ClipType::Model3d));
     drift::Clip synthetic;
     synthetic.type = drift::ClipType::Model3d;
     synthetic.timelineDuration = drift::secondsToUs(12.0);
     synthetic.srcOut = drift::secondsToUs(12.0);
     QCOMPARE(drift::sourceDurationForClip(project, synthetic), drift::imageClipDurationUs());
+}
+
+void CoreTest::model3dJsonUnchanged()
+{
+    drift::Model3dSource m;
+    m.path = QStringLiteral("/m.glb");
+    m.animations = {{QStringLiteral("walk"), 2000000}};
+    m.aabbMin = QVector3D(-0.5f, 0.0f, 0.25f);
+    m.aabbMax = QVector3D(0.5f, 1.0f, 0.75f);
+    m.loop = drift::VectorLoop::PingPong;
+    m.startOffsetUs = 7;
+    m.lights[1].enabled = true;
+    m.lights[1].color = QColor(QStringLiteral("#102030"));
+    m.modelScale = 2.0;
+    const QJsonObject json = m.toJson();
+    QStringList expected{QStringLiteral("aabbMax"), QStringLiteral("aabbMin"), QStringLiteral("ambient"),
+                         QStringLiteral("animation"), QStringLiteral("animations"), QStringLiteral("loop"),
+                         QStringLiteral("modelScale"), QStringLiteral("modelScaleZ"), QStringLiteral("path"),
+                         QStringLiteral("startOffsetUs")};
+    for (int n = 1; n <= drift::kModelLightCount; ++n) {
+        for (const char *name : {"aimX", "aimY", "color", "cone", "enabled", "intensity", "radius", "x", "y", "z"})
+            expected.append(QStringLiteral("light%1_%2").arg(n).arg(QLatin1String(name)));
+    }
+    expected.sort();
+    QCOMPARE(json.keys(), expected);
+    QCOMPARE(QJsonDocument(json.value(QStringLiteral("aabbMin")).toArray()).toJson(QJsonDocument::Compact),
+             QByteArray("[-0.5,0,0.25]"));
+    QCOMPARE(QJsonDocument(json.value(QStringLiteral("animations")).toArray()).toJson(QJsonDocument::Compact),
+             QByteArray(R"([{"durationUs":2000000,"name":"walk"}])"));
+    QCOMPARE(json.value(QStringLiteral("loop")).toString(), QStringLiteral("pingpong"));
+    QCOMPARE(json.value(QStringLiteral("light2_color")).toString(), QStringLiteral("#102030"));
+    QCOMPARE(json.value(QStringLiteral("light1_color")).toString(), QStringLiteral("#fff1e0"));
+    QVERIFY(json.value(QStringLiteral("light2_enabled")).toBool());
+    QCOMPARE(json.value(QStringLiteral("light1_x")).toDouble(), 1.6);
+    QCOMPARE(json.value(QStringLiteral("modelScale")).toDouble(), 2.0);
+    QVERIFY(!json.contains(QStringLiteral("keyframes")));
+
+    m.keyframes[QStringLiteral("ambient")].setKeyframe(0, 0.5);
+    const drift::Model3dSource back = drift::Model3dSource::fromJson(m.toJson()).value();
+    QCOMPARE(back.toJson(), m.toJson());
+    QCOMPARE(back.keyframes.size(), 1);
+    QCOMPARE(back.lights[1].color, QColor(QStringLiteral("#102030")));
 }
 
 void CoreTest::model3dScalarClampsAndResolves()
@@ -3514,7 +4416,7 @@ void CoreTest::model3dPoseMigratesToTransform()
     drift::Project legacy;
     legacy.setResolution(1920, 1080);
     legacy.tracks().clear();
-    legacy.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    legacy.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("m");
     clip.type = drift::ClipType::Model3d;
@@ -3590,7 +4492,7 @@ void CoreTest::model3dKeyLightKeysMigrate()
         {QStringLiteral("lightIntensity"), 1.0},
         {QStringLiteral("keyframes"), QJsonObject{{QStringLiteral("lightYaw"), drift::keyframesToJson(sweep)},
                                                   {QStringLiteral("lightIntensity"), drift::keyframesToJson(fade)}}},
-    });
+    }).value();
     QVERIFY(m.lights[0].enabled);
     QVERIFY(!m.keyframes.contains(QStringLiteral("lightYaw")));
     QVERIFY(!m.keyframes.contains(QStringLiteral("lightIntensity")));
@@ -3610,7 +4512,52 @@ void CoreTest::model3dKeyLightKeysMigrate()
     QJsonObject current = m.toJson();
     QVERIFY(current.contains(QStringLiteral("light1_enabled")));
     current.insert(QStringLiteral("lightYaw"), 90.0);
-    QCOMPARE(drift::Model3dSource::fromJson(current).lights[0].x, m.lights[0].x);
+    QCOMPARE(drift::Model3dSource::fromJson(current).value().lights[0].x, m.lights[0].x);
+}
+
+// S5, S6 and S7 over a model object, each idempotent.
+void CoreTest::model3dJsonSlices()
+{
+    drift::KeyframeTrack<double> spin;
+    spin.setKeyframe(0, 0.0);
+    spin.setKeyframe(drift::secondsToUs(1.0), 90.0);
+    drift::json::Generic doc = drift::json::toGeneric(QJsonObject{
+        {QStringLiteral("path"), QStringLiteral("/old.glb")},
+        {QStringLiteral("scale"), 0.3},
+        {QStringLiteral("rotY"), 45.0},
+        {QStringLiteral("lightYaw"), 0.0},
+        {QStringLiteral("keyframes"), QJsonObject{{QStringLiteral("rotX"), drift::keyframesToJson(spin)}}},
+    });
+
+    const drift::Model3dSource::LegacyPose pose = drift::takeModel3dLegacyPoseJson(doc);
+    QVERIFY(pose.present);
+    QCOMPARE(pose.scale, 0.3);
+    QCOMPARE(pose.rotY, 45.0);
+    QCOMPARE(pose.keyframes.value(QStringLiteral("rotX")).keyframes().size(), 2);
+    QJsonObject taken = drift::json::toQJson(doc).toObject();
+    QVERIFY(!taken.contains(QStringLiteral("scale")));
+    QVERIFY(!taken.contains(QStringLiteral("rotY")));
+    QVERIFY(!taken.value(QStringLiteral("keyframes")).toObject().contains(QStringLiteral("rotX")));
+    QVERIFY(!drift::takeModel3dLegacyPoseJson(doc).present);
+
+    drift::migrateModel3dJson(doc);
+    const QJsonObject migrated = drift::json::toQJson(doc).toObject();
+    QCOMPARE(migrated.value(QStringLiteral("loop")).toString(), QStringLiteral("hold"));
+    QVERIFY(!migrated.contains(QStringLiteral("lightYaw")));
+    QVERIFY(migrated.value(QStringLiteral("light1_enabled")).toBool());
+    QVERIFY(!migrated.value(QStringLiteral("light2_enabled")).toBool());
+    const QByteArray once = drift::json::writeGeneric(doc);
+    drift::migrateModel3dJson(doc);
+    QCOMPARE(drift::json::writeGeneric(doc), once);
+    QVERIFY(drift::json::readGeneric<drift::Model3dSource>(doc).has_value());
+
+    // A model written by this version keeps its own loop mode, and an empty object stays empty.
+    drift::json::Generic current = drift::json::toGeneric(drift::Model3dSource{}.toJson());
+    drift::migrateModel3dJson(current);
+    QCOMPARE(drift::json::toQJson(current).toObject().value(QStringLiteral("loop")).toString(), QStringLiteral("loop"));
+    drift::json::Generic empty = drift::json::toGeneric(QJsonObject());
+    drift::migrateModel3dJson(empty);
+    QVERIFY(drift::json::toQJson(empty).toObject().isEmpty());
 }
 
 void CoreTest::foldVectorTimeTable_data()
@@ -3741,7 +4688,7 @@ void CoreTest::shapePathStyleJsonRoundTrip()
     style.pathKeys.insert(0, style.contours);
     style.pathKeys.insert(drift::kUsPerSecond, moved);
 
-    const drift::ShapeStyle loaded = drift::shapeStyleFromJson(drift::shapeStyleToJson(style));
+    const drift::ShapeStyle loaded = drift::shapeStyleFromJson(drift::shapeStyleToJson(style)).value();
     QCOMPARE(loaded.kind, drift::ShapeKind::Path);
     QCOMPARE(loaded.fillRule, Qt::OddEvenFill);
     QCOMPARE(loaded.layers[1].cap, drift::StrokeCap::Square);
@@ -3755,8 +4702,41 @@ void CoreTest::shapePathStyleJsonRoundTrip()
     QVERIFY(!plain.contains(QStringLiteral("fillRule")));
     QCOMPARE(drift::shapeKindFromString(QStringLiteral("path")), drift::ShapeKind::Path);
     QCOMPARE(drift::shapeKindToString(drift::ShapeKind::XMark), QStringLiteral("x-mark"));
-    QVERIFY(drift::shapeStyleFromJson(drift::shapeStyleToJson(*&drift::shapeCatalogEntry(QStringLiteral("pie"))->style))
+    QVERIFY(drift::shapeStyleFromJson(drift::shapeStyleToJson(*&drift::shapeCatalogEntry(QStringLiteral("pie"))->style)).value()
                 .sweep == 270.0);
+}
+
+// Contours are written through Glaze; the output still carries the legacy `smooth` beside `mode`
+// (the v48 switch-over stops writing it), and reads back through the S2 slice.
+void CoreTest::shapeContourJsonUnchanged()
+{
+    const auto compact = [](const QJsonValue &value) {
+        return QJsonDocument(value.toArray()).toJson(QJsonDocument::Compact);
+    };
+    drift::ShapeStyle style;
+    style.kind = drift::ShapeKind::Path;
+    style.fillRule = Qt::OddEvenFill;
+    style.contours = {drift::ShapeContour{{{QPointF(0.1, 0.2), {}, {}, drift::TangentMode::Corner},
+                                           {QPointF(0.5, 0.5), QPointF(-0.1, 0.0), QPointF(0.1, 0.0), drift::TangentMode::Mirrored},
+                                           {QPointF(0.75, 0.5), QPointF(-0.2, 0.0), QPointF(0.1, 0.0), drift::TangentMode::Aligned},
+                                           {QPointF(1.0, 1.0), {}, QPointF(0.2, 0.0), drift::TangentMode::Free}},
+                                          false}};
+    style.pathKeys.insert(5, style.contours);
+    const QJsonObject json = drift::shapeStyleToJson(style);
+    const QByteArray vertices =
+        R"([{"closed":false,"vertices":[{"x":0.1,"y":0.2},)"
+        R"({"inX":-0.1,"inY":0,"mode":"mirrored","outX":0.1,"outY":0,"x":0.5,"y":0.5},)"
+        R"({"inX":-0.2,"inY":0,"mode":"aligned","outX":0.1,"outY":0,"x":0.75,"y":0.5},)"
+        R"({"mode":"free","outX":0.2,"outY":0,"x":1,"y":1}]}])";
+    QCOMPARE(compact(json.value(QStringLiteral("contours"))), vertices);
+    QCOMPARE(json.value(QStringLiteral("fillRule")).toString(), QStringLiteral("evenodd"));
+    const QJsonObject key = json.value(QStringLiteral("pathKeys")).toArray().at(0).toObject();
+    QCOMPARE(key.value(QStringLiteral("t")).toInteger(), 5);
+    QCOMPARE(compact(key.value(QStringLiteral("contours"))), vertices);
+    const drift::ShapeStyle back = drift::shapeStyleFromJson(json).value();
+    QCOMPARE(back.contours, style.contours);
+    QCOMPARE(back.pathKeys, style.pathKeys);
+    QCOMPARE(back.fillRule, Qt::OddEvenFill);
 }
 
 void CoreTest::shapePathKeysInterpolateOrHold()
@@ -3801,7 +4781,7 @@ void CoreTest::shapeStrokeCapJson()
     layer.cap = drift::StrokeCap::Butt;
     const QJsonObject json = drift::textShadingLayerToJson(layer);
     QCOMPARE(json.value(QStringLiteral("cap")).toString(), QStringLiteral("butt"));
-    QCOMPARE(drift::textShadingLayerFromJson(json).cap, drift::StrokeCap::Butt);
+    QCOMPARE(drift::textShadingLayerFromJson(json).value().cap, drift::StrokeCap::Butt);
     QVERIFY(drift::textLayersHash({layer}) != drift::textLayersHash({drift::strokeLayer(4.0, Qt::white, QStringLiteral("stroke"))}));
 }
 
@@ -4314,7 +5294,7 @@ void CoreTest::stabilizeModeSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-stab");
@@ -4900,7 +5880,7 @@ void CoreTest::subtitleClipsMergeWithGaps()
         return clip;
     };
     auto cue = [](double s, double e, const QString &text) {
-        return drift::SubtitleCue{drift::secondsToUs(s), drift::secondsToUs(e), text};
+        return drift::SubtitleCue{drift::secondsToUs(s), drift::secondsToUs(e), text, {}, {}, {}, {}};
     };
 
     drift::Clip a = subtitleClip(QStringLiteral("a"), 10.0, 2.0, {cue(0.0, 1.0, QStringLiteral("one"))});
@@ -4955,13 +5935,13 @@ void CoreTest::subtitleClipsMergeWithGaps()
 void CoreTest::subtitlesFollowRetimedClip()
 {
     auto cue = [](double s, double e, const QString &text, const QString &source) {
-        return drift::SubtitleCue{drift::secondsToUs(s), drift::secondsToUs(e), text, source};
+        return drift::SubtitleCue{drift::secondsToUs(s), drift::secondsToUs(e), text, source, {}, {}, {}};
     };
 
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     // A 10 s clip at 2 s, with captions generated across all of it.
     drift::Clip video;
@@ -5027,7 +6007,7 @@ void CoreTest::clipLinkFieldsSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-v");
@@ -5051,7 +6031,7 @@ void CoreTest::maskAndTransitionSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clipA;
     clipA.id = QStringLiteral("clip-a");
@@ -5098,7 +6078,7 @@ void CoreTest::matteMaskSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-matte");
@@ -5188,7 +6168,7 @@ void CoreTest::faceTrackSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-face");
@@ -5237,7 +6217,7 @@ void CoreTest::emojiClipSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-emoji");
@@ -5281,7 +6261,7 @@ static drift::Project projectWithTransition(const QString &kindId,
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clipA;
     clipA.id = QStringLiteral("a");
@@ -5501,13 +6481,124 @@ void CoreTest::clipAnimationProgressWindows()
 void CoreTest::textEaseParsesCubicBezier()
 {
     using namespace drift;
-    const TextEaseSpec e = textEaseSpecFromJson(QJsonValue(QStringLiteral("cubic-bezier(0.1, -0.4, 0.6, 1.2)")));
+    const TextEaseSpec e = textEaseSpecFromJson(QJsonValue(QStringLiteral("cubic-bezier(0.1, -0.4, 0.6, 1.2)"))).value();
     QCOMPARE(e.kind, TextEaseKind::Bezier);
     QCOMPARE(e.c1, QPointF(0.1, -0.4));
     QCOMPARE(e.c2, QPointF(0.6, 1.2));
-    QCOMPARE(textEaseSpecFromJson(QJsonValue(QStringLiteral("back"))).kind, TextEaseKind::Back);
-    QCOMPARE(textEaseSpecFromJson(QJsonValue(QStringLiteral("cubic-bezier(2,0,1,1)"))).kind,
+    QCOMPARE(textEaseSpecFromJson(QJsonValue(QStringLiteral("back"))).value().kind, TextEaseKind::Back);
+    QCOMPARE(textEaseSpecFromJson(QJsonValue(QStringLiteral("cubic-bezier(2,0,1,1)"))).value().kind,
              TextEaseKind::EaseOut);
+}
+
+// Easing specs and fade shapes are written through Glaze; these are the exact bytes the
+// hand-written QJsonObject writers produced, so saved projects and preset files do not change.
+void CoreTest::easingAndFadeShapeJsonUnchanged()
+{
+    const auto compact = [](const QJsonValue &value) {
+        return value.isArray() ? QJsonDocument(value.toArray()).toJson(QJsonDocument::Compact)
+                               : QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact);
+    };
+
+    drift::EasingSpec hold;
+    hold.kind = drift::EasingSpec::Kind::Hold;
+    drift::EasingSpec elastic = drift::findBuiltinEasingPreset(QStringLiteral("elasticOut"))->spec;
+    elastic.amplitude = 1.5;
+    elastic.period = 0.4;
+    drift::EasingSpec noFn;
+    noFn.kind = drift::EasingSpec::Kind::Function;
+    drift::EasingSpec bezier;
+    bezier.kind = drift::EasingSpec::Kind::Bezier;
+    bezier.x1 = 0.25;
+    bezier.y1 = 0.1;
+    bezier.x2 = 0.25;
+    const std::pair<drift::EasingSpec, QByteArray> specs[] = {
+        {drift::EasingSpec{}, R"({"kind":"linear"})"},
+        {hold, R"({"kind":"hold"})"},
+        {bezier, R"({"kind":"bezier","x1":0.25,"x2":0.25,"y1":0.1,"y2":1})"},
+        {elastic, R"({"amplitude":1.5,"fn":"elasticOut","kind":"function","period":0.4})"},
+        {noFn, R"({"amplitude":1,"fn":"","kind":"function","period":0.3})"},
+    };
+    for (const auto &[spec, bytes] : specs) {
+        QCOMPARE(compact(spec.toJson()), bytes);
+        QVERIFY(drift::EasingSpec::fromJson(spec.toJson()).approxEquals(spec, 0.0));
+    }
+    // Missing fields keep their defaults and fields another kind uses are ignored, as before.
+    const drift::EasingSpec partial = drift::EasingSpec::fromJson(
+        QJsonObject{{QStringLiteral("kind"), QStringLiteral("bezier")}, {QStringLiteral("x1"), 0.3}});
+    QCOMPARE(partial.x1, 0.3);
+    QCOMPARE(partial.y2, 1.0);
+    const drift::EasingSpec linear = drift::EasingSpec::fromJson(
+        QJsonObject{{QStringLiteral("kind"), QStringLiteral("linear")}, {QStringLiteral("x1"), 0.3}});
+    QCOMPARE(linear.x1, 0.0);
+
+    drift::FadeShape polyline;
+    polyline.setPoints({QPointF(0.0, 0.0), QPointF(0.5, 0.8), QPointF(1.0, 1.0)});
+    QCOMPARE(compact(polyline.toJson()), QByteArray(R"([{"g":0,"t":0},{"g":0.8,"t":0.5},{"g":1,"t":1}])"));
+    QCOMPARE(compact(drift::FadeShape{}.toJson()), QByteArray("[]"));
+    drift::FadeShape handles;
+    handles.setHandles(QPointF(0.2, 0.1), QPointF(0.8, 0.9));
+    QCOMPARE(compact(handles.toJson()), QByteArray(R"({"c1":[0.2,0.1],"c2":[0.8,0.9],"points":[]})"));
+
+    QCOMPARE(drift::FadeShape::fromJson(polyline.toJson()).points(), polyline.points());
+    const drift::FadeShape readHandles = drift::FadeShape::fromJson(handles.toJson());
+    QVERIFY(readHandles.hasHandles());
+    QCOMPARE(readHandles.handle2(), QPointF(0.8, 0.9));
+    // An empty or missing shape reads as the default diagonal, as it always has.
+    QCOMPARE(drift::FadeShape::fromJson(QJsonValue()).points().size(), 2);
+    QCOMPARE(drift::FadeShape::fromJson(QJsonArray()).points().size(), 2);
+}
+
+// Keyframe tracks are written through Glaze; these are the bytes the hand-written writer produced,
+// and the legacy track-wide interpolation is rewritten into per-key tangents by its slice.
+void CoreTest::keyframeTrackJsonUnchanged()
+{
+    const auto compact = [](const QJsonObject &object) {
+        return QJsonDocument(object).toJson(QJsonDocument::Compact);
+    };
+
+    drift::KeyframeTrack<double> track;
+    track.setKeyframe(0, 0.5);
+    track.setKeyframe(2'000'000, 1.5);
+    track.setKeyframe(4'000'000, 3.0);
+    drift::Keyframe<double> shaped;
+    shaped.value = 2.0;
+    shaped.inDx = -100.0;
+    shaped.outDy = 0.25;
+    shaped.corner = true;
+    track.setKeyframe(1'000'000, shaped);
+    track.setSegmentEasing(2'000'000, drift::findBuiltinEasingPreset(QStringLiteral("bounceOut"))->spec);
+    track.setEasing(4'000'000, drift::Interpolation::Hold);
+    QCOMPARE(compact(drift::keyframesToJson(track)),
+             QByteArray(R"({"keyframes":[{"timeUs":0,"value":0.5},)"
+                        R"({"corner":true,"inDx":-100,"inDy":0,"outDx":0,"outDy":0.25,"timeUs":1000000,"value":2},)"
+                        R"({"fn":"bounceOut","fnAmp":1,"fnPeriod":0.3,"timeUs":2000000,"value":1.5},)"
+                        R"({"hold":true,"timeUs":4000000,"value":3}]})"));
+    const drift::KeyframeTrack<double> back = drift::keyframesFromJson(drift::keyframesToJson(track)).value();
+    QCOMPARE(back.keyframes(), track.keyframes());
+    QVERIFY(back.enabled());
+
+    track.setEnabled(false);
+    QVERIFY(drift::keyframesToJson(track).value(QStringLiteral("enabled")) == false);
+    QVERIFY(!drift::keyframesFromJson(drift::keyframesToJson(track)).value().enabled());
+    QCOMPARE(compact(drift::keyframesToJson({})), QByteArray(R"({"keyframes":[]})"));
+
+    // E1: a legacy track-wide "ease" becomes flat tangents at a third of each gap, and the slice
+    // leaves a v48 track alone.
+    QJsonObject legacy{{QStringLiteral("interpolation"), QStringLiteral("ease")},
+                       {QStringLiteral("keyframes"),
+                        QJsonArray{QJsonObject{{QStringLiteral("timeUs"), 0}, {QStringLiteral("value"), 0.0}},
+                                   QJsonObject{{QStringLiteral("timeUs"), 3000000}, {QStringLiteral("value"), 1.0}}}}};
+    drift::json::Generic slice = drift::json::toGeneric(legacy);
+    drift::migrateKeyframesJson(slice);
+    QVERIFY(!drift::json::toQJson(slice).toObject().contains(QStringLiteral("interpolation")));
+    const QByteArray once = drift::json::writeGeneric(slice);
+    drift::migrateKeyframesJson(slice);
+    QCOMPARE(drift::json::writeGeneric(slice), once);
+    const drift::KeyframeTrack<double> eased = drift::keyframesFromJson(legacy).value();
+    QCOMPARE(eased.keyframes().value(0).outDx, 1000000.0);
+    QCOMPARE(eased.keyframes().value(3000000).inDx, -1000000.0);
+    legacy.insert(QStringLiteral("interpolation"), QStringLiteral("hold"));
+    QVERIFY(drift::keyframesFromJson(legacy).value().keyframes().value(0).hold);
 }
 
 void CoreTest::bezierShapeRoundTrips()
@@ -5731,9 +6822,10 @@ void CoreTest::backgroundSerialization()
         const drift::Project loaded = drift::Project::fromJson(project.toJson()).value();
         QCOMPARE(loaded.background().kind, drift::BackgroundKind::Color);
         QCOMPARE(loaded.background().color, QColor(Qt::black));
+        QCOMPARE(loaded.background().blurScalePercent, 100);
     }
 
-    // Non-default (blur + color + strength) round-trips.
+    // Non-default background settings round-trip, and older projects default to 100% blur scale.
     {
         drift::Project project;
         drift::Background bg;
@@ -5741,13 +6833,33 @@ void CoreTest::backgroundSerialization()
         bg.color = QColor(QStringLiteral("#ff2563eb"));
         bg.blurStrength = 42.0;
         project.setBackground(bg);
+        QJsonObject legacyJson = project.toJson();
+        QVERIFY(!legacyJson.value(QStringLiteral("background")).toObject().contains(QStringLiteral("blurScalePercent")));
+        legacyJson.insert(QStringLiteral("version"), 46);
+        const auto legacyParsed = drift::Project::fromJson(legacyJson);
+        QVERIFY2(legacyParsed.has_value(), legacyParsed ? "" : qPrintable(legacyParsed.error()));
+        QCOMPARE(legacyParsed->background().kind, drift::BackgroundKind::Blur);
+        QCOMPARE(legacyParsed->background().blurScalePercent, 100);
+        const drift::Project legacy = *legacyParsed;
 
+        bg.blurScalePercent = 275;
+        project.setBackground(bg);
         const auto loadedParsed = drift::Project::fromJson(project.toJson());
         QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
         const drift::Project loaded = *loadedParsed;
         QCOMPARE(loaded.background().kind, drift::BackgroundKind::Blur);
         QCOMPARE(loaded.background().color, QColor(QStringLiteral("#ff2563eb")));
         QCOMPARE(loaded.background().blurStrength, 42.0);
+        QCOMPARE(loaded.background().blurScalePercent, 275);
+        QCOMPARE(drift::diffProjects(legacy, loaded).settings, QStringList{QStringLiteral("background")});
+
+        QJsonObject json = project.toJson();
+        QJsonObject background = json.value(QStringLiteral("background")).toObject();
+        for (const int scale : {75, 450}) {
+            background.insert(QStringLiteral("blurScalePercent"), scale);
+            json.insert(QStringLiteral("background"), background);
+            QCOMPARE(drift::Project::fromJson(json).value().background().blurScalePercent, qBound(100, scale, 400));
+        }
     }
 
     {
@@ -5780,11 +6892,196 @@ void CoreTest::backgroundSerialization()
     }
 }
 
+// Each legacy branch of the project core types is a slice over the generic document; they rewrite an
+// old shape into the current one, and running one again changes nothing.
+void CoreTest::projectCoreJsonSlices()
+{
+    using drift::json::Generic;
+    const auto generic = [](const QJsonObject &object) { return drift::json::toGeneric(object); };
+    const auto object = [](const Generic &doc) { return drift::json::toQJson(doc).toObject(); };
+    const auto keyAt = [](const QJsonObject &track, int index) {
+        return track.value(QStringLiteral("keyframes")).toArray().at(index).toObject();
+    };
+    const auto idempotent = [](auto slice, Generic doc) {
+        slice(doc);
+        const QByteArray once = drift::json::writeGeneric(doc);
+        slice(doc);
+        QCOMPARE(drift::json::writeGeneric(doc), once);
+    };
+
+    // C1-C4, C8, C9-C11: a constant volume, shared fade keys, a stabilize bake, a pose track.
+    const QJsonObject legacyClip{
+        {QStringLiteral("volume"), 0.5},
+        {QStringLiteral("fadeCurve"), QStringLiteral("linear")},
+        {QStringLiteral("stabilizePath"), QStringLiteral("/tmp/s.mp4")},
+        {QStringLiteral("stabilizeSmoothing"), 20},
+        {QStringLiteral("rotationX"),
+         QJsonObject{{QStringLiteral("keyframes"),
+                      QJsonArray{QJsonObject{{QStringLiteral("timeUs"), 0}, {QStringLiteral("value"), 10.0}}}}}},
+        {QStringLiteral("animIn"), QJsonObject{{QStringLiteral("kind"), QStringLiteral("none")},
+                                               {QStringLiteral("duration"), 0.25},
+                                               {QStringLiteral("ease"), QStringLiteral("linear")}}},
+    };
+    Generic clip = generic(legacyClip);
+    QString stabilizePath;
+    drift::migrateClipJson(clip, 47, 1920, 1080, &stabilizePath);
+    const QJsonObject migrated = object(clip);
+    QVERIFY(!migrated.value(QStringLiteral("id")).toString().isEmpty());
+    QCOMPARE(keyAt(migrated.value(QStringLiteral("volume")).toObject(), 0).value(QStringLiteral("value")).toDouble(), 0.5);
+    QCOMPARE(migrated.value(QStringLiteral("fadeInCurve")).toString(), QStringLiteral("linear"));
+    QCOMPARE(migrated.value(QStringLiteral("fadeOutCurve")).toString(), QStringLiteral("linear"));
+    QVERIFY(!migrated.contains(QStringLiteral("fadeCurve")) && !migrated.contains(QStringLiteral("stabilizePath")));
+    QCOMPARE(stabilizePath, QStringLiteral("/tmp/s.mp4"));
+    QCOMPARE(migrated.value(QStringLiteral("stabilizeAppliedSmoothing")).toInt(), 20);
+    QVERIFY(migrated.value(QStringLiteral("layer3d")).toBool());
+    const QJsonObject animIn = migrated.value(QStringLiteral("animIn")).toObject();
+    QVERIFY(!animIn.contains(QStringLiteral("kind")) && !animIn.contains(QStringLiteral("ease")));
+    QCOMPARE(animIn.value(QStringLiteral("durationUs")).toInteger(), 250000);
+    QCOMPARE(animIn.value(QStringLiteral("curve")).toString(), QStringLiteral("linear"));
+    QCOMPARE(migrated.value(QStringLiteral("animOut")).toObject().value(QStringLiteral("curve")).toString(),
+             QStringLiteral("equalPower"));
+    QVERIFY(drift::json::readGeneric<drift::Clip>(clip).has_value());
+    idempotent([](Generic &doc) { drift::migrateClipJson(doc, 47, 1920, 1080); }, clip);
+
+    // C5, C7: a pixel layout before v31 is renamed, and v31 and later drop the old keys.
+    const QJsonObject track{{QStringLiteral("keyframes"),
+                             QJsonArray{QJsonObject{{QStringLiteral("timeUs"), 0}, {QStringLiteral("value"), 100.0}}}}};
+    Generic pixel = generic({{QStringLiteral("id"), QStringLiteral("p")}, {QStringLiteral("x"), track}});
+    drift::migrateClipJson(pixel, 30, 1920, 1080);
+    QVERIFY(object(pixel).contains(QStringLiteral("positionX")) && !object(pixel).contains(QStringLiteral("x")));
+    Generic modern = generic({{QStringLiteral("id"), QStringLiteral("p")}, {QStringLiteral("x"), track}});
+    drift::migrateClipJson(modern, 31, 1920, 1080);
+    QVERIFY(!object(modern).contains(QStringLiteral("x")));
+    // C6: fractional layout is placed on the canvas.
+    Generic fractional = generic({{QStringLiteral("id"), QStringLiteral("f")},
+                                  {QStringLiteral("scale"), QJsonObject{{QStringLiteral("keyframes"),
+                                       QJsonArray{QJsonObject{{QStringLiteral("timeUs"), 0}, {QStringLiteral("value"), 0.5}}}}}}});
+    drift::migrateClipJson(fractional, 20, 1000, 500);
+    QCOMPARE(keyAt(object(fractional).value(QStringLiteral("scaleX")).toObject(), 0).value(QStringLiteral("value")).toDouble(), 500.0);
+
+    // R8: a v1 clip.
+    Generic v1 = generic({{QStringLiteral("kind"), QStringLiteral("audio")}, {QStringLiteral("start"), 1.5},
+                          {QStringLiteral("assetIndex"), 1}});
+    drift::migrateClipV1Json(v1, {QStringLiteral("a0"), QStringLiteral("a1")});
+    QCOMPARE(object(v1).value(QStringLiteral("assetId")).toString(), QStringLiteral("a1"));
+    QCOMPARE(object(v1).value(QStringLiteral("timelineStartUs")).toInteger(), 1500000);
+    QCOMPARE(object(v1).value(QStringLiteral("type")).toString(), QStringLiteral("audio"));
+
+    // M1-M3: a pre-v5 matte and vertices of a length nothing wrote.
+    Generic matte = generic({{QStringLiteral("shape"), QStringLiteral("matte")},
+                             {QStringLiteral("mattePath"), QStringLiteral("/m.png")},
+                             {QStringLiteral("points"), QJsonArray{QJsonArray{0.1, 0.2, 0.3}, QJsonArray{1.0}}}});
+    drift::migrateMaskJson(matte);
+    const QJsonObject mask = object(matte);
+    QCOMPARE(mask.value(QStringLiteral("shape")).toString(), QStringLiteral("media"));
+    QCOMPARE(mask.value(QStringLiteral("mediaPath")).toString(), QStringLiteral("/m.png"));
+    QCOMPARE(mask.value(QStringLiteral("w")).toDouble(), 1.0);
+    QCOMPARE(mask.value(QStringLiteral("points")).toArray().size(), 1);
+    QCOMPARE(mask.value(QStringLiteral("points")).toArray().at(0).toArray().size(), 2);
+    idempotent([](Generic &doc) { drift::migrateMaskJson(doc); }, matte);
+    QVERIFY(!drift::json::read<drift::Mask>(R"({"points":[[1,2,3]]})").has_value());
+
+    // R6, R12: a v1 asset, and an asset that never said whether it has audio.
+    Generic v1Asset = generic({{QStringLiteral("name"), QStringLiteral("a")}, {QStringLiteral("durationSeconds"), 2.5},
+                               {QStringLiteral("width"), 99}});
+    drift::migrateAssetJson(v1Asset, 1);
+    QCOMPARE(object(v1Asset).value(QStringLiteral("durationUs")).toInteger(), 2500000);
+    QVERIFY(!object(v1Asset).contains(QStringLiteral("width")));
+    QVERIFY(!object(v1Asset).value(QStringLiteral("id")).toString().isEmpty());
+    Generic silent = generic({{QStringLiteral("id"), QStringLiteral("x")}, {QStringLiteral("channels"), 2}});
+    drift::migrateAssetJson(silent, 2);
+    QVERIFY(object(silent).value(QStringLiteral("hasAudio")).toBool());
+
+    // R10, R11: the track display as a flag or a number.
+    Generic waveform = generic({{QStringLiteral("showWaveform"), true}});
+    drift::migrateTrackJson(waveform);
+    QCOMPARE(object(waveform).value(QStringLiteral("clipDisplay")).toString(), QStringLiteral("waveform"));
+    Generic number = generic({{QStringLiteral("clipDisplay"), 7}});
+    drift::migrateTrackJson(number);
+    QCOMPARE(object(number).value(QStringLiteral("clipDisplay")).toString(), QStringLiteral("waveform"));
+    idempotent([](Generic &doc) { drift::migrateTrackJson(doc); }, number);
+
+    // R7: a v1 bookmark in seconds, with a colour that is not one.
+    Generic bookmark = generic({{QStringLiteral("seconds"), 1.5}, {QStringLiteral("color"), QStringLiteral("bogus")}});
+    drift::migrateBookmarkJson(bookmark, 1);
+    QCOMPARE(object(bookmark).value(QStringLiteral("timeUs")).toInteger(), 1500000);
+    QVERIFY(!object(bookmark).contains(QStringLiteral("color")));
+}
+
+// The meta writes exactly what the hand-written QJsonObject code did.
+void CoreTest::projectCoreJsonUnchanged()
+{
+    const auto compact = [](const auto &value) { return drift::json::write(value); };
+
+    drift::Bookmark bookmark;
+    bookmark.timeUs = 5;
+    bookmark.label = QStringLiteral("x");
+    bookmark.color = QColor(QStringLiteral("#ff0000"));
+    QCOMPARE(compact(bookmark), QByteArray(R"({"color":"#ff0000","label":"x","timeUs":5})"));
+    QCOMPARE(compact(drift::BinFolder{QStringLiteral("f"), QStringLiteral("n"), QString()}),
+             QByteArray(R"({"id":"f","name":"n","parentId":""})"));
+
+    drift::ClipAnimation anim;
+    QCOMPARE(compact(anim), QByteArray(R"({"curve":"smooth","durationUs":500000})"));
+    QCOMPARE(drift::clipAnimationToJson(anim).value(QStringLiteral("kind")).toString(), QStringLiteral("none"));
+    const drift::SpeedCurve flat = drift::SpeedCurve::flat(2.0);
+    QCOMPARE(flat.toJson().size(), 2);
+    QCOMPARE(flat.toJson().at(1).toObject().value(QStringLiteral("speed")).toDouble(), 2.0);
+    QCOMPARE(drift::SpeedCurve::fromJson(flat.toJson()), flat);
+
+    drift::Effect effect;
+    effect.name = QStringLiteral("blur");
+    QCOMPARE(compact(effect), QByteArray(R"({"catalogId":"","name":"blur","parameters":{}})"));
+    effect.enabled = false;
+    effect.paramKeyframes.insert(QStringLiteral("radius"), drift::KeyframeTrack<double>{});
+    QCOMPARE(compact(effect), QByteArray(R"({"catalogId":"","enabled":false,"name":"blur","parameters":{}})"));
+
+    drift::Mask mask;
+    mask.shape = drift::MaskShape::Freeform;
+    mask.vertices = {drift::ShapeVertex{.p = QPointF(0.5, 0.25), .in = {}, .out = {}},
+                     drift::ShapeVertex{.p = QPointF(1, 1), .in = QPointF(0.1, 0), .out = QPointF(-0.1, 0),
+                                        .mode = drift::TangentMode::Mirrored}};
+    const Expected<drift::Mask> maskBack = drift::json::read<drift::Mask>(compact(mask));
+    QVERIFY(maskBack.has_value());
+    QCOMPARE(maskBack->vertices, mask.vertices);
+    QVERIFY(compact(mask).contains(R"("points":[[0.5,0.25],[1,1,0.1,0,-0.1,0,"mirrored"]])"));
+
+    drift::Transition transition;
+    transition.id = QStringLiteral("t");
+    QCOMPARE(compact(transition),
+             QByteArray(R"({"durationUs":500000,"fromClipId":"","id":"t","kind":"crossfade","parameters":{},"toClipId":""})"));
+    transition.easingCurve = drift::FadeCurve::Bezier;
+    QVERIFY(compact(transition).contains(R"("easingCurve":"bezier","easingShape":)"));
+
+    drift::Track track;
+    track.id = QStringLiteral("v1");
+    QVERIFY(compact(track).contains(R"("clipDisplay":"both")"));
+    QVERIFY(!compact(track).contains("number"));
+    const Expected<drift::Track> trackBack = drift::json::read<drift::Track>(compact(track));
+    QVERIFY(trackBack.has_value());
+    QCOMPARE(trackBack->clipDisplay, drift::Track::ClipDisplay::Both);
+
+    drift::AssetEntry entry;
+    entry.asset.id = QStringLiteral("a");
+    entry.extras.transcript = drift::json::toGeneric(QJsonObject{{QStringLiteral("engine"), QStringLiteral("w")}});
+    QVERIFY(compact(entry).contains(R"("transcript":{"engine":"w"})"));
+    const Expected<drift::AssetEntry> entryBack = drift::json::read<drift::AssetEntry>(compact(entry));
+    QVERIFY(entryBack.has_value() && entryBack->extras.transcript);
+
+    drift::SubtitleCue cue;
+    cue.text = QStringLiteral("hi");
+    drift::CueWord word;
+    word.text = QStringLiteral("hi");
+    word.confidence = 0.12345f;
+    cue.words = {word};
+    QVERIFY(compact(cue).contains(R"("confidence":0.123)"));
+}
+
 void CoreTest::fadeSerializationAndMultiplier()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("fade-clip");
@@ -5856,7 +7153,7 @@ void CoreTest::clipAnimationSerializationAndSample()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("anim-clip");
@@ -5936,7 +7233,7 @@ void CoreTest::clipAnimationUnknownKindAndParametersRoundTrip()
     // And it survives a whole-project save and load unchanged.
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("c");
     clip.type = drift::ClipType::Shape;
@@ -6059,7 +7356,7 @@ QJsonObject makeV30Project(drift::ClipType type, const drift::MediaAsset *asset,
     drift::Project project;
     project.setResolution(1920, 1080);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("c");
     clip.type = type;
@@ -6236,7 +7533,7 @@ void CoreTest::layoutV31RoundTrip()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("c");
     clip.type = drift::ClipType::Image;
@@ -6365,7 +7662,7 @@ void CoreTest::transformLayerRoundTrips()
 {
     drift::Project project;
     project.tracks().clear();
-    drift::Track layer{.type = drift::TrackType::Adjustment};
+    drift::Track layer{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     layer.id = QStringLiteral("layer");
     layer.adjustmentScope = drift::AdjustmentScope::Range;
     layer.spanEndTrackId = QStringLiteral("v2");
@@ -6381,13 +7678,13 @@ void CoreTest::transformLayerRoundTrips()
     // Its box shows the whole canvas, so a canvas resize scales it like a composite's.
     QVERIFY(drift::clipBoxIsCanvasReferenced(transform));
     project.tracks().append(layer);
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.id = QStringLiteral("v1");
-    drift::Track v2{.type = drift::TrackType::Video};
+    drift::Track v2{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v2.id = QStringLiteral("v2");
     project.tracks().append(v1);
     project.tracks().append(v2);
-    drift::Track effects{.type = drift::TrackType::Adjustment};
+    drift::Track effects{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(!effects.acceptsClip(transform));
 
     const QJsonObject json = project.toJson();
@@ -6410,7 +7707,7 @@ namespace {
 
 drift::Track namedTrack(drift::TrackType type, const QString &id)
 {
-    drift::Track track{.type = type};
+    drift::Track track{.id = {}, .type = type, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     track.id = id;
     return track;
 }
@@ -6496,15 +7793,15 @@ void CoreTest::cameraLayerRoundTripsAndNormalizes()
     QVERIFY(project.tracks().at(0).acceptsClip(camera));
     project.tracks()[0].clips.append(camera);
 
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.id = QStringLiteral("v1");
     project.tracks().append(v1);
     project.ensureTrackIds();
 
     // A camera clip belongs on a camera track and nowhere else.
-    drift::Track effects{.type = drift::TrackType::Adjustment};
+    drift::Track effects{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(!effects.acceptsClip(camera));
-    drift::Track range{.type = drift::TrackType::Adjustment};
+    drift::Track range{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     range.adjustmentScope = drift::AdjustmentScope::Range;
     QVERIFY(!range.acceptsClip(camera));
 
@@ -6556,7 +7853,7 @@ void CoreTest::cameraLayerRoundTripsAndNormalizes()
     // ...and with no camera track at all, one is made for it.
     drift::Project orphan;
     orphan.tracks().clear();
-    orphan.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    orphan.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     orphan.tracks()[0].clips.append(drift::makeCameraClip(0, drift::secondsToUs(1.0)));
     orphan.ensureTrackIds();
     drift::normalizeCameraLayers(orphan.tracks());
@@ -6646,8 +7943,8 @@ void CoreTest::trackNumbersStayPutWhenTracksAreAdded()
     QCOMPARE(tracks.at(0).number, 1);
 
     // New tracks go on top and take the next free number of their kind.
-    tracks.prepend(drift::Track{.type = drift::TrackType::Video});
-    tracks.prepend(drift::Track{.type = drift::TrackType::Audio});
+    tracks.prepend(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    tracks.prepend(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::ensureTrackIds(tracks);
     QCOMPARE(tracks.at(2).number, 1);
     QCOMPARE(tracks.at(1).number, 2);
@@ -6671,13 +7968,13 @@ void CoreTest::trackNumbersStayPutWhenTracksAreAdded()
 
     // Kinds count on their own: transform layers apart from adjustment tracks; nested lanes and
     // the camera layer show no number.
-    drift::Track adjustment{.type = drift::TrackType::Adjustment};
-    drift::Track transform{.type = drift::TrackType::Adjustment};
+    drift::Track adjustment{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
+    drift::Track transform{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     transform.adjustmentScope = drift::AdjustmentScope::Range;
-    drift::Track lane{.type = drift::TrackType::Adjustment};
+    drift::Track lane{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lane.adjustmentScope = drift::AdjustmentScope::ParentTrack;
     lane.parentTrackId = tracks.at(1).id;
-    drift::Track camera{.type = drift::TrackType::Adjustment};
+    drift::Track camera{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     camera.adjustmentScope = drift::AdjustmentScope::Camera;
     tracks.prepend(lane);
     tracks.prepend(adjustment);
@@ -6731,23 +8028,23 @@ void CoreTest::trackNumbersAreAssignedOnLoad()
 
 void CoreTest::trackDefaultLabelUsesTheNumber()
 {
-    drift::Track video{.type = drift::TrackType::Video};
+    drift::Track video{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     video.number = 3;
     QCOMPARE(drift::trackDefaultLabel(video), QStringLiteral("Video 3"));
     video.name = QStringLiteral("B-roll");
     QCOMPARE(drift::trackDefaultLabel(video), QStringLiteral("B-roll"));
-    drift::Track transform{.type = drift::TrackType::Adjustment};
+    drift::Track transform{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     transform.adjustmentScope = drift::AdjustmentScope::Range;
     transform.number = 1;
     QCOMPARE(drift::trackDefaultLabel(transform), QStringLiteral("Transform 1"));
-    drift::Track camera{.type = drift::TrackType::Adjustment};
+    drift::Track camera{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     camera.adjustmentScope = drift::AdjustmentScope::Camera;
     QCOMPARE(drift::trackDefaultLabel(camera), QStringLiteral("Camera"));
-    drift::Track shape{.type = drift::TrackType::Shape};
+    drift::Track shape{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     shape.number = 2;
     QCOMPARE(drift::trackDefaultLabel(shape), QStringLiteral("Graphic 2"));
     // A nested lane is named after what it holds, as its row in the timeline is.
-    drift::Track lane{.type = drift::TrackType::Adjustment};
+    drift::Track lane{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lane.adjustmentScope = drift::AdjustmentScope::ParentTrack;
     lane.parentTrackId = QStringLiteral("v");
     QCOMPARE(drift::trackDefaultLabel(lane), QStringLiteral("Effects"));
@@ -7012,7 +8309,7 @@ void CoreTest::retargetClipToSourceKeepsAGeometricMask()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[0].clips.append(makeAngleClip(QStringLiteral("cam1.mp4"),
                                                    drift::secondsToUs(1.0),
                                                    drift::secondsToUs(2.0), 0));
@@ -7048,7 +8345,7 @@ void CoreTest::addLinkedMaskStacksRatherThanReplacing()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[0].clips.append(makeAngleClip(QStringLiteral("cam1.mp4"),
                                                    drift::secondsToUs(1.0),
                                                    drift::secondsToUs(2.0), 0));
@@ -7091,7 +8388,7 @@ void CoreTest::laneMaskIsUnpinnedAndSurvivesTheLiftPass()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[0].clips.append(makeAngleClip(QStringLiteral("cam1.mp4"),
                                                    drift::secondsToUs(0.0),
                                                    drift::secondsToUs(4.0), 0));
@@ -7851,6 +9148,566 @@ void CoreTest::animatorCompositionOrder()
     QVERIFY(qFuzzyCompare(frame.props[1].scaleX, 1.2));
 }
 
+void CoreTest::karaokeEnvelopeCoverage()
+{
+    TextRangeSelector spoken;
+    spoken.driver = TextSelectorDriver::Karaoke;
+    spoken.domain = TextSelectorDomain::Words;
+    spoken.ease.kind = TextEaseKind::Linear;
+
+    EvalContext ctx = contextAt(0);
+    ctx.words.startUs = {0, 500'000, 1'000'000};
+    ctx.words.endUs = {500'000, 1'000'000, 1'500'000};
+    ctx.activeWordIndex = 1;
+    ctx.timelineUs = 560'000;
+    resolveActiveWord(ctx);
+    QCOMPARE(ctx.activeWordStartUs, TimeUs(500'000));
+    QCOMPARE(ctx.previousWordIndex, 0);
+    QCOMPARE(ctx.wordSwitchUs, TimeUs(500'000));
+
+    // No envelope fields: binary, exactly as before.
+    QCOMPARE(karaokeCoverage(spoken, 1, ctx), 1.0);
+    QCOMPARE(karaokeCoverage(spoken, 0, ctx), 0.0);
+
+    // A pulse: up over the attack, back down over the release, then gone.
+    spoken.attackUs = 120'000;
+    spoken.releaseUs = 120'000;
+    spoken.pulse = true;
+    const auto at = [&](TimeUs sinceStart, int word) {
+        ctx.timelineUs = 500'000 + sinceStart;
+        return karaokeCoverage(spoken, word, ctx);
+    };
+    QVERIFY(qAbs(at(0, 1)) < 1e-9);
+    QVERIFY(qAbs(at(60'000, 1) - 0.5) < 1e-9);
+    QVERIFY(qAbs(at(120'000, 1) - 1.0) < 1e-9);
+    QVERIFY(qAbs(at(180'000, 1) - 0.5) < 1e-9);
+    QVERIFY(qAbs(at(240'000, 1)) < 1e-9);
+    QCOMPARE(at(60'000, 0), 0.0);
+
+    // Without a pulse the word holds at 1 and the previous one fades out from the switch.
+    spoken.pulse = false;
+    QVERIFY(qAbs(at(60'000, 1) - 0.5) < 1e-9);
+    QVERIFY(qAbs(at(400'000, 1) - 1.0) < 1e-9);
+    QVERIFY(qAbs(at(60'000, 0) - 0.5) < 1e-9);
+    QVERIFY(qAbs(at(120'000, 0)) < 1e-9);
+
+    // Accumulate: every started word stays lit, each ramping from its own start.
+    TextRangeSelector blur = spoken;
+    blur.releaseUs = 0;
+    blur.attackUs = 100'000;
+    blur.accumulate = true;
+    ctx.timelineUs = 550'000;
+    QCOMPARE(karaokeCoverage(blur, 0, ctx), 1.0);
+    QVERIFY(qAbs(karaokeCoverage(blur, 1, ctx) - 0.5) < 1e-9);
+    QCOMPARE(karaokeCoverage(blur, 2, ctx), 0.0);
+
+    // Without word times it degrades to the binary form.
+    EvalContext bare = contextAt(0);
+    bare.activeWordIndex = 1;
+    QCOMPARE(karaokeCoverage(spoken, 1, bare), 1.0);
+    QCOMPARE(karaokeCoverage(spoken, 0, bare), 0.0);
+    QCOMPARE(karaokeCoverage(blur, 0, bare), 1.0);
+
+    const TextRangeSelector loaded = textRangeSelectorFromJson(textRangeSelectorToJson(blur)).value();
+    QCOMPARE(loaded.attackUs, blur.attackUs);
+    QCOMPARE(loaded.accumulate, true);
+    QCOMPARE(loaded.pulse, false);
+    spoken.pulse = true;
+    const TextRangeSelector pulsed = textRangeSelectorFromJson(textRangeSelectorToJson(spoken)).value();
+    QCOMPARE(pulsed.releaseUs, spoken.releaseUs);
+    QCOMPARE(pulsed.pulse, true);
+    QCOMPARE(pulsed.ease.kind, TextEaseKind::Linear);
+    // The plain selector writes none of it.
+    TextRangeSelector plain;
+    plain.driver = TextSelectorDriver::Karaoke;
+    QVERIFY(!textRangeSelectorToJson(plain).contains(QStringLiteral("attackUs")));
+    TextAnimationSet a, b;
+    a.loop.animators = {TextAnimator{.name = {}, .selectors = {spoken}, .props = {}}};
+    b.loop.animators = {TextAnimator{.name = {}, .selectors = {plain}, .props = {}}};
+    QVERIFY(textAnimationSetHash(a) != textAnimationSetHash(b));
+}
+
+void CoreTest::wordAnimationFiresInsideItsWindow()
+{
+    TextRangeSelector reveal;
+    reveal.driver = TextSelectorDriver::Stagger;
+    reveal.domain = TextSelectorDomain::Words;
+    reveal.staggerUs = 0;
+    reveal.durationUs = 200'000;
+    reveal.ease.kind = TextEaseKind::Linear;
+    TextAnimator animator;
+    animator.selectors = {reveal};
+    animator.props.scaleX = 200.0;
+    animator.props.scaleY = 200.0;
+    ResolvedSlots resolved;
+    resolved.in = {animator};
+    TextAnimationSet set;
+
+    const auto fire = [&](TimeUs t) {
+        Frame frame;
+        frame.props.resize(3);
+        EvalContext ctx = contextAt(t, 2'000'000);
+        applyWordAnimation(frame, set, resolved, charFragments(3), 1, 500'000, 1'000'000, ctx);
+        return frame;
+    };
+    // Before the word starts nothing happens, and the frame stays static.
+    Frame frame = fire(400'000);
+    QVERIFY(frame.isStatic);
+    QCOMPARE(frame.props[1].scaleX, 1.0);
+    // 100 ms into a 200 ms linear reveal: halfway from 2x back to rest, on that word alone.
+    frame = fire(600'000);
+    QVERIFY(!frame.isStatic);
+    QVERIFY(qAbs(frame.props[1].scaleX - 1.5) < 1e-6);
+    QVERIFY(frame.props[1].wordAnchor);
+    QCOMPARE(frame.props[0].scaleX, 1.0);
+    QCOMPARE(frame.props[2].scaleX, 1.0);
+    // Once settled the raster is time-independent again.
+    frame = fire(800'000);
+    QVERIFY(frame.isStatic);
+    QCOMPARE(frame.props[1].scaleX, 1.0);
+}
+
+void CoreTest::captionHighlightAndUnderlineRoundTrip()
+{
+    TextStyle style;
+    WordRoleStyle active;
+    active.highlight.enabled = true;
+    active.highlight.tweenMs = 180;
+    active.highlight.ease.kind = TextEaseKind::Back;
+    active.underline.enabled = true;
+    active.underline.sweep = true;
+    active.underline.width = 5.0;
+    active.underline.offset = 7.0;
+    active.underline.color = QColor(1, 2, 3);
+    style.roles = {WordRoleStyle{}, active};
+    const TextStyle loaded = textStyleFromJson(textStyleToJson(style)).value();
+    QCOMPARE(loaded.roles.size(), 2);
+    QVERIFY(loaded.roles.at(1) == active);
+    QCOMPARE(loaded.roles.at(1).highlight.tweenMs, 180);
+    QCOMPARE(loaded.roles.at(1).highlight.ease.kind, TextEaseKind::Back);
+    QVERIFY(loaded.roles.at(1).underline.sweep);
+
+    // A snapping pill and no underline write nothing extra.
+    WordRoleStyle plain;
+    plain.highlight.enabled = true;
+    const QJsonObject json = wordRolesToJson({plain}).at(0).toObject();
+    QVERIFY(!json.value(QStringLiteral("highlight")).toObject().contains(QStringLiteral("tweenMs")));
+    QVERIFY(!json.contains(QStringLiteral("underline")));
+}
+
+void CoreTest::textParticleAnimators()
+{
+    TextAnimator a;
+    a.props.particles.enabled = true;
+    a.props.particles.mode = TextParticleMode::Dust;
+    a.props.particles.count = 1234;
+    a.props.particles.revealAngle = 45.0;
+    a.props.particles.scatter = 0.6;
+    a.props.particles.rate = 33.0;
+    a.props.particles.speed = 410.0;
+    a.props.particles.sprite = 4;
+    a.props.particles.additive = true;
+    a.props.particles.textColor = false;
+    a.props.particles.color = QColor(12, 200, 99, 128);
+    a.props.particles.seed = 9;
+    const TextAnimator back = textAnimatorFromJson(textAnimatorToJson(a)).value();
+    QVERIFY(back.props.particles.enabled);
+    QCOMPARE(back.props.particles.mode, TextParticleMode::Dust);
+    QCOMPARE(back.props.particles.count, 1234);
+    QCOMPARE(back.props.particles.revealAngle, 45.0);
+    QCOMPARE(back.props.particles.scatter, 0.6);
+    QCOMPARE(back.props.particles.sprite, 4);
+    QVERIFY(back.props.particles.additive && !back.props.particles.textColor);
+    QCOMPARE(back.props.particles.color, QColor(12, 200, 99, 128));
+    QCOMPARE(back.props.particles.seed, 9);
+    QCOMPARE(textAnimatorToJson(back), textAnimatorToJson(a));
+    QVERIFY(!textAnimatorToJson(TextAnimator{}).value(QStringLiteral("props")).toObject().contains(QStringLiteral("particles")));
+
+    for (const char *id : {"dust-in", "disintegrate", "sparkles-active-word"}) {
+        const std::optional<TextAnimationPreset> preset = TextAnimationPresetCatalog::instance().presetForId(QLatin1String(id));
+        QVERIFY2(preset.has_value(), id);
+        const TextAnimSlotKind kind = preset->slotKinds.first();
+        const ResolvedPresetSlot slot = resolvePresetSlot(*preset, {}, kind);
+        QVERIFY2(slot.valid && !slot.animators.isEmpty(), id);
+        QVERIFY2(slot.animators.first().props.particles.enabled, id);
+    }
+    const auto particlesOf = [](const char *id, TextAnimSlotKind kind) {
+        return resolvePresetSlot(*TextAnimationPresetCatalog::instance().presetForId(QLatin1String(id)), {}, kind)
+            .animators.first().props.particles;
+    };
+    QCOMPARE(particlesOf("dust-in", TextAnimSlotKind::In).mode, TextParticleMode::Dust);
+    QCOMPARE(particlesOf("disintegrate", TextAnimSlotKind::Out).mode, TextParticleMode::Disintegrate);
+    QCOMPARE(particlesOf("sparkles-active-word", TextAnimSlotKind::Loop).mode, TextParticleMode::Sparkle);
+    QCOMPARE(particlesOf("disintegrate", TextAnimSlotKind::Out).count, 6000);
+
+    TextAnimationSet set;
+    set.loop.animators = {a};
+    TextAnimator changed = a;
+    changed.props.particles.size += 1.0;
+    TextAnimationSet other;
+    other.loop.animators = {changed};
+    QVERIFY(textAnimationSetHash(set) != textAnimationSetHash(other));
+
+    // The slot's block carries the grains' clock while they are in flight, and drops them once settled.
+    TextAnimationSet out;
+    out.out.durationUs = 1'000'000;
+    TextAnimator disintegrate;
+    disintegrate.props.particles.enabled = true;
+    ResolvedSlots resolved;
+    resolved.out = {disintegrate};
+    const auto at = [&](TimeUs t) {
+        return evaluateTextAnimation(out, resolved, charFragments(4), charDomains(4), contextAt(t, 3'000'000));
+    };
+    QVERIFY(!at(1'000'000).block.particles.enabled);
+    const Frame mid = at(2'500'000);
+    QVERIFY(mid.block.particles.enabled && !mid.isStatic);
+    QCOMPARE(mid.block.particleSlotSec, 1.0);
+    QVERIFY(qAbs(mid.block.particleClockSec - 0.5) < 1e-6);
+    QVERIFY(at(3'000'000).block.particles.enabled);
+
+    TextAnimationSet in;
+    in.in.durationUs = 1'000'000;
+    TextAnimator dust;
+    dust.props.particles.enabled = true;
+    dust.props.particles.mode = TextParticleMode::Dust;
+    resolved.in = {dust};
+    const auto dustAt = [&](TimeUs t) {
+        return evaluateTextAnimation(in, resolved, charFragments(4), charDomains(4), contextAt(t, 3'000'000));
+    };
+    QVERIFY(dustAt(0).block.particles.enabled);
+    const Frame landed = dustAt(1'000'000);
+    QVERIFY(!landed.block.particles.enabled && landed.isStatic);
+}
+
+void CoreTest::scrambleSliceEchoAnimators()
+{
+    TextAnimator a;
+    a.props.slice = {true, 7, 12.0, 90.0};
+    a.props.scramble = {true, QStringLiteral("01"), 30.0};
+    a.props.echo.enabled = true;
+    a.props.echo.count = 6;
+    a.props.echo.rainbow = true;
+    a.props.echo.offsetX = 2.5;
+    const TextAnimator back = textAnimatorFromJson(textAnimatorToJson(a)).value();
+    QCOMPARE(back.props.slice.count, 7);
+    QCOMPARE(back.props.slice.angleDeg, 12.0);
+    QCOMPARE(back.props.slice.offsetPx, 90.0);
+    QCOMPARE(back.props.scramble.charset, QStringLiteral("01"));
+    QCOMPARE(back.props.scramble.rateHz, 30.0);
+    QCOMPARE(back.props.echo.count, 6);
+    QVERIFY(back.props.echo.rainbow);
+    QCOMPARE(back.props.echo.offsetX, 2.5);
+    QCOMPARE(textAnimatorToJson(back), textAnimatorToJson(a));
+
+    const TextAnimator plain;
+    QVERIFY(!textAnimatorToJson(plain).value(QStringLiteral("props")).toObject().contains(QStringLiteral("scramble")));
+    const auto hashWith = [](const TextAnimator &an) {
+        TextAnimationSet set;
+        set.loop.animators = {an};
+        return textAnimationSetHash(set);
+    };
+    TextAnimator changed = a;
+    QCOMPARE(hashWith(changed), hashWith(a));
+    changed.props.slice.count = 8;
+    QVERIFY(hashWith(changed) != hashWith(a));
+    changed = a;
+    changed.props.scramble.charset = QStringLiteral("AB");
+    QVERIFY(hashWith(changed) != hashWith(a));
+    changed = a;
+    changed.props.echo.rainbow = false;
+    QVERIFY(hashWith(changed) != hashWith(a));
+
+    // Scramble: deterministic per (seed, tick), drawn from the charset, settled once coverage is 0.
+    TextRangeSelector reveal;
+    reveal.driver = TextSelectorDriver::Stagger;
+    reveal.domain = TextSelectorDomain::Chars;
+    reveal.staggerUs = 100'000;
+    reveal.durationUs = 100'000;
+    reveal.ease.kind = TextEaseKind::Linear;
+    TextAnimator scrambler;
+    scrambler.selectors = {reveal};
+    scrambler.props.scramble = {true, QStringLiteral("XYZ"), 10.0};
+    ResolvedSlots resolved;
+    resolved.in = {scrambler};
+    const TextAnimationSet set;
+    const auto evalAt = [&](TimeUs t) {
+        return evaluateTextAnimation(set, resolved, charFragments(3), charDomains(3), contextAt(t));
+    };
+    const Frame first = evalAt(20'000);
+    const Frame again = evalAt(20'000);
+    QVERIFY(!first.isStatic);
+    for (int i = 0; i < 3; ++i) {
+        QVERIFY(first.props[i].scrambleCp != 0);
+        QVERIFY(QStringLiteral("XYZ").contains(QChar(first.props[i].scrambleCp)));
+        QCOMPARE(first.props[i].scrambleCp, again.props[i].scrambleCp);
+    }
+    QCOMPARE(scrambleGlyph(scrambler.props.scramble, 4, 250'000), scrambleGlyph(scrambler.props.scramble, 4, 299'000));
+    // Character 0 settles first; the last one is still scrambling then.
+    const Frame mid = evalAt(150'000);
+    QCOMPARE(mid.props[0].scrambleCp, char32_t(0));
+    QVERIFY(mid.props[2].scrambleCp != 0);
+    const Frame done = evalAt(600'000);
+    QVERIFY(done.isStatic);
+    for (const FragmentProps &p : done.props)
+        QCOMPARE(p.scrambleCp, char32_t(0));
+
+    // Slice: a block reveal that reports progress while sliding and nothing once settled.
+    TextAnimator slicer;
+    slicer.selectors = {reveal};
+    slicer.selectors[0].domain = TextSelectorDomain::All;
+    slicer.selectors[0].staggerUs = 0;
+    slicer.selectors[0].durationUs = 400'000;
+    slicer.props.slice.enabled = true;
+    slicer.props.slice.offsetPx = 100.0;
+    resolved.in = {slicer};
+    Frame frame = evalAt(100'000);
+    QVERIFY(!frame.isStatic);
+    QVERIFY(qAbs(frame.block.sliceProgress - 0.25) < 1e-9);
+    QCOMPARE(frame.block.sliceOffsetPx, 100.0);
+    frame = evalAt(500'000);
+    QVERIFY(frame.isStatic);
+    QVERIFY(frame.block.sliceProgress < 0.0);
+    const Bounds bounds = animationBounds(resolved, contextAt(0));
+    QCOMPARE(bounds.maxExtraPx, 100.0);
+
+    // Echo: a loop with no selectors is on at full strength and never static.
+    TextAnimator echo;
+    echo.props.echo.enabled = true;
+    resolved.in.clear();
+    resolved.loop = {echo};
+    TextAnimationSet looping;
+    looping.loop.animators = {echo};
+    frame = evaluateTextAnimation(looping, resolved, charFragments(3), charDomains(3), contextAt(300'000));
+    QVERIFY(!frame.isStatic);
+    QCOMPARE(frame.block.echoAmount, 1.0);
+    QVERIFY(animationBounds(resolved, contextAt(0)).maxGrow > 0.0);
+}
+
+void CoreTest::captionLibraryPresetsBehave()
+{
+    const auto resolveLoop = [](const char *id) {
+        return resolvePresetSlot(*TextAnimationPresetCatalog::instance().presetForId(QLatin1String(id)), {},
+                                 TextAnimSlotKind::Loop);
+    };
+    EvalContext ctx = contextAt(0, 3'000'000);
+    ctx.words.startUs = {0, 500'000, 1'000'000};
+    ctx.words.endUs = {500'000, 1'000'000, 1'500'000};
+    const auto frameAt = [&](const char *id, TimeUs t, int active) {
+        const ResolvedPresetSlot slot = resolveLoop(id);
+        ResolvedSlots resolved;
+        resolved.loop = slot.animators;
+        TextAnimationSet set;
+        set.loop.animators = slot.animators;
+        EvalContext c = ctx;
+        c.timelineUs = t;
+        c.activeWordIndex = active;
+        resolveActiveWord(c);
+        return evaluateTextAnimation(set, resolved, charFragments(3), charDomains(3), c);
+    };
+
+    // pop-overshoot: the active word peaks at 115 % after the attack and is back at 100 % after the release.
+    QVERIFY(frameAt("pop-overshoot", 530'000, 1).props[1].scaleX > 1.0);
+    QVERIFY(qAbs(frameAt("pop-overshoot", 560'000, 1).props[1].scaleX - 1.15) < 1e-6);
+    QVERIFY(qAbs(frameAt("pop-overshoot", 700'000, 1).props[1].scaleX - 1.0) < 1e-6);
+    QCOMPARE(frameAt("pop-overshoot", 560'000, 1).props[0].scaleX, 1.0);
+
+    // supersize holds the word at 140 % once the attack is over.
+    QVERIFY(qAbs(frameAt("supersize", 800'000, 1).props[1].scaleX - 1.4) < 1e-6);
+
+    // blur-in-accumulate: not-yet-spoken words are hidden, spoken ones are clear and sharp.
+    const Frame blur = frameAt("blur-in-accumulate", 1'100'000, 1);
+    QVERIFY(blur.props[0].opacity > 0.999);
+    QVERIFY(blur.props[1].opacity > 0.999);
+    QCOMPARE(blur.props[2].opacity, 0.0);
+    QCOMPARE(blur.props[0].blurPx, 0.0);
+    const Frame mid = frameAt("blur-in-accumulate", 560'000, 1);
+    QVERIFY(mid.props[1].opacity > 0.0 && mid.props[1].opacity < 1.0);
+    QVERIFY(mid.props[1].blurPx > 0.0);
+
+    // shake moves only the active word.
+    const Frame shake = frameAt("shake", 777'000, 1);
+    QCOMPARE(shake.props[0].dx, 0.0);
+    QCOMPARE(shake.props[2].dx, 0.0);
+    QVERIFY(frameAt("shake", 777'000, 1).props[1].dx == shake.props[1].dx);
+
+    // tracking-tighten starts wide and ends at rest, with the caret.
+    const ResolvedPresetSlot tighten = resolvePresetSlot(
+        *TextAnimationPresetCatalog::instance().presetForId(QStringLiteral("tracking-tighten")), {}, TextAnimSlotKind::In);
+    QCOMPARE(tighten.animators.size(), 2);
+    QVERIFY(tighten.caret && tighten.caret->enabled);
+    QCOMPARE(tighten.animators[1].props.trackingUnit, TextLengthUnit::Em);
+    QVERIFY(tighten.animators[1].props.tracking.value > 0.0);
+
+    // slice / decoder / echo presets resolve to the new props.
+    const auto firstProps = [](const char *id, TextAnimSlotKind kind) {
+        return resolvePresetSlot(*TextAnimationPresetCatalog::instance().presetForId(QLatin1String(id)), {}, kind)
+            .animators.first().props;
+    };
+    QCOMPARE(firstProps("slice-wipe", TextAnimSlotKind::In).slice.count, 5);
+    QVERIFY(firstProps("decoder", TextAnimSlotKind::In).scramble.enabled);
+    QVERIFY(!firstProps("echo", TextAnimSlotKind::Loop).echo.rainbow);
+    QVERIFY(firstProps("rainbow-echo", TextAnimSlotKind::Loop).echo.rainbow);
+
+    // popline: the Active role carries a sweeping underline and the pop.
+    const std::optional<TextPreset> popline = textPresetForId(QStringLiteral("popline"));
+    QVERIFY(popline.has_value());
+    const WordRoleStyle active = textRoleStyle(popline->style, kRoleActive);
+    QVERIFY(active.underline.enabled && active.underline.sweep);
+    QCOMPARE(active.emphasisAnimation, QStringLiteral("pop-overshoot"));
+    QVERIFY(TextAnimationPresetCatalog::instance().presetForId(active.emphasisAnimation).has_value());
+}
+
+// A version 44 file names a text video fill by path. The path of a bin asset becomes a reference to
+// it, and a path the bin does not hold keeps playing from where it was.
+void CoreTest::textVideoFillMigratesToBinAsset()
+{
+    drift::Project project;
+    drift::MediaAsset media;
+    media.id = QStringLiteral("bin-video");
+    media.name = QStringLiteral("loop.mp4");
+    media.kind = drift::MediaKind::Video;
+    media.path = QStringLiteral("/media/loop.mp4");
+    project.addAsset(media);
+
+    const auto videoLayer = [](const QString &path) {
+        drift::TextShadingLayer layer = drift::solidFillLayer(Qt::white);
+        layer.paint.kind = drift::TextPaintKind::Texture;
+        layer.paint.texture.source = drift::TextTextureSource::Video;
+        layer.paint.texture.path = path;
+        return layer;
+    };
+    drift::Clip clip;
+    clip.id = QStringLiteral("text");
+    clip.type = drift::ClipType::Text;
+    clip.textStyle.layers = {videoLayer(QStringLiteral("/media/loop.mp4")), videoLayer(QStringLiteral("/elsewhere/other.mp4"))};
+    drift::Track track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
+    track.clips.append(clip);
+    project.tracks() = {track};
+
+    QJsonObject json = project.toJson();
+    json.insert(QStringLiteral("version"), 44);
+    drift::Project loaded = drift::Project::fromJson(json).value();
+    const QList<drift::TextShadingLayer> &layers = loaded.tracks().at(0).clips.at(0).textStyle.layers;
+    QCOMPARE(layers.at(0).paint.texture.assetId, QStringLiteral("bin-video"));
+    QVERIFY(layers.at(0).paint.texture.path.isEmpty());
+    QVERIFY(layers.at(1).paint.texture.assetId.isEmpty());
+    QCOMPARE(layers.at(1).paint.texture.path, QStringLiteral("/elsewhere/other.mp4"));
+    QCOMPARE(loaded.textureSourcePath(layers.at(0).paint.texture), QStringLiteral("/media/loop.mp4"));
+    QCOMPARE(loaded.textureSourcePath(layers.at(1).paint.texture), QStringLiteral("/elsewhere/other.mp4"));
+
+    // The current version round-trips the reference untouched.
+    const drift::Project again = drift::Project::fromJson(loaded.toJson()).value();
+    QCOMPARE(again.tracks().at(0).clips.at(0).textStyle.layers.at(0).paint.texture.assetId, QStringLiteral("bin-video"));
+}
+
+void CoreTest::textVideoFillRoundTrip()
+{
+    drift::TextShadingLayer layer = drift::solidFillLayer(Qt::white);
+    layer.paint.kind = drift::TextPaintKind::Texture;
+    layer.paint.texture.path = QStringLiteral("/media/loop.mp4");
+    layer.paint.texture.source = drift::TextTextureSource::Video;
+    layer.paint.texture.videoOffsetSec = 1.5;
+    layer.paint.texture.videoSpeed = 0.5;
+    layer.paint.texture.videoLoop = false;
+    layer.paint.texture.tile = false;
+
+    const QJsonObject json = drift::textShadingLayerToJson(layer);
+    const QJsonObject texture = json.value(QStringLiteral("paint")).toObject().value(QStringLiteral("texture")).toObject();
+    QCOMPARE(texture.value(QStringLiteral("source")).toString(), QStringLiteral("video"));
+    QCOMPARE(texture.value(QStringLiteral("videoOffset")).toDouble(), 1.5);
+    QCOMPARE(texture.value(QStringLiteral("videoSpeed")).toDouble(), 0.5);
+    QCOMPARE(texture.value(QStringLiteral("videoLoop")).toBool(true), false);
+    const drift::TextShadingLayer back = drift::textShadingLayerFromJson(json).value();
+    QCOMPARE(back.paint.texture.source, drift::TextTextureSource::Video);
+    QCOMPARE(back.paint.texture.path, QStringLiteral("/media/loop.mp4"));
+    QCOMPARE(back.paint.texture.videoOffsetSec, 1.5);
+    QCOMPARE(back.paint.texture.videoSpeed, 0.5);
+    QVERIFY(!back.paint.texture.videoLoop);
+    QVERIFY(drift::videoFillOf(back));
+    QCOMPARE(drift::textLayersHash({layer}) == drift::textLayersHash({back}), true);
+
+    // An image texture writes none of the video keys, and a plain fill is not a video fill.
+    layer.paint.texture.source = drift::TextTextureSource::Image;
+    const QJsonObject still = drift::textShadingLayerToJson(layer).value(QStringLiteral("paint")).toObject()
+                                  .value(QStringLiteral("texture")).toObject();
+    QVERIFY(!still.contains(QStringLiteral("source")) && !still.contains(QStringLiteral("videoLoop")));
+    QVERIFY(!drift::videoFillOf(layer));
+    QVERIFY(drift::textLayersHash({layer}) != drift::textLayersHash({back}));
+    QVERIFY(drift::videoFillLayerIndices({drift::solidFillLayer(Qt::white)}).isEmpty());
+    QCOMPARE(drift::videoFillLayerIndices({drift::solidFillLayer(Qt::white), back}), QList<int>{1});
+    drift::TextShadingLayer hidden = back;
+    hidden.enabled = false;
+    QCOMPARE(drift::videoFillLayerIndices({back, drift::solidFillLayer(Qt::white), hidden, back}), (QList<int>{0, 3}));
+
+    // A bin asset replaces the path, survives the round trip, and is the fill without a path.
+    drift::TextShadingLayer bin = back;
+    bin.paint.texture.path.clear();
+    bin.paint.texture.assetId = QStringLiteral("asset-1");
+    const drift::TextShadingLayer binBack = drift::textShadingLayerFromJson(drift::textShadingLayerToJson(bin)).value();
+    QCOMPARE(binBack.paint.texture.assetId, QStringLiteral("asset-1"));
+    QVERIFY(binBack.paint.texture.path.isEmpty());
+    QVERIFY(drift::videoFillOf(binBack));
+    QVERIFY(drift::textLayersHash({bin}) != drift::textLayersHash({back}));
+    QCOMPARE(drift::videoFillAssetIds({bin, back, drift::solidFillLayer(Qt::white)}), QStringList{QStringLiteral("asset-1")});
+
+    // The knockout panel flag survives the style round trip.
+    drift::TextStyle style;
+    style.boxEnabled = true;
+    style.boxFrame = true;
+    style.layers.first().knockout = true;
+    const drift::TextStyle loaded = drift::textStyleFromJson(drift::textStyleToJson(style)).value();
+    QVERIFY(loaded.boxFrame);
+    QVERIFY(loaded.layers.first().knockout);
+    QVERIFY(!drift::textStyleFromJson(drift::textStyleToJson(drift::TextStyle{})).value().boxFrame);
+}
+
+void CoreTest::textVideoFillTiming()
+{
+    drift::TextTexture t;
+    t.videoOffsetSec = 2.0;
+    t.videoSpeed = 2.0;
+    QCOMPARE(drift::textVideoSourceUs(t, 1'500'000, 0), qint64(5'000'000));
+    QCOMPARE(drift::textVideoSourceUs(t, 0, 0), qint64(2'000'000));
+    QCOMPARE(drift::textVideoSourceUs(t, -500'000, 0), qint64(2'000'000));
+    // Looping folds into the file's length; holding clamps to its last frame.
+    QCOMPARE(drift::textVideoSourceUs(t, 1'500'000, 4'000'000), qint64(1'000'000));
+    t.videoLoop = false;
+    QCOMPARE(drift::textVideoSourceUs(t, 1'500'000, 4'000'000), qint64(3'999'999));
+    QCOMPARE(drift::textVideoSourceUs(t, 100'000, 4'000'000), qint64(2'200'000));
+    t.videoSpeed = 0.0;
+    QCOMPARE(drift::textVideoSourceUs(t, 1'000'000, 0), qint64(2'010'000));
+}
+
+void CoreTest::textVideoFillTransformFitsTheBox()
+{
+    drift::TextTexture t;
+    t.tile = false;
+    const QRectF box(100, 100, 200, 100);
+    const QSizeF video(400, 400);
+    // Cover: a 400x400 video scaled to 200x200 around the box centre (200, 150).
+    QTransform m = drift::textVideoFillTransform(t, box, video);
+    QCOMPARE(m.map(QPointF(200, 150)), QPointF(0.5, 0.5));
+    QCOMPARE(m.map(QPointF(100, 50)), QPointF(0.0, 0.0));
+    QCOMPARE(m.map(QPointF(300, 250)), QPointF(1.0, 1.0));
+    // Twice the scale halves the visible part of the video.
+    t.scale = 2.0;
+    m = drift::textVideoFillTransform(t, box, video);
+    QCOMPARE(m.map(QPointF(200, 150)), QPointF(0.5, 0.5));
+    QCOMPARE(m.map(QPointF(300, 250)), QPointF(0.75, 0.75));
+    // A turn of 180 degrees flips the picture about the centre.
+    t.scale = 1.0;
+    t.angle = 180.0;
+    m = drift::textVideoFillTransform(t, box, video);
+    const QPointF flipped = m.map(QPointF(100, 50));
+    QVERIFY(qAbs(flipped.x() - 1.0) < 1e-9 && qAbs(flipped.y() - 1.0) < 1e-9);
+    // Tiled: native pixels from the box's corner.
+    t.angle = 0.0;
+    t.tile = true;
+    m = drift::textVideoFillTransform(t, box, video);
+    QCOMPARE(m.map(QPointF(100, 100)), QPointF(0.0, 0.0));
+    QCOMPARE(m.map(QPointF(300, 100)), QPointF(0.5, 0.0));
+}
+
 void CoreTest::trackingLineAdjust()
 {
     TextAnimator track;
@@ -8018,7 +9875,7 @@ void CoreTest::textStyleMigratesFromV6()
         {QStringLiteral("keyframes"), QJsonObject{{QStringLiteral("outlineWidth"),
                                                    QJsonObject{{QStringLiteral("keyframes"), QJsonArray{QJsonObject{{QStringLiteral("time"), 0}, {QStringLiteral("value"), 5.0}}}}}}}},
     };
-    const drift::TextStyle s = drift::textStyleFromJson(v6);
+    const drift::TextStyle s = drift::textStyleFromJson(v6).value();
     QCOMPARE(s.layers.size(), 4);
     QCOMPARE(s.layers[0].id, QStringLiteral("shadow"));
     QVERIFY(s.layers[0].enabled);
@@ -8054,16 +9911,331 @@ void CoreTest::textStyleMigratesFromV6()
 
     // A Wave entrance was continuous; it becomes the loop slot.
     drift::TextStyle wave = drift::textStyleFromJson(QJsonObject{{QStringLiteral("animInKind"), QStringLiteral("wave")},
-                                                                 {QStringLiteral("animInUnit"), QStringLiteral("character")}});
+                                                                 {QStringLiteral("animInUnit"), QStringLiteral("character")}}).value();
     QVERIFY(!wave.animation.in.isActive());
     QCOMPARE(wave.animation.loop.presetId, QStringLiteral("wave"));
     // Pre-outlineEnabled files: a positive width means on.
-    QCOMPARE(drift::textStrokeWidth(drift::textStyleFromJson(QJsonObject{{QStringLiteral("outlineWidth"), 3.0}}), false), 3.0);
+    QCOMPARE(drift::textStrokeWidth(drift::textStyleFromJson(QJsonObject{{QStringLiteral("outlineWidth"), 3.0}}).value(), false), 3.0);
     // Nothing at all: one white fill, no animation.
-    const drift::TextStyle bare = drift::textStyleFromJson(QJsonObject{{QStringLiteral("pixelSize"), 12}});
+    const drift::TextStyle bare = drift::textStyleFromJson(QJsonObject{{QStringLiteral("pixelSize"), 12}}).value();
     QCOMPARE(bare.layers.size(), 4);
     QCOMPARE(bare.primaryColor(), QColor(Qt::white));
     QVERIFY(!bare.animation.isActive());
+}
+
+void CoreTest::textJsonKeepsItsBytes()
+{
+    // What the QJsonObject writers produced before the Glaze meta: the same keys, in the order
+    // QJsonObject sorted them, so a v48 file diffs against v47 only where the shape changed.
+    const QByteArray defaultStyle = R"X({"accent":{"color":"#ffffd640","colorEnabled":false,"highlight":{"color":"#ffe62828","enabled":false,"padding":6,"radius":4},"n":2,"outlineColor":"#ff000000","outlineEnabled":false,"outlineWidth":0,"phase":0,"rule":"none","sizeScale":1},"align":"center","animation":{},"boxColor":"#80000000","boxEnabled":false,"boxFrame":false,"boxPadding":8,"boxRadius":0,"fontFamily":"Inter","fontWeight":700,"italic":false,"layers":[{"blend":"normal","blur":0,"enabled":true,"id":"fill","kind":"fill","offsetX":0,"offsetY":0,"opacity":1,"paint":{"color":"#ffffffff","kind":"solid"},"scope":"all","spread":0,"width":2}],"letterSpacing":0,"lineHeight":1.2,"packId":"","pathBend":0,"pixelSize":64,"strikethroughEnabled":false,"textCase":"none","underlineColor":"#ffe62828","underlineEnabled":false,"underlineOffset":4,"underlineWidth":6,"valign":"center","wordHighlight":{"color":"#ffe62828","enabled":false,"padding":6,"radius":4},"wordWrap":true})X";
+    QCOMPARE(drift::json::write(drift::TextStyle{}), defaultStyle);
+    QCOMPARE(QJsonDocument(drift::textStyleToJson(drift::TextStyle{})).toJson(QJsonDocument::Compact), defaultStyle);
+
+    const QJsonObject legacyLayer = QJsonDocument::fromJson(
+        R"X({"kind":"stroke","strokeOutside":false,"width":4,"cap":"butt","miterLimit":500,"sketchLength":2,"sketchBoilFrames":99,"knockout":true,"trimStart":0.2,"trimEnd":0.8})X").object();
+    QCOMPARE(drift::textShadingLayerToJson(drift::textShadingLayerFromJson(legacyLayer).value()),
+             QJsonDocument::fromJson(R"X({"blend":"normal","blur":0,"cap":"butt","dash":"solid","dashOffset":0,"enabled":true,"id":"","join":"round","kind":"stroke","knockout":true,"miterLimit":100,"offsetX":0,"offsetY":0,"opacity":1,"paint":{"color":"#ffffffff","kind":"solid"},"scope":"all","sketchBoilFrames":24,"sketchDeviation":0,"sketchLength":2,"sketchSeed":0,"spread":0,"strokeAlign":"center","trimEnd":0.8,"trimStart":0.2,"width":4})X").object());
+
+    const QJsonObject legacyAnimator = QJsonDocument::fromJson(
+        R"X({"selectors":[{"driver":"wiggle","domain":"lines","order":"random"}],"props":{"position":{"x":5,"y":{"value":1,"curve":{"keyframes":[{"timeUs":0,"value":1}]}},"unit":"em","maxPx":3},"scale":200,"trackingUnit":"box","slice":{"count":3},"scramble":{"charset":"ab"}},"name":"n"})X").object();
+    QCOMPARE(drift::textAnimatorToJson(drift::textAnimatorFromJson(legacyAnimator).value()),
+             QJsonDocument::fromJson(R"X({"name":"n","props":{"position":{"maxPx":3,"unit":"em","x":5,"y":{"curve":{"keyframes":[{"timeUs":0,"value":1}]},"value":1}},"scaleX":200,"scaleY":200,"scramble":{"charset":"ab","enabled":true,"rateHz":20},"slice":{"angleDeg":0,"count":3,"enabled":true,"offsetPx":120},"trackingUnit":"box"},"selectors":[{"domain":"line","driver":"wiggle","wave":"sine"}]})X").object());
+
+    const auto sorted = [](const QByteArray &bytes) { return QJsonDocument::fromJson(bytes).toJson(QJsonDocument::Compact) == bytes; };
+    for (const drift::TextPreset &preset : drift::textPresets())
+        QVERIFY2(sorted(drift::json::write(preset.style)), qPrintable(preset.id));
+    for (const drift::TextAnimationPreset &preset : drift::TextAnimationPresetCatalog::instance().presets()) {
+        for (const drift::TextAnimSlotKind kind : {drift::TextAnimSlotKind::In, drift::TextAnimSlotKind::Out, drift::TextAnimSlotKind::Loop}) {
+            for (const drift::TextAnimator &animator : drift::resolvePresetSlot(preset, {}, kind).animators)
+                QVERIFY2(sorted(drift::json::write(animator)), qPrintable(preset.id));
+        }
+    }
+}
+
+void CoreTest::textLegacySlicesMigrateInPlace()
+{
+    using drift::json::Generic;
+    const auto parse = [](const char *text) { return *drift::json::parseGeneric(QByteArray(text)); };
+    const auto twice = [](auto slice, Generic doc) {
+        slice(doc);
+        const QByteArray once = drift::json::writeGeneric(doc);
+        slice(doc);
+        return std::pair(doc, once == drift::json::writeGeneric(doc));
+    };
+
+    // T5-T9: strokeOutside, "centre", "dashDot", "mitre" and the "character" gradient space.
+    {
+        const auto [layer, idempotent] = twice(drift::migrateTextShadingLayerJson,
+            parse(R"X({"kind":"stroke","strokeOutside":false,"dash":"dashDot","join":"mitre","paint":{"kind":"gradient","gradient":{"space":"character"}}})X"));
+        QVERIFY(idempotent);
+        const auto read = drift::json::readGeneric<drift::TextShadingLayer>(layer);
+        QVERIFY2(read.has_value(), qPrintable(read ? "" : read.error()));
+        QCOMPARE(read->strokeAlign, drift::StrokeAlign::Center);
+        QCOMPARE(read->dash, drift::StrokeDash::DashDot);
+        QCOMPARE(read->join, drift::StrokeJoin::Miter);
+        QCOMPARE(read->paint.gradient.space, drift::TextGradientSpace::Glyph);
+        const auto centre = twice(drift::migrateTextShadingLayerJson, parse(R"X({"kind":"stroke","strokeAlign":"centre"})X"));
+        QCOMPARE(drift::json::readGeneric<drift::TextShadingLayer>(centre.first)->strokeAlign, drift::StrokeAlign::Center);
+        const auto outward = twice(drift::migrateTextShadingLayerJson, parse(R"X({"kind":"stroke"})X"));
+        QCOMPARE(drift::json::readGeneric<drift::TextShadingLayer>(outward.first)->strokeAlign, drift::StrokeAlign::Outside);
+    }
+
+    // T10-T14 and the numeric bools of preset substitution.
+    {
+        const auto [animator, idempotent] = twice(drift::migrateTextAnimatorJson, parse(R"X({
+            "enabled":1,"collapseHidden":0,
+            "selectors":[
+              {"driver":"stagger","domain":"chars","ease":"cubic-bezier(0.1,0.2,0.3,0.4)"},
+              {"driver":"stagger","domain":"words"},
+              {"driver":"stagger","domain":"all"},
+              {"driver":"karaoke"},
+              {"driver":"karaoke","pulse":1,"accumulate":0},
+              {"driver":"curves","units":"index","start":{"value":1,"curve":{"interpolation":"hold","keyframes":[{"timeUs":0,"value":1},{"timeUs":5,"value":2}]}}}],
+            "props":{"scale":50,"wipe":{"angleDeg":3},"echo":{"count":2,"rainbow":1},"particles":{"additive":1,"textColor":0},"scramble":{}}})X"));
+        QVERIFY(idempotent);
+        const auto read = drift::json::readGeneric<drift::TextAnimator>(animator);
+        QVERIFY2(read.has_value(), qPrintable(read ? "" : read.error()));
+        QVERIFY(read->enabled);
+        QVERIFY(!read->collapseHidden);
+        QCOMPARE(read->selectors.size(), 6);
+        QCOMPARE(read->selectors.at(0).domain, drift::TextSelectorDomain::CharsExcludingSpaces);
+        QCOMPARE(read->selectors.at(0).ease.kind, drift::TextEaseKind::Bezier);
+        QCOMPARE(read->selectors.at(0).ease.c2, QPointF(0.3, 0.4));
+        QCOMPARE(read->selectors.at(1).domain, drift::TextSelectorDomain::Words);
+        QCOMPARE(read->selectors.at(2).domain, drift::TextSelectorDomain::All);
+        QVERIFY(!read->selectors.at(3).pulse);
+        QVERIFY(read->selectors.at(4).pulse);
+        QVERIFY(!read->selectors.at(4).accumulate);
+        // An index selector with no `end` runs to the end of the text, not to 100.
+        QCOMPARE(read->selectors.at(5).end.value, drift::kTextSelectorIndexEnd);
+        QVERIFY(!read->selectors.at(5).start.curve.keyframes().isEmpty());
+        QCOMPARE(read->props.scaleX.value, 50.0);
+        QCOMPARE(read->props.scaleY.value, 50.0);
+        QVERIFY(read->props.wipe.enabled);
+        QVERIFY(read->props.echo.enabled);
+        QVERIFY(read->props.echo.rainbow);
+        QVERIFY(read->props.particles.enabled);
+        QVERIFY(read->props.particles.additive);
+        QVERIFY(!read->props.particles.textColor);
+        QVERIFY(!read->props.scramble.enabled);
+
+        // An out-of-range CSS ease was always the default ease.
+        Generic ease = parse(R"X("cubic-bezier(2,0,1,1)")X");
+        drift::migrateTextEaseJson(ease);
+        QCOMPARE(drift::json::readGeneric<drift::TextEaseSpec>(ease)->kind, drift::TextEaseKind::EaseOut);
+    }
+
+    // T1-T4: a version-6 style becomes the layer stack, and its keyframe keys follow their fields.
+    {
+        const auto [style, idempotent] = twice(drift::migrateTextStyleJson, parse(R"X({
+            "bold":false,"outlineWidth":3,"color":"#ff102030","animInKind":"slideUp","animInDurationUs":500000,
+            "keyframes":{"outlineWidth":{"keyframes":[{"timeUs":0,"value":1}],"interpolation":"hold"},"shadowBlur":{"keyframes":[{"timeUs":0,"value":2}]},"nothing":{"keyframes":[]}}})X"));
+        QVERIFY(idempotent);
+        const auto read = drift::json::readGeneric<drift::TextStyle>(style);
+        QVERIFY2(read.has_value(), qPrintable(read ? "" : read.error()));
+        QCOMPARE(read->fontWeight, 400);
+        QCOMPARE(read->layers.size(), 4);
+        QCOMPARE(read->animation.in.presetId, QStringLiteral("slide-up"));
+        QVERIFY(read->keyframes.contains(QStringLiteral("layer.stroke.width")));
+        QVERIFY(read->keyframes.contains(QStringLiteral("layer.shadow.blur")));
+        QCOMPARE(read->keyframes.size(), 2);
+    }
+}
+
+void CoreTest::textStyleKeepsEmptyLayersFromV48()
+{
+    // The editor can delete the last layer, so a v48 file may hold none and must keep it that way.
+    const QByteArray emptied = R"X({"layers":[],"pixelSize":40})X";
+    const auto v48 = drift::json::readTolerant<drift::TextStyle>(emptied);
+    QVERIFY(v48.has_value());
+    QVERIFY(v48->layers.isEmpty());
+    QVERIFY(drift::json::write(*v48).contains("\"layers\":[]"));
+
+    // Every reader before v48 turned that into one white fill, and the migration keeps doing so.
+    const drift::TextStyle old = drift::textStyleFromJson(QJsonDocument::fromJson(emptied).object()).value();
+    QCOMPARE(old.layers.size(), 1);
+    QCOMPARE(old.primaryColor(), QColor(Qt::white));
+    QCOMPARE(old.pixelSize, 40);
+}
+
+void CoreTest::textAnimationVariantsRoundTrip()
+{
+    QCOMPARE(drift::json::write(drift::TextAnimParam(5.0)), QByteArray("5"));
+    drift::TextAnimParam animated(2.0);
+    animated.curve.setKeyframe(0, 1.0);
+    const QByteArray curve = drift::json::write(animated);
+    QCOMPARE(curve, QByteArray(R"X({"curve":{"keyframes":[{"timeUs":0,"value":1}]},"value":2})X"));
+    const auto back = drift::json::read<drift::TextAnimParam>(curve);
+    QVERIFY(back.has_value());
+    QCOMPARE(back->value, 2.0);
+    QVERIFY(!back->isConstant());
+    QCOMPARE(drift::json::read<drift::TextAnimParam>(QByteArrayView("7.5"))->value, 7.5);
+
+    QCOMPARE(drift::json::write(drift::TextEaseSpec{}), QByteArray(R"X("easeOut")X"));
+    drift::TextEaseSpec bezier;
+    bezier.kind = drift::TextEaseKind::Bezier;
+    bezier.c1 = QPointF(0.1, 0.2);
+    bezier.c2 = QPointF(0.3, 0.4);
+    const QByteArray bytes = drift::json::write(bezier);
+    QCOMPARE(bytes, QByteArray(R"X({"c1":[0.1,0.2],"c2":[0.3,0.4],"kind":"bezier"})X"));
+    QCOMPARE(drift::json::read<drift::TextEaseSpec>(bytes)->c2, QPointF(0.3, 0.4));
+    QCOMPARE(drift::json::read<drift::TextEaseSpec>(QByteArrayView(R"X("back")X"))->kind, drift::TextEaseKind::Back);
+    QVERIFY(!drift::json::read<drift::TextEaseSpec>(QByteArrayView(R"X("wobble")X")).has_value());
+}
+
+namespace drift {
+QJsonValue substituteTextAnimationParams(const QJsonValue &v, const QMap<QString, VectorSlotValue> &params,
+                                         const TextAnimationPreset &preset);
+}
+
+void CoreTest::textPresetBoolParamsSubstituteAsBools()
+{
+    const std::optional<drift::TextAnimationPreset> typewriter =
+        drift::TextAnimationPresetCatalog::instance().presetForId(QStringLiteral("typewriter"));
+    QVERIFY(typewriter.has_value());
+    QMap<QString, drift::VectorSlotValue> params = typewriter->defaultParams();
+    params.insert(QStringLiteral("collapse"), drift::VectorSlotValue::fromScalar(1.0));
+    params.insert(QStringLiteral("caret"), drift::VectorSlotValue::fromScalar(0.0));
+
+    const QJsonArray animators = drift::substituteTextAnimationParams(typewriter->animators, params, *typewriter).toArray();
+    QVERIFY(animators.at(0).toObject().value(QStringLiteral("collapseHidden")).isBool());
+    QVERIFY(animators.at(0).toObject().value(QStringLiteral("collapseHidden")).toBool());
+    const QJsonObject caret = drift::substituteTextAnimationParams(typewriter->caret, params, *typewriter).toObject();
+    QVERIFY(caret.value(QStringLiteral("enabled")).isBool());
+    QVERIFY(!caret.value(QStringLiteral("enabled")).toBool());
+    // A scalar parameter is still a number.
+    QVERIFY(caret.value(QStringLiteral("leadUs")).isDouble());
+
+    const drift::ResolvedPresetSlot slot = drift::resolvePresetSlot(*typewriter, params, drift::TextAnimSlotKind::In);
+    QVERIFY(slot.animators.at(0).collapseHidden);
+    QVERIFY(!slot.caret || !slot.caret->enabled);
+}
+
+void CoreTest::textSolid3dRoundTrip()
+{
+    // Flat text carries no key, so projects without solid text stay byte-identical.
+    drift::TextStyle flat;
+    QVERIFY(!drift::textStyleToJson(flat).contains(QStringLiteral("solid3d")));
+    QVERIFY(!drift::textStyleFromJson(drift::textStyleToJson(flat)).value().solid3d.enabled);
+
+    drift::TextStyle s;
+    s.solid3d.enabled = true;
+    s.solid3d.depth = 0.4;
+    s.solid3d.bevelSize = 0.05;
+    s.solid3d.bevelSegments = 5;
+    s.solid3d.bevelProfile = drift::TextBevelProfile::Chamfer;
+    s.solid3d.sideColor = QColor(10, 20, 30);
+    s.solid3d.metallic = 0.7;
+    s.solid3d.roughness = 0.2;
+    s.solid3d.lightYaw = -40.0;
+    s.solid3d.lightPitch = 35.0;
+    s.solid3d.lightIntensity = 1.5;
+    s.solid3d.ambient = 0.2;
+    const QJsonObject json = drift::textStyleToJson(s);
+    QVERIFY(json.contains(QStringLiteral("solid3d")));
+    const drift::TextStyle back = drift::textStyleFromJson(json).value();
+    QCOMPARE(back.solid3d, s.solid3d);
+    // An unset colour stays unset (the darkened front colour), it does not come back black.
+    QVERIFY(!back.solid3d.bevelColor.isValid());
+    QCOMPARE(back.solid3d.bevelFor(QColor(200, 100, 50)), QColor(200, 100, 50).darker(125));
+    QCOMPARE(back.solid3d.sideFor(QColor(200, 100, 50)), QColor(10, 20, 30));
+
+    // Out-of-range values are clamped on read.
+    QJsonObject wild = json;
+    QJsonObject solid = wild.value(QStringLiteral("solid3d")).toObject();
+    solid.insert(QStringLiteral("bevelSegments"), 99);
+    solid.insert(QStringLiteral("depth"), -3.0);
+    wild.insert(QStringLiteral("solid3d"), solid);
+    const drift::TextStyle clamped = drift::textStyleFromJson(wild).value();
+    QCOMPARE(clamped.solid3d.bevelSegments, 8);
+    QCOMPARE(clamped.solid3d.depth, 0.0);
+
+    // Through a project: written, read, and a flat clip stays flat (loading never turns 3D on).
+    drift::Project project;
+    drift::Clip clip;
+    clip.id = QStringLiteral("t");
+    clip.type = drift::ClipType::Text;
+    clip.textStyle = s;
+    drift::Track track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
+    track.clips.append(clip);
+    project.tracks() = {track};
+    const drift::Project loaded = drift::Project::fromJson(project.toJson()).value();
+    const drift::Clip &read = loaded.tracks().at(0).clips.at(0);
+    QCOMPARE(read.textStyle.solid3d, s.solid3d);
+    QVERIFY(!read.layer3d);
+    QVERIFY(read.rotationX.isEmpty() && read.rotationY.isEmpty());
+}
+
+// A project saved by the previous format has no solid3d key anywhere and loads as flat text.
+void CoreTest::textSolid3dFormat45Loads()
+{
+    drift::Project project;
+    drift::Clip clip;
+    clip.id = QStringLiteral("t");
+    clip.type = drift::ClipType::Text;
+    clip.textContent = QStringLiteral("Hello");
+    drift::Track track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
+    track.clips.append(clip);
+    project.tracks() = {track};
+    QJsonObject json = project.toJson();
+    json.insert(QStringLiteral("version"), 45);
+    QVERIFY(!QJsonDocument(json).toJson().contains("solid3d"));
+    const auto parsed = drift::Project::fromJson(json);
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
+    const drift::Project &loaded = *parsed;
+    const drift::Clip &read = loaded.tracks().at(0).clips.at(0);
+    QCOMPARE(read.textContent, QStringLiteral("Hello"));
+    QCOMPARE(read.textStyle.solid3d, drift::TextSolid{});
+    QVERIFY(!read.textStyle.solid3d.enabled);
+    QCOMPARE(loaded.toJson().value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
+}
+
+void CoreTest::textBoxGeometryRoundTrip()
+{
+    drift::Project project;
+    drift::Track track;
+    track.type = drift::TrackType::Text;
+    drift::Clip clip;
+    clip.id = QStringLiteral("text-box");
+    clip.type = drift::ClipType::Text;
+    clip.textContent = QStringLiteral("Padding");
+    clip.timelineDuration = drift::secondsToUs(5.0);
+    clip.textLayoutMode = drift::TextLayoutMode::AutoHeight;
+    clip.textPaddingInsideBounds = true;
+    clip.textStyle.boxEnabled = true;
+    clip.textStyle.boxPadding = 12.0;
+    clip.textStyle.boxPaddingLeft = 23.0;
+    clip.textStyle.boxPaddingRight = 47.0;
+    clip.textStyle.boxBorder.enabled = true;
+    clip.textStyle.boxBorder.width = 7.0;
+    clip.textStyle.boxBorder.dash = drift::StrokeDash::Dash;
+    track.clips.append(clip);
+    project.tracks().clear();
+    project.tracks().append(track);
+
+    const QByteArray styleBytes = drift::json::write(clip.textStyle);
+    QCOMPARE(QJsonDocument::fromJson(styleBytes).toJson(QJsonDocument::Compact), styleBytes);
+    QVERIFY(!drift::json::write(drift::TextStyle{}).contains("\"boxBorder\""));
+    QVERIFY(!drift::json::write(drift::TextStyle{}).contains("\"boxPaddingLeft\""));
+
+    const auto loaded = drift::readProjectFile(drift::writeProjectFile(project, {}, false));
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    const auto &result = loaded->project.tracks().first().clips.first();
+    QCOMPARE(result.textLayoutMode, drift::TextLayoutMode::AutoHeight);
+    QVERIFY(result.textPaddingInsideBounds);
+    QCOMPARE(result.textStyle.boxPaddingInsets(), QMarginsF(23.0, 12.0, 47.0, 12.0));
+    QVERIFY(result.textStyle.boxBorder.enabled);
+    QCOMPARE(result.textStyle.boxBorder.width, 7.0);
+    QCOMPARE(result.textStyle.boxBorder.dash, drift::StrokeDash::Dash);
+
+    const auto legacy = drift::textStyleFromJson({{QStringLiteral("boxPadding"), 17.0}});
+    QVERIFY(legacy.has_value());
+    QCOMPARE(legacy->boxPaddingInsets(), QMarginsF(17.0, 17.0, 17.0, 17.0));
+    QVERIFY(!legacy->boxBorder.enabled);
+    const drift::Clip oldClip;
+    QCOMPARE(oldClip.textLayoutMode, drift::TextLayoutMode::FixedBox);
+    QVERIFY(!oldClip.textPaddingInsideBounds);
+    QVERIFY(!drift::json::write(oldClip).contains("\"textLayoutMode\""));
 }
 
 void CoreTest::textStyleV7RoundTrip()
@@ -8118,7 +10290,7 @@ void CoreTest::textStyleV7RoundTrip()
     const QJsonObject json = drift::textStyleToJson(s);
     QVERIFY(json.contains(QStringLiteral("layers")));
     QVERIFY(!json.contains(QStringLiteral("color")));
-    const drift::TextStyle back = drift::textStyleFromJson(json);
+    const drift::TextStyle back = drift::textStyleFromJson(json).value();
     QCOMPARE(drift::textStyleToJson(back), json);
     QCOMPARE(back.layers.size(), 4);
     QCOMPARE(back.layers[2].paint.gradient.stops.size(), 3);
@@ -8141,6 +10313,51 @@ void CoreTest::textStyleV7RoundTrip()
                                      .value(QStringLiteral("animators")).toArray().first().toObject();
     QVERIFY(animator.value(QStringLiteral("props")).toObject().value(QStringLiteral("opacity")).isDouble());
     QVERIFY(animator.value(QStringLiteral("selectors")).toArray().first().toObject().value(QStringLiteral("offset")).isObject());
+}
+
+// A slot that names a GLSL package keeps "anim:<id>" and its params through JSON, and its progress
+// follows the built-in slots: In after the delay, Out before the end, Loop periodic or over the window.
+void CoreTest::shaderTextSlotRoundTripsAndTimes()
+{
+    using namespace drift;
+    TextAnimationSlot slot;
+    slot.presetId = QStringLiteral("anim:text_glyph_rise");
+    slot.params.insert(QStringLiteral("rise"), VectorSlotValue::fromScalar(0.2));
+    slot.params.insert(QStringLiteral("ease"), VectorSlotValue::fromText(QStringLiteral("linear")));
+    slot.delayUs = secondsToUs(0.5);
+    slot.periodUs = secondsToUs(2.0);
+    QVERIFY(isShaderTextAnimationId(slot.presetId));
+    QVERIFY(!isShaderTextAnimationId(QStringLiteral("fade")));
+    QCOMPARE(shaderTextAnimationPackageId(slot.presetId), QStringLiteral("text_glyph_rise"));
+
+    const TextAnimationSlot back = textAnimationSlotFromJson(textAnimationSlotToJson(slot)).value();
+    QCOMPARE(back.presetId, slot.presetId);
+    QCOMPARE(back.params.value(QStringLiteral("rise")).scalar, 0.2);
+    QCOMPARE(back.params.value(QStringLiteral("ease")).text, QStringLiteral("linear"));
+    QCOMPARE(back.delayUs, slot.delayUs);
+    QCOMPARE(back.periodUs, slot.periodUs);
+
+    const TimeUs start = secondsToUs(10.0);
+    const TimeUs window = secondsToUs(6.0);
+    const TimeUs dflt = secondsToUs(1.0);
+    const auto at = [&](TextAnimSlotKind kind, double seconds) {
+        return shaderTextSlotProgress(kind, slot, dflt, start, window, start + secondsToUs(seconds));
+    };
+    // In: held at 0 through the delay, then over the default 1 s, then nothing left to draw.
+    QCOMPARE(*at(TextAnimSlotKind::In, 0.0), 0.0);
+    QVERIFY(qAbs(*at(TextAnimSlotKind::In, 1.0) - 0.5) < 1e-9);
+    QVERIFY(!at(TextAnimSlotKind::In, 1.5));
+    // Out: not started until its duration (plus delay) before the end, then 0 -> 1.
+    QVERIFY(!at(TextAnimSlotKind::Out, 4.0));
+    QVERIFY(qAbs(*at(TextAnimSlotKind::Out, 5.0) - 0.5) < 1e-9);
+    QCOMPARE(*at(TextAnimSlotKind::Out, 6.0), 1.0);
+    // Loop: the phase of the 2 s period, and one pass over the whole window when the period is 0.
+    QVERIFY(qAbs(*at(TextAnimSlotKind::Loop, 3.5) - 0.75) < 1e-9);
+    slot.periodUs = 0;
+    slot.params.insert(QStringLiteral("period"), VectorSlotValue::fromScalar(0.0));
+    QVERIFY(qAbs(*at(TextAnimSlotKind::Loop, 3.0) - 0.5) < 1e-9);
+    slot.enabled = false;
+    QVERIFY(!at(TextAnimSlotKind::Loop, 3.0));
 }
 
 void CoreTest::textAnimationPresetsAreWellFormed()
@@ -8168,7 +10385,9 @@ void CoreTest::textAnimationPresetsAreWellFormed()
         }
     }
     for (const char *id : {"fade", "slide-up", "slide-down", "slide-left", "slide-right", "pop", "blur-in", "typewriter",
-                           "rise", "bounce", "wave", "glitch-in", "flip", "squash", "flicker-in", "sway", "skew-slide"})
+                           "rise", "bounce", "wave", "glitch-in", "flip", "squash", "flicker-in", "sway", "skew-slide",
+                           "pop-overshoot", "supersize", "blur-in-accumulate", "rise-by-line", "tracking-tighten", "shake",
+                           "slice-wipe", "decoder", "echo", "rainbow-echo", "neon-flicker", "neon-flicker-in"})
         QVERIFY2(ids.contains(QLatin1String(id)), id);
 
     // Out mirrors the displacement so an exit leaves the way its entrance arrived.
@@ -8487,6 +10706,56 @@ void CoreTest::transcriptJsonRoundTrip()
     QVERIFY(std::isnan(back->words[0].confidence));
 }
 
+void CoreTest::transcriptJsonUnchanged()
+{
+    drift::Transcript t;
+    t.engine = QStringLiteral("e");
+    t.language = QStringLiteral("en");
+    t.createdAt = QDateTime(QDate(2024, 1, 2), QTime(3, 4, 5), QTimeZone::UTC);
+    t.source = {QStringLiteral("/a"), 10, 20};
+    t.wordTimingsAligned = true;
+    t.speakers = {{QStringLiteral("s0"), QStringLiteral("A")}};
+    drift::TranscriptWord hi;
+    hi.startUs = 1000000;
+    hi.endUs = 1500000;
+    hi.text = QStringLiteral("hi");
+    hi.speaker = 0;
+    hi.confidence = 0.9f;
+    drift::TranscriptWord um;
+    um.startUs = 2000000;
+    um.endUs = 2500000;
+    um.text = QStringLiteral("um");
+    um.type = drift::TranscriptTokenType::Filler;
+    um.interpolated = true;
+    t.words = {hi, um};
+    QCOMPARE(QJsonDocument(t.toJson()).toJson(QJsonDocument::Compact),
+             QByteArray(R"({"aligned":true,"c":[0.9,-1],"createdAt":"2024-01-02T03:04:05.000Z","d":[500,500],)"
+                        R"("diarized":false,"engine":"e","i":[1],"k":"wf","language":"en","s":[0,-1],)"
+                        R"("sourceMtime":20,"sourcePath":"/a","sourceSize":10,)"
+                        R"("speakers":[{"id":"s0","label":"A"}],"t":[1000,2000],"x":["hi","um"]})"));
+    const drift::TranscriptPtr back = drift::Transcript::fromJson(t.toJson());
+    QVERIFY(back);
+    QCOMPARE(back->words.size(), 2);
+    QCOMPARE(back->words.at(1).type, drift::TranscriptTokenType::Filler);
+    QVERIFY(back->words.at(1).interpolated);
+    QVERIFY(std::isnan(back->words.at(1).confidence));
+    QCOMPARE(back->toJson(), t.toJson());
+
+    // Columns of different lengths are not a transcript.
+    QJsonObject ragged = t.toJson();
+    ragged.insert(QStringLiteral("d"), QJsonArray{500});
+    QVERIFY(!drift::Transcript::fromJson(ragged));
+    // A plain one has no optional columns.
+    drift::Transcript plain;
+    plain.words = {um};
+    plain.words[0].interpolated = false;
+    const QJsonObject plainJson = plain.toJson();
+    QVERIFY(!plainJson.contains(QStringLiteral("s")));
+    QVERIFY(!plainJson.contains(QStringLiteral("c")));
+    QVERIFY(!plainJson.contains(QStringLiteral("i")));
+    QVERIFY(!plainJson.contains(QStringLiteral("speakers")));
+}
+
 void CoreTest::transcriptWordsInRange()
 {
     const auto t = sampleTranscript();
@@ -8533,6 +10802,29 @@ void CoreTest::transcriptCuesUseMeasuredTimings()
     QCOMPARE(cues[4].startUs, drift::secondsToUs(3.3));
 }
 
+void CoreTest::subtitleCueWordsFromTranscript()
+{
+    const auto t = sampleTranscript();
+    const auto single = drift::cuesFromTranscript(*t, 0, drift::secondsToUs(10), 42, 1, 1);
+    QCOMPARE(single[0].words.size(), 1);
+    QCOMPARE(single[0].words[0].startUs, 0);
+    QCOMPARE(single[0].words[0].endUs, single[0].endUs - single[0].startUs);
+
+    const auto packed = drift::cuesFromTranscript(*t, 0, drift::secondsToUs(10), 42, 1, 0);
+    QVERIFY(!packed.isEmpty());
+    for (const drift::SubtitleCue &cue : packed) {
+        QCOMPARE(cue.words.size(), cue.text.split(QLatin1Char(' '), Qt::SkipEmptyParts).size());
+        QCOMPARE(drift::cueWordsText(cue.words), cue.text);
+        QCOMPARE(cue.words.first().startUs, 0);
+        QCOMPARE(cue.words.last().endUs, cue.endUs - cue.startUs);
+        for (int i = 1; i < cue.words.size(); ++i)
+            QVERIFY(cue.words[i].startUs >= cue.words[i - 1].endUs);
+    }
+    const drift::SubtitleCue &first = packed.first();
+    QCOMPARE(first.startUs, drift::secondsToUs(0.5));
+    QCOMPARE(first.words[0].text, QStringLiteral("Hello"));
+    QCOMPARE(first.words[0].endUs, drift::secondsToUs(0.3));
+}
 namespace {
 
 // A caption clip of `cues` lines, each `words` words long, the way a transcription leaves it.
@@ -8547,8 +10839,15 @@ drift::Clip captionedClip(int cues, int words)
         cue.startUs = drift::secondsToUs(i * 1.6);
         cue.endUs = cue.startUs + drift::secondsToUs(1.4);
         QStringList tokens;
-        for (int w = 0; w < words; ++w)
-            tokens.append(QStringLiteral("word%1").arg(w));
+        for (int w = 0; w < words; ++w) {
+            drift::CueWord word;
+            word.text = QStringLiteral("word%1").arg(w);
+            word.startUs = drift::secondsToUs(w * 0.2);
+            word.endUs = word.startUs + drift::secondsToUs(0.2);
+            word.confidence = 0.9f;
+            tokens.append(word.text);
+            cue.words.append(word);
+        }
         cue.text = tokens.join(QLatin1Char(' '));
         clip.subtitleCues.append(cue);
     }
@@ -8591,7 +10890,7 @@ void CoreTest::estimatedBytesCountsCueWordsAndTrackerSamples()
     drift::Project words;
     words.tracks().first().clips.append(captionedClip(200, 1));
     drift::Project manyWords;
-    manyWords.tracks().first().clips.append(captionedClip(200, 30));
+    manyWords.tracks().first().clips.append(captionedClip(200, 10));
     QVERIFY(manyWords.estimatedBytes() > words.estimatedBytes() * 3);
 
     drift::Project tracked;
@@ -8614,6 +10913,7 @@ void CoreTest::estimatedBytesCountsCueWordsAndTrackerSamples()
     // A minute of point tracking at 30 fps is tens of kilobytes per snapshot, not a rounding error.
     QVERIFY(tracked.estimatedBytes() - bare > 1800 * 24);
 }
+
 void CoreTest::transcriptSavedWithAssetNotHashed()
 {
     drift::Project project;
@@ -8654,7 +10954,7 @@ void CoreTest::transcriptSurvivesUndoRedo()
 // A subtitle clip's generated "Subtitles (N)" follows its cue count; a name someone chose stays.
 void CoreTest::subtitleNamesFollowCuesOnlyWhenGenerated()
 {
-    QList<drift::SubtitleCue> cues{{0, 1000, QStringLiteral("a")}, {1000, 2000, QStringLiteral("b")}};
+    QList<drift::SubtitleCue> cues{{0, 1000, QStringLiteral("a"), {}, {}, {}, {}}, {1000, 2000, QStringLiteral("b"), {}, {}, {}, {}}};
     QVERIFY(drift::isGeneratedSubtitleClipName(QString()));
     QVERIFY(drift::isGeneratedSubtitleClipName(QStringLiteral("Subtitles")));
     QVERIFY(drift::isGeneratedSubtitleClipName(QStringLiteral("Subtitles (12)")));
@@ -8671,7 +10971,7 @@ void CoreTest::subtitleNamesFollowCuesOnlyWhenGenerated()
     first.type = drift::ClipType::Subtitle;
     first.timelineDuration = drift::secondsToUs(2.0);
     first.srcOut = first.timelineDuration;
-    first.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("one")}};
+    first.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("one"), {}, {}, {}, {}}};
     first.name = drift::subtitleClipName(first.subtitleCues);
     drift::Clip second = first;
     second.timelineStart = drift::secondsToUs(2.0);
@@ -8716,16 +11016,16 @@ double rippleStart(const drift::Project &project, const char *id)
 void CoreTest::rippleGroupsFollowLinksAcrossTracks()
 {
     drift::Project project;
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.clips = {rippleClip("a", 0, 2), rippleClip("b", 2, 2, "ab"), rippleClip("c", 5, 1)};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     // b's audio starts earlier (a J-cut); d links on to a third track.
     a1.clips = {rippleClip("b-audio", 1.5, 2.5, "ab"), rippleClip("d", 4, 1, "dv")};
-    drift::Track v2{.type = drift::TrackType::Video};
+    drift::Track v2{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v2.clips = {rippleClip("d-video", 4, 1, "dv"), rippleClip("e", 7, 1)};
-    drift::Track other{.type = drift::TrackType::Audio};
+    drift::Track other{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     other.clips = {rippleClip("music", 3, 4)};
-    drift::Track lane{.type = drift::TrackType::Adjustment};
+    drift::Track lane{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lane.clips = {rippleClip("grade", 2, 2)};
     project.tracks() = {v1, a1, v2, other, lane};
 
@@ -8755,19 +11055,19 @@ void CoreTest::closeGapOnEmptyTracksMovesEveryFreeTrack()
 {
     const auto sec = [](double v) { return drift::secondsToUs(v); };
     drift::Project project;
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.clips = {rippleClip("a", 0, 10), rippleClip("b", 12, 2)};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.clips = {rippleClip("m1", 0, 10), rippleClip("m2", 12, 8)};
-    drift::Track a2{.type = drift::TrackType::Audio};
+    drift::Track a2{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     a2.clips = {rippleClip("span", 9, 4), rippleClip("tail", 15, 1)};
-    drift::Track t1{.type = drift::TrackType::Text};
+    drift::Track t1{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     t1.locked = true;
     t1.clips = {rippleClip("t", 13, 1)};
-    drift::Track adj{.type = drift::TrackType::Adjustment};
+    drift::Track adj{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     adj.clips = {rippleClip("g", 12, 1)};
     // A nested lane's pinned clip sits in the gap; it neither blocks nor moves.
-    drift::Track lane{.type = drift::TrackType::Adjustment};
+    drift::Track lane{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lane.adjustmentScope = drift::AdjustmentScope::ParentTrack;
     lane.parentTrackId = QStringLiteral("p");
     drift::Clip pinned = rippleClip("pin", 10.5, 1);
@@ -8794,11 +11094,11 @@ void CoreTest::closeGapOnEmptyTracksMovesEveryFreeTrack()
 
     // A linked group with a clip in the gap on one track stays as a whole, the other track reported.
     drift::Project linked;
-    drift::Track lv1{.type = drift::TrackType::Video};
+    drift::Track lv1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lv1.clips = {rippleClip("a", 0, 10), rippleClip("b", 12, 2)};
-    drift::Track lv2{.type = drift::TrackType::Video};
+    drift::Track lv2{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lv2.clips = {rippleClip("x", 12, 2, "L")};
-    drift::Track la3{.type = drift::TrackType::Audio};
+    drift::Track la3{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     la3.clips = {rippleClip("z", 10.5, 0.5), rippleClip("y", 12, 2, "L")};
     linked.tracks() = {lv1, lv2, la3};
     drift::EmptyTracksGapClose linkedResult;
@@ -8814,9 +11114,9 @@ void CoreTest::closeGapOnEmptyTracksMovesEveryFreeTrack()
     QCOMPARE(linkedResult.skipped.at(1).reason, QStringLiteral("clip_in_gap"));
 
     // The origin's own group cannot close: false, nothing changed, and the reason says why.
-    drift::Track ov{.type = drift::TrackType::Video};
+    drift::Track ov{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     ov.clips = {rippleClip("a", 0, 10), rippleClip("b", 12, 2, "L")};
-    drift::Track oa{.type = drift::TrackType::Audio};
+    drift::Track oa{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     oa.clips = {rippleClip("z", 10.5, 0.5), rippleClip("y", 12, 2, "L")};
     drift::Project origin;
     origin.tracks() = {ov, oa};
@@ -8834,9 +11134,9 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
     // A linked pair deleted from video and audio: one cleared range per track, but the following
     // pair moves back once (2 s), not once per track.
     drift::Project project;
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.clips = {rippleClip("next", 6, 2, "n")};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.clips = {rippleClip("next-audio", 6, 2, "n")};
     project.tracks() = {v1, a1};
     QStringList moved;
@@ -8847,7 +11147,7 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
 
     // Overlapping cleared ranges close by their union (6 s), not the sum (8 s).
     drift::Project overlap;
-    drift::Track single{.type = drift::TrackType::Video};
+    drift::Track single{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     single.clips = {rippleClip("later", 10, 1)};
     overlap.tracks() = {single};
     QVERIFY(drift::closeRippleRanges(overlap, {{0, 0, drift::secondsToUs(4)}, {0, drift::secondsToUs(2), drift::secondsToUs(6)}}));
@@ -8857,9 +11157,9 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
     // the delete: the two followers close together over the union, once.
     {
         drift::Project was;
-        drift::Track wv{.type = drift::TrackType::Video};
+        drift::Track wv{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         wv.clips = {rippleClip("v", 2, 2, "only"), rippleClip("v-next", 6, 1)};
-        drift::Track wa{.type = drift::TrackType::Audio};
+        drift::Track wa{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         wa.clips = {rippleClip("a", 1, 3, "only"), rippleClip("a-next", 6, 1)};
         was.tracks() = {wv, wa};
         drift::Project now = was;
@@ -8875,9 +11175,9 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
     // An earlier loose partner shifted with its clip would land on a clip that stayed: refused.
     {
         drift::Project loose;
-        drift::Track lv{.type = drift::TrackType::Video};
+        drift::Track lv{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         lv.clips = {rippleClip("follower", 7, 1, "l")};
-        drift::Track la{.type = drift::TrackType::Audio};
+        drift::Track la{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         la.clips = {rippleClip("still", 0, 1), rippleClip("partner", 2, 1, "l")};
         loose.tracks() = {lv, la};
         QString hit;
@@ -8889,9 +11189,9 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
 
     // A clip of the group inside a range to close blocks it, and nothing changes.
     drift::Project blocked;
-    drift::Track bv{.type = drift::TrackType::Video};
+    drift::Track bv{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     bv.clips = {rippleClip("pair", 6, 2, "p")};
-    drift::Track ba{.type = drift::TrackType::Audio};
+    drift::Track ba{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     ba.clips = {rippleClip("inside", 1, 1), rippleClip("pair-audio", 6, 2, "p")};
     blocked.tracks() = {bv, ba};
     QString blocker;
@@ -8902,11 +11202,11 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
     // Two earlier partners: one lands exactly on 0, the other would cross it. The blocker is the
     // one that clamped.
     drift::Project clamping;
-    drift::Track cv{.type = drift::TrackType::Video};
+    drift::Track cv{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     cv.clips = {rippleClip("first", 3, 1), rippleClip("later", 6, 1, "c")};
-    drift::Track ca{.type = drift::TrackType::Audio};
+    drift::Track ca{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     ca.clips = {rippleClip("lands-on-zero", 2, 1, "c")};
-    drift::Track cb{.type = drift::TrackType::Audio};
+    drift::Track cb{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     cb.clips = {rippleClip("crosses-zero", 1, 1, "c")};
     clamping.tracks() = {cv, ca, cb};
     blocker.clear();
@@ -9032,7 +11332,7 @@ void CoreTest::audioFadesRoundTripAndLeaveOpacity()
     clip.srcOut = drift::secondsToUs(2);
     clip.audioFadeInUs = drift::secondsToUs(0.03);
     clip.audioFadeOutUs = drift::secondsToUs(0.05);
-    project.tracks() = {drift::Track{.type = drift::TrackType::Audio}};
+    project.tracks() = {drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}};
     project.tracks()[0].clips.append(clip);
     const drift::Project back = drift::Project::fromJson(project.toJson()).value();
     QCOMPARE(back.tracks().at(0).clips.at(0).audioFadeInUs, drift::secondsToUs(0.03));
@@ -9168,6 +11468,48 @@ void CoreTest::sourceRangeToTimelineMapsSpeedAndReverse()
     QCOMPARE(out.endUs, drift::secondsToUs(11));
 }
 
+void CoreTest::sourceLabAndGuideJsonUnchanged()
+{
+    const auto compact = [](const QJsonObject &object) { return QJsonDocument(object).toJson(QJsonDocument::Compact); };
+
+    const drift::SourceRange range{QStringLiteral("r"), 1000, 2000, 1, QStringLiteral("n"), QString()};
+    QCOMPARE(compact(drift::toJson(range)), QByteArray(R"({"id":"r","inUs":1000,"name":"n","outUs":2000,"rating":1})"));
+    QCOMPARE(drift::sourceRangeFromJson(drift::toJson(range)).value(), range);
+    QJsonObject wildRange = drift::toJson(range);
+    wildRange.insert(QStringLiteral("rating"), 5);
+    QCOMPARE(drift::sourceRangeFromJson(wildRange).value().rating, 1);
+    const drift::SourceMarker marker{QStringLiteral("m"), 5, QString(), QStringLiteral("x")};
+    QCOMPARE(compact(drift::toJson(marker)), QByteArray(R"({"id":"m","note":"x","timeUs":5})"));
+    QCOMPARE(drift::sourceMarkerFromJson(drift::toJson(marker)).value(), marker);
+
+    drift::GuideSet set;
+    set.id = QStringLiteral("s");
+    set.name = QStringLiteral("n");
+    drift::GuideItem line;
+    line.id = QStringLiteral("v1");
+    line.pos = 0.25;
+    line.locked = true;
+    drift::GuideItem rect;
+    rect.id = QStringLiteral("r");
+    rect.kind = drift::GuideKind::Rect;
+    rect.color = QColor(255, 0, 0);
+    rect.left = rect.top = rect.right = rect.bottom = 0.1;
+    drift::GuideItem aspect;
+    aspect.id = QStringLiteral("a");
+    aspect.kind = drift::GuideKind::Aspect;
+    aspect.aspectW = 4;
+    aspect.aspectH = 5;
+    set.items = {line, rect, aspect};
+    QCOMPARE(compact(drift::guideSetToJson(set)),
+             QByteArray(R"({"id":"s","items":[{"color":"#ffffff","id":"v1","kind":"v","locked":true,"opacity":0.5,"pos":0.25},)"
+                        R"({"bottom":0.1,"color":"#ff0000","id":"r","kind":"rect","left":0.1,"opacity":0.5,"right":0.1,"top":0.1},)"
+                        R"({"aspectH":5,"aspectW":4,"color":"#ffffff","id":"a","kind":"aspect","opacity":0.5}],"name":"n"})"));
+    const drift::GuideSet back = drift::guideSetFromJson(drift::guideSetToJson(set)).value();
+    QCOMPARE(back.items, set.items);
+    QCOMPARE(drift::guideKindFromString(QStringLiteral("nonsense")), drift::GuideKind::Vertical);
+    QCOMPARE(drift::guideKindToString(drift::GuideKind::Horizontal), QStringLiteral("h"));
+}
+
 void CoreTest::audioHandlesForwardReverseSpeed()
 {
     drift::Clip clip;
@@ -9197,7 +11539,7 @@ void CoreTest::audioHandlesForwardReverseSpeed()
 
 void CoreTest::audioTransitionEdgeOwnsButtCutOnly()
 {
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip a;
     a.id = QStringLiteral("a");
     a.srcIn = 0;
@@ -9241,7 +11583,7 @@ void CoreTest::transcriptWordsFollowClipsOnTimeline()
     asset.kind = drift::MediaKind::Audio;
     project.addAsset(asset);
     project.setTranscript(QStringLiteral("a1"), sampleTranscript());
-    project.tracks() = {drift::Track{.type = drift::TrackType::Audio}};
+    project.tracks() = {drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}};
     // Plays source 2.5–4 s at 2x from timeline 10 s, then source 0–1 s reversed at 20 s.
     drift::Clip fast;
     fast.id = QStringLiteral("fast");
@@ -9282,7 +11624,7 @@ void CoreTest::transcriptWordsFollowTrackAudibility()
     asset.kind = drift::MediaKind::Audio;
     project.addAsset(asset);
     project.setTranscript(QStringLiteral("a1"), sampleTranscript());
-    project.tracks() = {drift::Track{.type = drift::TrackType::Audio}, drift::Track{.type = drift::TrackType::Audio}};
+    project.tracks() = {drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}, drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}};
     drift::Clip a;
     a.id = QStringLiteral("a");
     a.assetId = QStringLiteral("a1");
@@ -9451,7 +11793,7 @@ void CoreTest::clipLabelsRoundTripAndNumberCopies()
 {
     // Saved and loaded; an unlabelled clip writes no key.
     drift::Project project;
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip intro;
     intro.id = QStringLiteral("intro");
     intro.type = drift::ClipType::Text;
@@ -9496,7 +11838,7 @@ void CoreTest::clipLabelsRoundTripAndNumberCopies()
     fresh.id = QStringLiteral("fresh");
     fresh.label = QStringLiteral("outro");
     after.tracks()[0].clips += {copy, tail, fresh};
-    after.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    after.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     after.tracks()[1].clips = {tailAudio};
     QCOMPARE(drift::numberCopiedLabels(project, after), 3);
     const auto labelOf = [&after](const QString &id) {
@@ -9544,7 +11886,7 @@ void CoreTest::clipLabelsRoundTripAndNumberCopies()
 void CoreTest::diffProjectsReportsClipChanges()
 {
     drift::Project from;
-    drift::Track video{.id = QStringLiteral("v1"), .type = drift::TrackType::Video};
+    drift::Track video{.id = QStringLiteral("v1"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     const auto clip = [](const char *id, double start, double dur) {
         drift::Clip c;
         c.id = QString::fromLatin1(id);
@@ -9576,7 +11918,7 @@ void CoreTest::diffProjectsReportsClipChanges()
     b.timelineStart = drift::secondsToUs(5);
     to.tracks()[0].clips.removeAt(1);
     to.tracks()[0].clips.removeAt(1);
-    drift::Track second{.id = QStringLiteral("v2"), .type = drift::TrackType::Video};
+    drift::Track second{.id = QStringLiteral("v2"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     second.clips = {b};
     to.tracks().append(second);
 
@@ -9614,7 +11956,7 @@ void CoreTest::diffProjectsReportsClipChanges()
     // Opening a composite swaps the open tracks: not an edit. An edit inside it is reported with
     // its sequence.
     drift::Project nested = from;
-    drift::Track inner{.id = QStringLiteral("inner"), .type = drift::TrackType::Video};
+    drift::Track inner{.id = QStringLiteral("inner"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     inner.clips = {clip("n", 0, 1)};
     const QString sequence = nested.addSequence({inner});
     drift::Project opened = nested;
@@ -9628,13 +11970,13 @@ void CoreTest::diffProjectsReportsClipChanges()
 
     // Project-level state: bookmarks and the background are edits too.
     drift::Project marked = from;
-    marked.bookmarks().append({drift::secondsToUs(1), QStringLiteral("here")});
+    marked.bookmarks().append({drift::secondsToUs(1), QStringLiteral("here"), {}});
     QCOMPARE(drift::diffProjects(from, marked).settings, QStringList{QStringLiteral("bookmarks")});
 
     // A duplicated id on two tracks is matched by occurrence: identical states are identical, and
     // removing the second copy is reported.
     drift::Project twins = from;
-    drift::Track twinTrack{.id = QStringLiteral("v3"), .type = drift::TrackType::Video};
+    drift::Track twinTrack{.id = QStringLiteral("v3"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     twinTrack.clips = {clip("a", 9, 1)};
     twins.tracks().append(twinTrack);
     QVERIFY(drift::diffProjects(twins, twins).isEmpty());
@@ -9647,7 +11989,7 @@ void CoreTest::diffProjectsReportsClipChanges()
 
     // A real id that looks like a duplicate's key ("a#1") is still its own clip.
     drift::Project lookalike = twins;
-    drift::Track lookalikeTrack{.id = QStringLiteral("v4"), .type = drift::TrackType::Video};
+    drift::Track lookalikeTrack{.id = QStringLiteral("v4"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lookalikeTrack.clips = {clip("a#1", 20, 3)};
     lookalike.tracks().append(lookalikeTrack);
     QVERIFY(drift::diffProjects(lookalike, lookalike).isEmpty());
@@ -9865,7 +12207,7 @@ void CoreTest::muteAllButClipClearsSolo()
     drift::Project project;
     project.tracks().clear();
     for (int i = 0; i < 2; ++i) {
-        drift::Track track{.type = drift::TrackType::Audio};
+        drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         drift::Clip clip;
         clip.id = QStringLiteral("clip%1").arg(i);
         clip.type = drift::ClipType::Audio;
@@ -10218,7 +12560,8 @@ void CoreTest::detectImportFormatByExtensionAndContent()
     const auto make = [&](const QString &name, const QByteArray &content) {
         const QString path = dir.filePath(name);
         QFile f(path);
-        f.open(QIODevice::WriteOnly);
+        if (!f.open(QIODevice::WriteOnly))
+            QTest::qFail("cannot create fixture file", __FILE__, __LINE__);
         f.write(content);
         f.close();
         return path;
@@ -10357,8 +12700,8 @@ void CoreTest::timelineExporterRoundTripsFcpxmlEdlOtioAndTsv()
     p.setFps(24);
     p.setResolution(1920, 1080);
     if (p.tracks().isEmpty())
-        p.tracks().append(drift::Track{.id = QStringLiteral("v1"), .type = drift::TrackType::Video});
-    p.tracks().append(drift::Track{.id = QStringLiteral("a1"), .type = drift::TrackType::Audio});
+        p.tracks().append(drift::Track{.id = QStringLiteral("v1"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    p.tracks().append(drift::Track{.id = QStringLiteral("a1"), .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip vClip;
     vClip.id = QStringLiteral("v1");
@@ -10459,6 +12802,139 @@ void CoreTest::timelineExporterRoundTripsFcpxmlEdlOtioAndTsv()
     const auto exported = drift::interchange::exportProjectInterchange(p, outOtio);
     QVERIFY2(exported.has_value(), exported ? "" : qPrintable(exported.error()));
     QVERIFY(QFileInfo::exists(outOtio));
+}
+
+void CoreTest::chapterSpansSortingClampingDedupAndFallback()
+{
+    drift::Project p;
+    drift::Clip c;
+    c.id = QStringLiteral("c1");
+    c.timelineStart = 0;
+    c.timelineDuration = drift::secondsToUs(100.0);
+    p.tracks()[0].clips.append(c);
+
+    // Empty bookmarks -> empty spans.
+    QVERIFY(drift::interchange::chapterSpans(p).isEmpty());
+
+    // Unsorted bookmarks, duplicate timestamp, untitled fallback, and color.
+    p.bookmarks().append(drift::Bookmark{drift::secondsToUs(40.0), QStringLiteral("   "), QColor()});
+    p.bookmarks().append(drift::Bookmark{drift::secondsToUs(10.0), QStringLiteral(" First "), QColor(QStringLiteral("#336699"))});
+    p.bookmarks().append(drift::Bookmark{drift::secondsToUs(10.0), QStringLiteral("Duplicate"), QColor()});
+    p.bookmarks().append(drift::Bookmark{drift::secondsToUs(100.0), QStringLiteral("AtEnd"), QColor()});
+    p.bookmarks().append(drift::Bookmark{drift::secondsToUs(0.0), QStringLiteral("Intro"), QColor()});
+
+    const auto spans = drift::interchange::chapterSpans(p);
+    QCOMPARE(spans.size(), 3);
+
+    QCOMPARE(spans[0].index, 1);
+    QCOMPARE(spans[0].startUs, drift::secondsToUs(0.0));
+    QCOMPARE(spans[0].endUs, drift::secondsToUs(10.0));
+    QCOMPARE(spans[0].title, QStringLiteral("Intro"));
+    QVERIFY(!spans[0].color.isValid());
+
+    QCOMPARE(spans[1].index, 2);
+    QCOMPARE(spans[1].startUs, drift::secondsToUs(10.0));
+    QCOMPARE(spans[1].endUs, drift::secondsToUs(40.0));
+    QCOMPARE(spans[1].title, QStringLiteral("First"));
+    QCOMPARE(spans[1].color, QColor(QStringLiteral("#336699")));
+
+    QCOMPARE(spans[2].index, 3);
+    QCOMPARE(spans[2].startUs, drift::secondsToUs(40.0));
+    QCOMPARE(spans[2].endUs, drift::secondsToUs(100.0));
+    QCOMPARE(spans[2].title, QStringLiteral("Chapter 3"));
+
+    // Range clamping excludes bookmarks outside [rangeStartUs, rangeEndUs) and caps final endUs.
+    const auto ranged = drift::interchange::chapterSpans(p, drift::secondsToUs(5.0), drift::secondsToUs(50.0));
+    QCOMPARE(ranged.size(), 2);
+    QCOMPARE(ranged[0].index, 1);
+    QCOMPARE(ranged[0].startUs, drift::secondsToUs(10.0));
+    QCOMPARE(ranged[0].endUs, drift::secondsToUs(40.0));
+    QCOMPARE(ranged[1].index, 2);
+    QCOMPARE(ranged[1].startUs, drift::secondsToUs(40.0));
+    QCOMPARE(ranged[1].endUs, drift::secondsToUs(50.0));
+    QCOMPARE(ranged[1].title, QStringLiteral("Chapter 2"));
+
+    QVERIFY(drift::interchange::chapterSpans(p, drift::secondsToUs(50.0), drift::secondsToUs(50.0)).isEmpty());
+}
+
+void CoreTest::chapterExportersTxtCsvAndJson()
+{
+    QCOMPARE(drift::interchange::formatYouTubeTimestamp(-1000), QStringLiteral("0:00"));
+    QCOMPARE(drift::interchange::formatYouTubeTimestamp(0), QStringLiteral("0:00"));
+    QCOMPARE(drift::interchange::formatYouTubeTimestamp(drift::secondsToUs(65.0)), QStringLiteral("1:05"));
+    QCOMPARE(drift::interchange::formatYouTubeTimestamp(drift::secondsToUs(754.0)), QStringLiteral("12:34"));
+    QCOMPARE(drift::interchange::formatYouTubeTimestamp(drift::secondsToUs(3725.0)), QStringLiteral("1:02:05"));
+
+    drift::Project p;
+    p.setName(QStringLiteral("Episode 1"));
+    p.setFps(30);
+    drift::Clip c;
+    c.id = QStringLiteral("c1");
+    c.timelineStart = 0;
+    c.timelineDuration = drift::secondsToUs(120.0);
+    p.tracks()[0].clips.append(c);
+
+    p.bookmarks().append(drift::Bookmark{0, QStringLiteral("Intro"), QColor(QStringLiteral("#112233"))});
+    p.bookmarks().append(drift::Bookmark{drift::secondsToUs(83.0), QStringLiteral("Main, \"Quoted\""), QColor()});
+
+    const QByteArray txt = drift::interchange::exportToChaptersTxt(p);
+    QCOMPARE(QString::fromUtf8(txt), QStringLiteral("0:00 Intro\n1:23 Main, \"Quoted\"\n"));
+
+    const QByteArray csv = drift::interchange::exportToChaptersCsv(p);
+    const QStringList csvLines = QString::fromUtf8(csv).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    QCOMPARE(csvLines.size(), 3);
+    QCOMPARE(csvLines[0], QStringLiteral("index,start_seconds,end_seconds,duration_seconds,start_timecode,end_timecode,title"));
+    QCOMPARE(csvLines[1], QStringLiteral("1,0.000,83.000,83.000,00:00:00:00,00:01:23:00,Intro"));
+    QCOMPARE(csvLines[2], QStringLiteral("2,83.000,120.000,37.000,00:01:23:00,00:02:00:00,\"Main, \"\"Quoted\"\"\""));
+
+    const QByteArray json = drift::interchange::exportToChaptersJson(p);
+    const QJsonDocument doc = QJsonDocument::fromJson(json);
+    QVERIFY(doc.isObject());
+    const QJsonObject root = doc.object();
+    QCOMPARE(root.value(QStringLiteral("project")).toString(), QStringLiteral("Episode 1"));
+    QCOMPARE(root.value(QStringLiteral("durationSeconds")).toDouble(), 120.0);
+    const QJsonArray chapters = root.value(QStringLiteral("chapters")).toArray();
+    QCOMPARE(chapters.size(), 2);
+    const QJsonObject ch0 = chapters.at(0).toObject();
+    QCOMPARE(ch0.value(QStringLiteral("index")).toInt(), 1);
+    QCOMPARE(ch0.value(QStringLiteral("startSeconds")).toDouble(), 0.0);
+    QCOMPARE(ch0.value(QStringLiteral("endSeconds")).toDouble(), 83.0);
+    QCOMPARE(ch0.value(QStringLiteral("durationSeconds")).toDouble(), 83.0);
+    QCOMPARE(ch0.value(QStringLiteral("title")).toString(), QStringLiteral("Intro"));
+    QCOMPARE(ch0.value(QStringLiteral("color")).toString(), QStringLiteral("#112233"));
+    const QJsonObject ch1 = chapters.at(1).toObject();
+    QCOMPARE(ch1.value(QStringLiteral("title")).toString(), QStringLiteral("Main, \"Quoted\""));
+    QVERIFY(!ch1.contains(QStringLiteral("color")));
+
+    // analyzeExport treats chapter formats like marker-only exports.
+    for (const QString &fmt : {QStringLiteral("chapters_txt"), QStringLiteral("chapters_csv"), QStringLiteral("chapters_json")}) {
+        const auto report = drift::interchange::analyzeExport(p, fmt);
+        QCOMPARE(report.issues.size(), 1);
+        QCOMPARE(report.issues.first().category, QStringLiteral("clips"));
+    }
+
+    QTemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+    QVERIFY(drift::interchange::exportProjectInterchange(
+        p, tmpDir.filePath(QStringLiteral("chapters.txt")), QStringLiteral("chapters_txt")).has_value());
+    QVERIFY(drift::interchange::exportProjectInterchange(
+        p, tmpDir.filePath(QStringLiteral("chapters.csv"))).has_value());
+    QVERIFY(drift::interchange::exportProjectInterchange(
+        p, tmpDir.filePath(QStringLiteral("chapters.json"))).has_value());
+}
+
+void CoreTest::sanitizeChapterFilenameCases()
+{
+    QCOMPARE(drift::interchange::sanitizeChapterFilename(1, 5, QStringLiteral("Intro")),
+             QStringLiteral("01 - Intro"));
+    QCOMPARE(drift::interchange::sanitizeChapterFilename(3, 100, QStringLiteral("Part: 3 / A*B?\"<|>\\")),
+             QStringLiteral("003 - Part_ 3 _ A_B______"));
+    QCOMPARE(drift::interchange::sanitizeChapterFilename(2, 10, QStringLiteral("  Hello   World  ")),
+             QStringLiteral("02 - Hello World"));
+    QCOMPARE(drift::interchange::sanitizeChapterFilename(4, 10, QStringLiteral("   ")),
+             QStringLiteral("04 - Chapter"));
+    QCOMPARE(drift::interchange::sanitizeChapterFilename(1, 9, QStringLiteral("A\x01\x1f""B")),
+             QStringLiteral("01 - A__B"));
 }
 
 QTEST_MAIN(CoreTest)

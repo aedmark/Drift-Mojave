@@ -35,6 +35,8 @@ ManipOverlay {
 
     // A text clip was double-clicked or double-tapped: the panel opens its inline editor.
     signal textEditRequested(int track, int clip)
+    // A caption was double-clicked or double-tapped at this canvas point (project px).
+    signal subtitleWordRequested(int track, int clip, real x, real y)
 
     // In 3D mode the scene camera, as a gizmo box at its eye (see previewCameraBox).
     property var cameraBox: null
@@ -174,6 +176,7 @@ ManipOverlay {
             const x = a[i]
             const y = b[i]
             if (x.track !== y.track || x.clip !== y.clip || x.kind !== y.kind
+                    || x.textLayoutMode !== y.textLayoutMode || x.textInkGuide !== y.textInkGuide
                     || x.x !== y.x || x.y !== y.y
                     || x.width !== y.width || x.height !== y.height
                     || x.rotation !== y.rotation
@@ -201,14 +204,14 @@ ManipOverlay {
         return true
     }
 
-    function refreshOverlay() {
+    function refreshOverlay(endingGesture = false) {
         // Rebuilding the model mid-drag would destroy the delegate that owns the grab. A burst of
         // nudges is no drag: each key's result has to show for the next one to build on.
         if (EditorState.drag.interacting && EditorState.drag.kind !== "nudge")
             return
         // Playhead ticks ~60 Hz; rebuilding grips every tick during playback is wasted work and
         // stalls the UI on long timelines.
-        if (EditorState.playing)
+        if (EditorState.playing && !endingGesture)
             return
         const camera = EditorState.preview.cameraBox(viewport)
         cameraBox = camera.kind === "camera" ? camera : null
@@ -384,8 +387,9 @@ ManipOverlay {
     // The boxes' own live state follows the session: whichever way it closed, nothing may keep
     // writing to the project from a pointer that is still down.
     function resetGestures() {
+        const hadBox = activeBox !== null
         for (let i = 0; i < clipRepeater.count; ++i) {
-            const item = clipRepeater.itemAt(i)
+            const item = clipRepeater.itemAt(i) as TransformClipBox
             if (item)
                 item.clearGesture()
         }
@@ -396,7 +400,7 @@ ManipOverlay {
         snapLinesY = []
         lastGuideX = -1
         lastGuideY = -1
-        Qt.callLater(refreshOverlay)
+        refreshOverlay(hadBox)
     }
 
     function freshBoxes() {
@@ -574,6 +578,45 @@ ManipOverlay {
                     }
                 }
             }
+        }
+    }
+
+    // Watch the whole preview, including the space around the canvas. A drag cancels the tap.
+    TapHandler {
+        id: canvasTap
+        enabled: !root.mode3d && !root.interacting
+        acceptedButtons: Qt.LeftButton
+        gesturePolicy: TapHandler.DragThreshold
+        property int pressMods: 0
+
+        onPressedChanged: {
+            if (pressed)
+                pressMods = point.modifiers
+        }
+        onTapped: (eventPoint) => {
+            root.forceActiveFocus()
+            const additive = (pressMods & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0
+                             || root.addToSelection
+            const scenePoint = eventPoint.scenePosition
+            const p = stage.mapFromItem(null, scenePoint.x, scenePoint.y)
+            if (!stage.contains(p) || root.overlayClips.length === 0) {
+                if (!additive)
+                    EditorState.clearSelection()
+                return
+            }
+            const c = root.overlayClips[0]
+            const canvasPoint = Qt.point(p.x * c.canvasWidth / Math.max(1, stage.width),
+                                         p.y * c.canvasHeight / Math.max(1, stage.height))
+            const doubleTap = tapCount === 2
+            const hit = EditorState.preview.selectCanvasClip(canvasPoint, root.viewport,
+                                                             additive, doubleTap)
+            if (hit.track < 0 || additive)
+                return
+            Haptics.select()
+            if (doubleTap && hit.kind === "text")
+                root.textEditRequested(hit.track, hit.clip)
+            else if (doubleTap && hit.kind === "subtitle")
+                root.subtitleWordRequested(hit.track, hit.clip, canvasPoint.x, canvasPoint.y)
         }
     }
 

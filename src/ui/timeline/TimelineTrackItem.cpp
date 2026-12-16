@@ -273,7 +273,7 @@ void appendDashedOutline(QVector<Vertex> &out, const QRectF &r, double width, co
         const double from = std::max(in.left(), minX);
         const double to = std::min(in.right(), maxX);
         double x = in.left() + std::floor((from - in.left()) / (kDash + kGap)) * (kDash + kGap);
-        for (; x < to; x += kDash + kGap) { // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+        for (; x < to; x += kDash + kGap) {
             const double a = std::max(x, from);
             const double b = std::min(x + kDash, to);
             if (b > a)
@@ -285,7 +285,7 @@ void appendDashedOutline(QVector<Vertex> &out, const QRectF &r, double width, co
     for (const double x : {in.left(), in.right()}) {
         if (x < minX || x > maxX)
             continue;
-        for (double y = in.top(); y < in.bottom(); y += kDash + kGap) // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+        for (double y = in.top(); y < in.bottom(); y += kDash + kGap)
             appendStroke(out, {QPointF(x, y), QPointF(x, std::min(y + kDash, in.bottom()))}, width, c, ox);
     }
 }
@@ -310,7 +310,7 @@ void appendChevrons(QVector<Vertex> &out, const QRectF &r, double width, const Q
         const auto at = [&](double x) { return QPointF(x, a.y() + (b.y() - a.y()) * (x - a.x()) / (b.x() - a.x())); };
         appendStroke(out, {at(lo), at(hi)}, width, c, ox);
     };
-    for (double x = std::floor((from - depth) / kStep) * kStep; x < to; x += kStep) { // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+    for (double x = std::floor((from - depth) / kStep) * kStep; x < to; x += kStep) {
         const QPointF top(x, r.top());
         const QPointF tip(x + depth, mid);
         const QPointF bottom(x, r.bottom());
@@ -734,6 +734,16 @@ void TimelineTrackItem::setHaptics(QObject *haptics)
     emit servicesChanged();
 }
 
+void TimelineTrackItem::setSlipTool(bool on)
+{
+    if (m_slipTool == on)
+        return;
+    m_slipTool = on;
+    if (!on)
+        unsetCursor();
+    emit slipToolChanged();
+}
+
 bool TimelineTrackItem::lifted() const
 {
     return (m_drag.moving || m_drag.armed) && m_drag.touch;
@@ -745,6 +755,96 @@ TimelineClipInfo TimelineTrackItem::clipInfo(int index) const
         return {};
     const TimelineClipsModel::Row &row = m_clips->rows().at(index);
     return {row.id, row.start, row.duration, row.kind, row.adjustmentKind};
+}
+
+namespace {
+
+constexpr double kVolumeLineWidth = 1.5;
+constexpr double kVolumeLineReach = 4.0;
+
+// The volume keys are over the whole clip, so `x` is measured from its left edge and `width` is
+// the whole clip's, whichever repeat it falls in.
+double volumeGainAt(const TimelineClipsModel::Row &row, double x, double width)
+{
+    if (row.volumeTyped.isEmpty() || width <= 0.0)
+        return 1.0;
+    return std::clamp(row.volumeTyped.evaluateAt(drift::secondsToUs(x / width * row.duration)), 0.0,
+                      2.0);
+}
+
+} // namespace
+
+int TimelineTrackItem::volumeLineRow(const QString &clipId, QRectF *area, QRectF *rect) const
+{
+    if (!m_clips || !m_viewState || !m_editor)
+        return -1;
+    const bool audio = m_trackType == QLatin1String("audio");
+    if (!audio && !(m_trackType == QLatin1String("video") && m_clipDisplay == 2))
+        return -1;
+    const auto &rows = m_clips->rows();
+    for (int i = 0; i < rows.size(); ++i) {
+        const TimelineClipsModel::Row &row = rows.at(i);
+        if (row.id != clipId)
+            continue;
+        if (row.path.isEmpty() || (!audio && !row.hasEmbeddedAudio))
+            return -1;
+        *rect = effectiveRect(i);
+        const double band = std::min(m_viewState->styleValues().headerBandHeight,
+                                     std::max(0.0, rect->height() * 0.5));
+        *area = QRectF(rect->left(), rect->top() + band, rect->width(),
+                       std::max(0.0, rect->height() - band));
+        return area->height() > 0.0 ? i : -1;
+    }
+    return -1;
+}
+
+bool TimelineTrackItem::volumeLineHit(const QString &clipId, double x, double y) const
+{
+    QRectF area;
+    QRectF rect;
+    const int index = volumeLineRow(clipId, &area, &rect);
+    if (index < 0 || x < 0.0 || x > rect.width())
+        return false;
+    const double lineY = area.bottom() - rect.top()
+                         - timelinelayout::volumeLineFraction(volumeGainAt(m_clips->rows().at(index), x, rect.width()))
+                               * area.height();
+    return std::abs(y - lineY) <= kVolumeLineReach;
+}
+
+double TimelineTrackItem::volumeLineGain(const QString &clipId, double x) const
+{
+    QRectF area;
+    QRectF rect;
+    const int index = volumeLineRow(clipId, &area, &rect);
+    return index >= 0 ? volumeGainAt(m_clips->rows().at(index), x, rect.width()) : 0.0;
+}
+
+double TimelineTrackItem::volumeDragDeltaDb(const QString &clipId, double pressGain, double y) const
+{
+    QRectF area;
+    QRectF rect;
+    if (volumeLineRow(clipId, &area, &rect) < 0)
+        return 0.0;
+    const double newGain = timelinelayout::volumeFromLineFraction(
+        (area.bottom() - rect.top() - y) / area.height());
+    if (newGain <= 0.0)
+        return -200.0;
+    // A muted clip has no level to scale from, so it comes back up from the bottom of the line.
+    const double refGain = pressGain > 0.0 ? pressGain : timelinelayout::volumeFromLineFraction(1e-9);
+    return 20.0 * std::log10(newGain / refGain);
+}
+
+QString TimelineTrackItem::volumeDragLabel(const QString &clipId, double y) const
+{
+    QRectF area;
+    QRectF rect;
+    if (volumeLineRow(clipId, &area, &rect) < 0)
+        return {};
+    const double gain = timelinelayout::volumeFromLineFraction(
+        (area.bottom() - rect.top() - y) / area.height());
+    if (gain <= 0.0)
+        return tr("Muted");
+    return tr("%1 dB").arg(20.0 * std::log10(gain), 0, 'f', 1);
 }
 
 void TimelineTrackItem::setLivePreview(const QString &clipId, bool active, double start,
@@ -1176,6 +1276,9 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
                           looping ? row.id + QLatin1Char('#') + QString::number(p.number) : row.id,
                           rect.left(), rect.width(), rect, clipRadius, clipCorners);
         }
+        if (!showWaveformBar && m_editor && !row.path.isEmpty()
+            && (m_trackType == QLatin1String("audio") || row.hasEmbeddedAudio))
+            buildVolumeLine(index, area, rect, clipRadius, clipCorners);
     }
 
     // A hairline where each repeat starts over.
@@ -1310,7 +1413,7 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
         const double gap = 3.0;
         const double right = rect.right() - 4.0;
         const double chipTop = contentRect.center().y() - chipH / 2.0;
-        const auto labelOf = [this](const EffectBadge &fx) {
+        const auto labelOf = [](const EffectBadge &fx) {
             const QString label = fx.label;
             return label.isEmpty() ? tr("Effect") : label;
         };
@@ -1912,6 +2015,41 @@ void TimelineTrackItem::buildWaveform(int index, const QRectF &area, double clip
             *bottom = std::min(*bottom, clipRect.bottom() - inset);
     };
 
+    // Separate bars rather than a solid fill: with a column per pixel, neighbouring peaks merge
+    // into one block and pauses between words disappear. The grid is anchored to source time, so
+    // bars stay with their audio while scrolling or trimming instead of shimmering.
+    constexpr int kBarWidth = 2;
+    constexpr int kBarPitch = 3;
+    const qint64 gridOrigin = qint64(std::floor(inPoint / srcPerPx + span.left));
+    const int firstBar = -int(((gridOrigin % kBarPitch) + kBarPitch) % kBarPitch);
+    const auto drawBars = [&](const QVector<float> &values, double mid, double scale, double cap,
+                              bool hairline) {
+        for (int b = firstBar; b < w; b += kBarPitch) {
+            const int c0 = std::max(0, b);
+            const int c1 = std::min(w, b + kBarWidth);
+            if (c1 <= c0)
+                continue;
+            double level = 0.0;
+            for (int x = c0; x < c1; ++x)
+                level = std::max(level, columnPeak(values, x));
+            const int centre = (c0 + c1 - 1) / 2;
+            double amp = std::min(level * scale * volumeAt(centre), cap);
+            if (hairline)
+                amp = std::max(0.5, amp);
+            else if (amp <= 0.5)
+                continue;
+            const double x0 = left + c0 - ox;
+            const double x1 = left + c1 - ox;
+            double y0 = mid - amp;
+            double y1 = mid + amp;
+            fitColumn(centre, &y0, &y1);
+            if (y1 <= y0)
+                continue;
+            appendQuad(m_over, vertex(x0, y0, color), vertex(x1, y0, color), vertex(x1, y1, color),
+                       vertex(x0, y1, color));
+        }
+    };
+
     if (laneCount > 1 && cached.lanes.size() == laneCount) {
         const double laneH = area.height() / laneCount;
         for (int c = 0; c < laneCount; ++c) {
@@ -1920,18 +2058,7 @@ void TimelineTrackItem::buildWaveform(int index, const QRectF &area, double clip
                 continue;
             const double mid = area.top() + c * laneH + laneH / 2.0;
             const double half = (laneH / 2.0) * 0.85;
-            for (int x = 0; x < w; ++x) {
-                const double amp = std::max(0.5, std::min(columnPeak(values, x) * half * volumeAt(x),
-                                                          laneH / 2.0));
-                const double x0 = left + x - ox;
-                double y0 = mid - amp;
-                double y1 = mid + amp;
-                fitColumn(x, &y0, &y1);
-                if (y1 <= y0)
-                    continue;
-                appendQuad(m_over, vertex(x0, y0, color), vertex(x0 + 1.0, y0, color),
-                           vertex(x0 + 1.0, y1, color), vertex(x0, y1, color));
-            }
+            drawBars(values, mid, half, laneH / 2.0, true);
         }
         QColor divider = s.panelBorder;
         divider.setAlphaF(divider.alphaF() * s.waveformDividerOpacity);
@@ -1954,22 +2081,78 @@ void TimelineTrackItem::buildWaveform(int index, const QRectF &area, double clip
 
     if (cached.peaks.isEmpty())
         return;
-    const double mid = area.top() + area.height() / 2.0;
     const double halfHeight = area.height() / 2.0;
+    drawBars(cached.peaks, area.top() + halfHeight, halfHeight * 0.9, halfHeight, false);
+}
+
+void TimelineTrackItem::buildVolumeLine(int index, const QRectF &area, const QRectF &clipRect,
+                                        double clipRadius, int clipCorners)
+{
+    const TimelineClipsModel::Row &row = m_clips->rows().at(index);
+    if (area.height() <= 0.0)
+        return;
+    const double ox = m_originX;
+    const QColor color = m_viewState->styleValues().volumeLine;
+    const double half = kVolumeLineWidth / 2.0;
+
+    const timelinelayout::Span span =
+        timelinelayout::waveformSpan(clipRect.left(), clipRect.width(), m_window, kWaveformWindowMax);
+    const int w = int(std::floor(span.width));
+    if (w < 1)
+        return;
+    const double left = clipRect.left() + span.left;
+
+    const auto yAt = [&](int x) {
+        const double gain = volumeGainAt(row, span.left + x, clipRect.width());
+        return area.bottom() - timelinelayout::volumeLineFraction(gain) * area.height();
+    };
+    // Keeps the line inside the clip's rounded corners, like the waveform columns.
+    const auto fit = [&](double xa, double *top, double *bottom) {
+        const double dl = xa - clipRect.left();
+        const double dr = clipRect.right() - xa;
+        const bool leftSide = dl < dr;
+        const double d = std::max(0.0, std::min(dl, dr));
+        if (clipRadius < 0.5 || d >= clipRadius)
+            return;
+        const double dx = clipRadius - d;
+        const double inset = clipRadius - std::sqrt(std::max(0.0, clipRadius * clipRadius - dx * dx));
+        if (clipCorners & (leftSide ? TopLeft : TopRight))
+            *top = std::max(*top, clipRect.top() + inset);
+        if (clipCorners & (leftSide ? BottomLeft : BottomRight))
+            *bottom = std::min(*bottom, clipRect.bottom() - inset);
+    };
+    const auto nearCorner = [&](int x) {
+        const double xa = left + x;
+        return std::min(xa - clipRect.left(), clipRect.right() - xa) < clipRadius + 1.0;
+    };
+    const auto addSegment = [&](int xa, double ya, int xb, double yb) {
+        double topA = ya - half;
+        double botA = ya + half;
+        double topB = yb - half;
+        double botB = yb + half;
+        fit(left + xa, &topA, &botA);
+        fit(left + xb, &topB, &botB);
+        if (botA <= topA || botB <= topB)
+            return;
+        appendQuad(m_over, vertex(left + xa - ox, topA, color), vertex(left + xb - ox, topB, color),
+                   vertex(left + xb - ox, botB, color), vertex(left + xa - ox, botA, color));
+    };
+
+    // A flat stretch is one quad; only a changing level, or the rounded ends, cost one per column.
+    double y0 = yAt(0);
+    int runStart = 0;
     for (int x = 0; x < w; ++x) {
-        const double amp = std::min(columnPeak(cached.peaks, x) * halfHeight * 0.9 * volumeAt(x),
-                                    halfHeight);
-        if (amp <= 0.5)
+        const double y1 = yAt(x + 1);
+        if (std::abs(y1 - y0) < 0.01 && !nearCorner(x) && !nearCorner(x + 1))
             continue;
-        const double x0 = left + x - ox;
-        double y0 = mid - amp;
-        double y1 = mid + amp;
-        fitColumn(x, &y0, &y1);
-        if (y1 <= y0)
-            continue;
-        appendQuad(m_over, vertex(x0, y0, color), vertex(x0 + 1.0, y0, color),
-                   vertex(x0 + 1.0, y1, color), vertex(x0, y1, color));
+        if (x > runStart)
+            addSegment(runStart, y0, x, y0);
+        addSegment(x, y0, x + 1, y1);
+        y0 = y1;
+        runStart = x + 1;
     }
+    if (w > runStart)
+        addSegment(runStart, y0, w, y0);
 }
 
 void TimelineTrackItem::buildFilmstrip(int index, const QRectF &body, const QRectF &clipRect,
@@ -2270,7 +2453,9 @@ void TimelineTrackItem::mousePressEvent(QMouseEvent *event)
     // treating it as dead left a finger-wide strip at each end of every clip that did nothing.
     const bool touchEdgeOfUnselected = touch && index >= 0
                                        && zone != Zone::None && !isSelected(index);
-    if (index < 0 || (zone != Zone::Body && !touchEdgeOfUnselected) || !m_editor || !m_viewState) {
+    const bool slipToolPress = m_slipTool && !touch && event->button() == Qt::LeftButton;
+    if (index < 0 || (zone != Zone::Body && !touchEdgeOfUnselected && !slipToolPress) || !m_editor
+        || !m_viewState) {
         event->ignore();
         return;
     }
@@ -2293,10 +2478,7 @@ void TimelineTrackItem::mousePressEvent(QMouseEvent *event)
     m_drag.rightButton = event->button() == Qt::RightButton;
     m_drag.touch = touch;
 
-    const bool isAlt = (event->modifiers() & Qt::AltModifier) != 0;
-    m_drag.slipping = (isAlt || m_slipToolActive) && !m_drag.rightButton;
-    m_drag.slipDeltaSeconds = 0.0;
-    m_drag.sliding = !m_drag.slipping && m_slideToolActive && !m_drag.rightButton;
+    m_drag.sliding = !m_slipTool && m_slideToolActive && !m_drag.rightButton;
     m_drag.slideStartSeconds = m_clips->rows().at(index).start;
     m_drag.slideTargetStart = m_drag.slideStartSeconds;
 
@@ -2310,11 +2492,20 @@ void TimelineTrackItem::mousePressEvent(QMouseEvent *event)
         return;
     }
 
-    if (m_drag.slipping) {
+    // The slip tool works on any clip; Alt+drag slips a clip that is already selected.
+    const bool altSlip = !touch && event->button() == Qt::LeftButton && wasSelected
+                         && (event->modifiers() & Qt::AltModifier);
+    if (slipToolPress || altSlip) {
+        // Like the select tool, leave the selection alone in multi-select mode.
+        if (!wasSelected && !m_viewState->multiSelectActive())
+            m_editor->selectClip(m_trackIndex, index);
+        m_drag.slipping = true;
         setKeepMouseGrab(true);
-        if (m_editor)
-            m_editor->beginPreviewDrag(tr("Slip clip"));
-    } else if (m_drag.sliding) {
+        emit slipStarted(index);
+        event->accept();
+        return;
+    }
+    if (m_drag.sliding) {
         setKeepMouseGrab(true);
         if (m_editor)
             m_editor->beginPreviewDrag(tr("Slide edit"));
@@ -2413,24 +2604,13 @@ void TimelineTrackItem::mouseMoveEvent(QMouseEvent *event)
         return;
     }
     if (m_drag.slipping) {
-        const QPointF delta = mapFromScene(event->scenePosition()) - m_drag.pressItemPos;
-        const double pps = m_viewState ? m_viewState->pxPerSecond() : 100.0;
-        const double deltaSec = -delta.x() / pps;
-        m_drag.slipDeltaSeconds = deltaSec;
-        if (m_editor) {
-            const QVariantMap preview = m_editor->previewSlipClip(m_trackIndex, m_drag.clipIndex, deltaSec);
-            if (preview.value(QStringLiteral("ok")).toBool()) {
-                const double inPt = preview.value(QStringLiteral("inPoint")).toDouble();
-                const double outPt = preview.value(QStringLiteral("outPoint")).toDouble();
-                const double startSec = preview.value(QStringLiteral("start")).toDouble();
-                const double durSec = preview.value(QStringLiteral("duration")).toDouble();
-                setLivePreview(m_drag.clipId, true, startSec, durSec, inPt, outPt);
-                if (m_viewState && m_drag.clipIndex < m_clips->rows().size()) {
-                    const auto &row = m_clips->rows().at(m_drag.clipIndex);
-                    m_viewState->setTrimFollow(row.linkId, row.id, startSec, durSec, inPt, outPt, {}, 0.0);
-                }
-            }
+        const qreal dx = mapFromScene(event->scenePosition()).x() - m_drag.pressItemPos.x();
+        if (!m_drag.didDrag && std::abs(dx) <= 2.0) {
+            event->accept();
+            return;
         }
+        m_drag.didDrag = true;
+        emit slipUpdated(m_drag.clipIndex, dx);
         event->accept();
         return;
     }
@@ -2505,27 +2685,18 @@ void TimelineTrackItem::finishPress(bool canceled)
 {
     const DragState drag = m_drag;
     m_drag = DragState{};
+    if (drag.slipping) {
+        setKeepMouseGrab(false);
+        if (canceled)
+            emit slipCanceled(drag.clipIndex);
+        scheduleRebuild();
+        return;
+    }
     m_longPress.stop();
     setKeepMouseGrab(false);
     setKeepTouchGrab(false);
     if (drag.moving || drag.armed)
         emit draggingChanged();
-
-    if (drag.slipping) {
-        setLivePreview(drag.clipId, false, 0, 0, 0, 0);
-        if (m_viewState)
-            m_viewState->clearTrimFollow();
-        if (canceled) {
-            if (m_editor) {
-                m_editor->endSlipPreview();
-                m_editor->cancelPreviewDrag();
-            }
-        } else if (m_editor) {
-            m_editor->commitSlipClip(m_trackIndex, drag.clipIndex, drag.slipDeltaSeconds);
-        }
-        scheduleRebuild();
-        return;
-    }
 
     if (drag.sliding) {
         setLivePreview(drag.clipId, false, 0, 0, 0, 0);
@@ -2594,6 +2765,16 @@ void TimelineTrackItem::mouseReleaseEvent(QMouseEvent *event)
 {
     if (!m_drag.pressed) {
         event->ignore();
+        return;
+    }
+    if (m_drag.slipping) {
+        const qreal dx = mapFromScene(event->scenePosition()).x() - m_drag.pressItemPos.x();
+        const DragState drag = m_drag;
+        m_drag = DragState{};
+        setKeepMouseGrab(false);
+        emit slipFinished(drag.clipIndex, dx, drag.didDrag);
+        scheduleRebuild();
+        event->accept();
         return;
     }
     if (m_drag.moving)
@@ -2712,8 +2893,7 @@ void TimelineTrackItem::setHovered(const QString &clipId, bool body, const QPoin
             narrow = m_viewState && visual.rect.width() < m_viewState->styleValues().clipControlsMinWidth;
     }
     const qreal dpr = window() ? window()->devicePixelRatio() : 1.0;
-    const bool isAlt = (QGuiApplication::keyboardModifiers() & Qt::AltModifier) != 0;
-    if (m_drag.slipping || m_drag.sliding || (body && (isAlt || m_slipToolActive || m_slideToolActive)))
+    if ((m_slipTool && !clipId.isEmpty()) || m_drag.slipping || m_drag.sliding || (body && m_slideToolActive))
         setCursor(timelineCursor(TimelineCursorKind::Slip, 0, dpr));
     else if (body && !m_drag.pressed && !narrow)
         setCursor(timelineCursor(TimelineCursorKind::Move, 0, dpr));

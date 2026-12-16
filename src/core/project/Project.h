@@ -5,6 +5,7 @@
 #include "core/project/media/MediaAsset.h"
 #include "core/project/Transcript.h"
 #include "core/project/Track.h"
+#include "core/text/TextShading.h"
 #include "core/base/Time.h"
 
 #include <QColor>
@@ -17,6 +18,7 @@
 #include <QStringList>
 
 #include <initializer_list>
+#include <optional>
 
 namespace drift {
 
@@ -57,9 +59,13 @@ enum class BackgroundKind { Color, Blur, Transparent };
 
 struct Background
 {
+    static constexpr int minBlurScalePercent = 100;
+    static constexpr int maxBlurScalePercent = 400;
+
     BackgroundKind kind = BackgroundKind::Color;
     QColor color = Qt::black;    // used when kind == Color
     double blurStrength = 20.0;  // px blur radius; used when kind == Blur
+    int blurScalePercent = minBlurScalePercent;
 };
 
 inline QString backgroundKindToString(BackgroundKind kind)
@@ -172,11 +178,53 @@ struct Sequence
     TrackList tracks;
 };
 
+struct LegacyCarry;
+
+// One asset in a project document, with its transcript beside it when a save keeps transcripts.
+struct SavedAsset
+{
+    MediaAsset asset;
+    TranscriptPtr transcript;
+};
+
+// The `project` object of a save file. `version` lives on the save root, not here.
+struct ProjectDoc
+{
+    QList<SavedAsset> assets;
+    QList<AudioBus> audioBuses;
+    QString author;
+    Background background;
+    QList<BinFolder> binFolders;
+    QList<Bookmark> bookmarks;
+    QDateTime createdAt;
+    QString description;
+    bool dropFrame = false;
+    int fps = 30;
+    std::optional<int> fpsDen;
+    std::optional<int> fpsNum;
+    int height = 1080;
+    QString id;
+    QList<Effect> masterAudioEffects;
+    QList<Effect> masterVideoEffects;
+    QDateTime modifiedAt;
+    QString notes;
+    QStringList openSequenceTabs;
+    QString projectName = QStringLiteral("Untitled Project");
+    QList<Region> regions;
+    int sampleRate = 48000;
+    QList<Sequence> sequences;
+    QString teleprompterScript;
+    QList<Track> tracks;
+    int width = 1920;
+    std::optional<TimeUs> workAreaInUs;
+    std::optional<TimeUs> workAreaOutUs;
+};
+
 // Root project document: tracks, assets, output settings.
 class Project
 {
 public:
-    static constexpr int kCurrentVersion = 35;
+    static constexpr int kCurrentVersion = 50;
 
     Project() { resetToDefaultTimeline(); }
 
@@ -316,7 +364,12 @@ public:
     bool hasWorkArea() const { return m_workAreaInUs >= 0 && m_workAreaOutUs > m_workAreaInUs; }
 
     const Background &background() const { return m_background; }
-    void setBackground(const Background &background) { m_background = background; }
+    void setBackground(const Background &background)
+    {
+        m_background = background;
+        m_background.blurScalePercent = qBound(Background::minBlurScalePercent, background.blurScalePercent,
+                                               Background::maxBlurScalePercent);
+    }
 
     const QList<Effect> &masterAudioEffects() const { return m_masterAudioEffects; }
     QList<Effect> &masterAudioEffects() { return m_masterAudioEffects; }
@@ -350,6 +403,8 @@ public:
     QString addAsset(MediaAsset asset);
     MediaAsset *asset(const QString &id);
     const MediaAsset *asset(const QString &id) const;
+    // The file a text video fill plays: its bin asset's, else the texture's own path.
+    QString textureSourcePath(const TextTexture &texture) const;
     int assetIndex(const QString &id) const;
     QString assetIdAt(int index) const;
 
@@ -369,6 +424,11 @@ public:
 
     [[nodiscard]] static Expected<Project> fromJson(const QJsonObject &object);
     QJsonObject toJson(bool includeTranscripts = true) const;
+    // The project object of a save. Transcripts are left out of undo snapshots and content hashes.
+    ProjectDoc toDoc(bool includeTranscripts = true) const;
+    // `fromVersion` is the save's version before it was rewritten to the current shape. `carry`
+    // holds legacy clip keys that only a struct migration reads.
+    [[nodiscard]] static Expected<Project> fromDoc(ProjectDoc doc, int fromVersion, const LegacyCarry *carry = nullptr);
     // Compact JSON of toJson(false); SHA-256 hex of those bytes. Undo history and on-disk
     // history snapshots share this so a file named <hash>.json hashes back to <hash>.
     // Transcripts are left out: they are not undoable state, and hashing hundreds of KB of

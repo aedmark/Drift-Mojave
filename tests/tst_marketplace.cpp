@@ -118,6 +118,11 @@ QJsonObject manifestJson()
       ]})").object();
 }
 
+Expected<MarketLayout> parseLayout(const QJsonObject &manifest, const QString &language = {})
+{
+    return MarketplaceManifest::parse(QJsonDocument(manifest).toJson(QJsonDocument::Compact), language);
+}
+
 } // namespace
 
 class TestMarketplace : public QObject
@@ -133,6 +138,7 @@ private slots:
     void pruneDropsReservedAndEmptyPages();
     void pruneRejectsNewerSchema();
     void pruneLocalizesTitles();
+    void parseTreatsNullAsAbsent();
 
     void bundledDefaultLoadsOffline();
     void cacheServedWhenOffline();
@@ -185,14 +191,18 @@ void TestMarketplace::init()
 
 void TestMarketplace::pruneDropsUnknownTypesAndMissingSources()
 {
-    const QVariantMap out = MarketplaceManifest::prune(manifestJson());
-    const QVariantList pages = out.value("pages").toList();
-    QCOMPARE(pages.size(), 1);
-    const QVariantList sections = pages.first().toMap().value("sections").toList();
+    const auto out = parseLayout(manifestJson());
+    QVERIFY(out);
+    QCOMPARE(out->pages.size(), 1);
+    const QList<MarketSection> &sections = out->pages.first().sections;
     QCOMPARE(sections.size(), 1);
-    QCOMPARE(sections.first().toMap().value("id").toString(), QStringLiteral("a"));
-    QVERIFY(!sections.first().toMap().contains("seeAll"));
-    QVERIFY(out.value("features").toMap().value("community").toBool());
+    QCOMPARE(sections.first().id, QStringLiteral("a"));
+    QVERIFY(sections.first().seeAll.page.isEmpty());
+    QCOMPARE(out->features.size(), 1);
+    QCOMPARE(out->features.first().key, QStringLiteral("community"));
+    QVERIFY(out->features.first().value.toBool());
+    QVERIFY(out->featuresJson.value("community").toBool());
+    QCOMPARE(out->sourcesJson.size(), 2);
 }
 
 void TestMarketplace::pruneDropsChipsWithoutTarget()
@@ -204,11 +214,11 @@ void TestMarketplace::pruneDropsChipsWithoutTarget()
         {"id":"grid1","type":"grid","source":{"id":"community.effect"}},
         {"id":"chips2","type":"chips","target":"grid2","source":{"id":"drift-assets"}},
         {"id":"grid2","type":"grid","source":{"id":"drift-assets"}}]}])").array();
-    const QVariantList sections =
-        MarketplaceManifest::prune(m).value("pages").toList().first().toMap().value("sections").toList();
+    const auto out = parseLayout(m);
+    QVERIFY(out);
     QStringList ids;
-    for (const QVariant &s : sections)
-        ids << s.toMap().value("id").toString();
+    for (const MarketSection &s : out->pages.first().sections)
+        ids << s.id;
     QCOMPARE(ids, (QStringList{"chips2", "grid2"}));
 }
 
@@ -220,23 +230,55 @@ void TestMarketplace::pruneDropsReservedAndEmptyPages()
       {"id":"downloads","title":"D","sections":[{"id":"d","type":"downloads"}]},
       {"id":"empty","title":"E","sections":[{"id":"z","type":"future-widget"}]},
       {"id":"ok","title":"OK","sections":[{"id":"n","type":"notice","text":"x"}]}])").array();
-    const QVariantList pages = MarketplaceManifest::prune(m).value("pages").toList();
-    QCOMPARE(pages.size(), 1);
-    QCOMPARE(pages.first().toMap().value("id").toString(), QStringLiteral("ok"));
+    const auto out = parseLayout(m);
+    QVERIFY(out);
+    QCOMPARE(out->pages.size(), 1);
+    QCOMPARE(out->pages.first().id, QStringLiteral("ok"));
 }
 
 void TestMarketplace::pruneRejectsNewerSchema()
 {
     QJsonObject m = manifestJson();
     m["schema"] = 2;
-    QVERIFY(MarketplaceManifest::prune(m).isEmpty());
+    const auto out = parseLayout(m);
+    QVERIFY(out);
+    QVERIFY(out->pages.isEmpty());
+}
+
+void TestMarketplace::parseTreatsNullAsAbsent()
+{
+    QJsonObject m = manifestJson();
+    m["sources"] = QJsonDocument::fromJson(R"({
+      "drift-assets": {"kind":"drift-assets","label":"Drift Assets","mediaKind":null,
+                       "categories":[{"id":"x","label":"X","children":null}],
+                       "providers":null,"sorts":null},
+      "stock.music": {"kind":"stock","label":"Music","categories":null,
+                      "providers":[{"id":"p","label":"P","quota":null}]},
+      "stock.video": {"kind":"stock","label":"Video",
+                      "providers":[{"id":"q","label":"Q","quota":{"limit":5,"window":"day","remaining":null}}]}
+    })").object();
+    const auto out = parseLayout(m);
+    QVERIFY2(out, out ? "" : qPrintable(out.error()));
+    QCOMPARE(out->sources.size(), 3);
+    for (const MarketSource &source : out->sources) {
+        if (source.id == QLatin1String("drift-assets")) {
+            QVERIFY(source.mediaKind.isEmpty());
+            QCOMPARE(source.categories.size(), 1);
+            QVERIFY(source.providers.isEmpty());
+        } else if (source.id == QLatin1String("stock.music")) {
+            QCOMPARE(source.providers.size(), 1);
+        } else if (source.id == QLatin1String("stock.video")) {
+            QCOMPARE(source.providers.size(), 1);
+            QCOMPARE(source.providers.first().quota.limit, 5);
+            QVERIFY(!source.providers.first().quota.hasRemaining);
+        }
+    }
 }
 
 void TestMarketplace::pruneLocalizesTitles()
 {
     auto title = [](const QString &lang) {
-        return MarketplaceManifest::prune(manifestJson(), lang).value("pages").toList().first()
-            .toMap().value("title").toString();
+        return parseLayout(manifestJson(), lang)->pages.first().title;
     };
     QCOMPARE(title("fr_CA"), QStringLiteral("Accueil"));
     QCOMPARE(title("pt_BR"), QStringLiteral("Inicio"));
@@ -595,7 +637,7 @@ void TestMarketplace::communityRoutesByKind()
     for (const QString &kind : {QStringLiteral("effect"), QStringLiteral("look"), QStringLiteral("effect-template")}) {
         community.setHandler(kind, [&received, kind](const QString &path) {
             QFile f(path);
-            f.open(QIODevice::ReadOnly);
+            static_cast<void>(f.open(QIODevice::ReadOnly));
             received.insert(kind, f.readAll());
             return QStringLiteral("installed-") + kind;
         });

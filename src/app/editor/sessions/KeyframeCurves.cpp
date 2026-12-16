@@ -151,7 +151,7 @@ drift::KeyframeCurveSeries toView(const Series &s)
 bool hasFixedRange(const QString &id, bool hasRange)
 {
     return hasRange || id == QLatin1String("opacity") || id == QLatin1String("volume")
-           || id == QLatin1String("rotation") || id == QLatin1String("mask.rotation")
+           || id == QLatin1String("mask.rotation")
            || id == QLatin1String("mask.x") || id == QLatin1String("mask.y") || id == QLatin1String("mask.w")
            || id == QLatin1String("mask.h");
 }
@@ -163,7 +163,7 @@ Range valueRange(const QString &id, const QList<Point> &points, double base, boo
         return {0, 1};
     if (id == QLatin1String("volume"))
         return {0, 2};
-    if (id == QLatin1String("rotation") || id == QLatin1String("mask.rotation"))
+    if (id == QLatin1String("mask.rotation"))
         return {-180, 180};
     if (id == QLatin1String("mask.x") || id == QLatin1String("mask.y") || id == QLatin1String("mask.w")
         || id == QLatin1String("mask.h"))
@@ -237,7 +237,7 @@ QList<Tick> gridTicks(Range range, bool labelled)
     const double norm = raw / mag;
     const double step = (norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10) * mag;
     const int decimals = std::max(0, std::min(6, int(std::ceil(-std::log10(step) - 1e-9))));
-    for (double v = std::ceil(range.min / step) * step; v <= range.max + step * 1e-6; v += step) // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+    for (double v = std::ceil(range.min / step) * step; v <= range.max + step * 1e-6; v += step)
         out.append({(v - range.min) / span, tickText(v, decimals)});
     return out;
 }

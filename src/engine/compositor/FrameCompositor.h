@@ -10,6 +10,7 @@
 #include <QHash>
 #include <QImage>
 #include <QString>
+#include <functional>
 
 #include <memory>
 
@@ -67,6 +68,9 @@ public:
         bool bypassEffects = false;
         // A/B preview comparison: isolate and render only this track index (-1 for all tracks).
         int isolateTrackIndex = -1;
+        // How long one output frame lasts, which a clip's motion blur shutter is a fraction of.
+        // 0 takes the project's frame rate; export sets its own when it renders at another rate.
+        drift::TimeUs frameDurationUs = 0;
         // The preview's 3D mode: the scene seen from the editor's free viewpoint, with the camera
         // and the stage drawn as guides. Only the preview sets it; export never does.
         struct EditorView
@@ -143,6 +147,7 @@ public:
     struct TextEditGeometry
     {
         std::shared_ptr<const drift::text::FragmentSet> set;
+        QRectF boundsRect;
         QRectF layoutRect;
         double rotation = 0.0; // degrees clockwise about layoutRect.center()
         // The render scale the text is painted at: renderScale times the clip's scale.
@@ -151,6 +156,16 @@ public:
     static TextEditGeometry textEditGeometry(const drift::Clip &clip, const QString &renderedText,
                                              drift::TimeUs timelineUs, int projectWidth, int projectHeight,
                                              double renderScale);
+
+    // The cue and the word (as indices into the clip's own cues and their words) under a canvas point
+    // (project px) of the caption on screen at timelineUs, or -1/-1.
+    struct SubtitleWordHit
+    {
+        int cue = -1;
+        int word = -1;
+    };
+    static SubtitleWordHit subtitleWordAt(const drift::Clip &clip, drift::TimeUs timelineUs, int projectWidth,
+                                          int projectHeight, double renderScale, const QPointF &canvasPoint);
 
     void setProject(const drift::Project *project) { m_project = project; }
     // Where baked frames come from (see RenderOptions::useBakes). `owner` keeps this compositor's
@@ -170,6 +185,14 @@ public:
     // derived pixels — a cleared entry costs one re-read of the file. For the Android
     // application-state handler. Safe from any thread.
     static void clearStillImageCache();
+
+    // Why the clip's extruded text is drawn flat at its last built frame (emoji only, over the mesh
+    // caps), or empty when it is drawn as a solid or is not solid text. For the inspector to show.
+    // Safe from any thread.
+    static QString solid3dFallbackReason(const QString &clipId);
+    // Called with the clip id, from the render thread, whenever that reason changes. The owner
+    // posts it to the GUI thread. Pass an empty function to clear it.
+    static void setSolid3dFallbackListener(std::function<void(const QString &clipId)> listener);
 
     QImage compositeAt(drift::TimeUs timelineUs) const;
     QImage compositeAt(drift::TimeUs timelineUs, const RenderOptions &options) const;

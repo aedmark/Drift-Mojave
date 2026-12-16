@@ -15,10 +15,13 @@
 #include "ui/manip/PathEditCore.h"
 #include "ui/manip/SnapService.h"
 #include "ui/manip/StrokeSmoother.h"
+#include "ui/preview/ToolCursor.h"
 
+#include <QCursor>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPainterPath>
+#include <QQuickItem>
 
 #include <cmath>
 #include <numbers>
@@ -488,11 +491,17 @@ private slots:
         s.setHooks(h);
         s.setNudgeWindowMs(1500);
 
+        QElapsedTimer clock;
+        clock.start();
         s.nudge();
         QTest::qWait(50);
         s.nudge();
         QTest::qWait(50);
         s.nudge();
+        // A stalled runner (macOS CI has taken longer than the whole window over a 50 ms wait)
+        // lets the window close between nudges, which says nothing about coalescing.
+        if (clock.elapsed() >= 1500)
+            QSKIP(qPrintable(QStringLiteral("runner stalled: nudges took %1 ms").arg(clock.elapsed())));
         QCOMPARE(begins, 1);
         QCOMPARE(commits, 0);
         QVERIFY(s.interacting());
@@ -636,7 +645,7 @@ private slots:
     {
         drift::Project project;
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip;
         clip.id = QStringLiteral("mask-clip");
         clip.type = drift::ClipType::Adjustment;
@@ -758,7 +767,7 @@ private slots:
                                                                 {QStringLiteral("inX"), -0.1}, {QStringLiteral("outX"), 0.1},
                                                                 {QStringLiteral("smooth"), true}},
                                                     QJsonObject{{QStringLiteral("x"), 0.9}, {QStringLiteral("y"), 0.9}}}}}});
-        const ShapeStyle old = shapeStyleFromJson(o);
+        const ShapeStyle old = shapeStyleFromJson(o).value();
         QCOMPARE(old.contours.size(), 1);
         QCOMPARE(old.contours.at(0).vertices.at(0).mode, TangentMode::Mirrored);
         QCOMPARE(old.contours.at(0).vertices.at(0).out, QPointF(0.1, 0.0));
@@ -770,12 +779,13 @@ private slots:
         const QJsonObject written = shapeStyleToJson(styled);
         const QJsonArray vertices = written.value(QStringLiteral("contours")).toArray().at(0).toObject()
                                         .value(QStringLiteral("vertices")).toArray();
-        QVERIFY(vertices.at(0).toObject().value(QStringLiteral("smooth")).toBool());
-        QVERIFY(!vertices.at(0).toObject().contains(QStringLiteral("mode")));
-        QVERIFY(vertices.at(1).toObject().value(QStringLiteral("smooth")).toBool());
+        // `smooth` is read but no longer written: `mode` is the only tangent key.
+        for (const QJsonValue &vertex : vertices)
+            QVERIFY(!vertex.toObject().contains(QStringLiteral("smooth")));
+        QCOMPARE(vertices.at(0).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("mirrored"));
         QCOMPARE(vertices.at(1).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("aligned"));
-        QVERIFY(!vertices.at(2).toObject().value(QStringLiteral("smooth")).toBool());
-        QCOMPARE(shapeStyleFromJson(written).contours, styled.contours);
+        QCOMPARE(vertices.at(2).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("free"));
+        QCOMPARE(shapeStyleFromJson(written).value().contours, styled.contours);
     }
 
     // ---- PathEditCore: the geometry behind the pen / path editor ----
@@ -1785,6 +1795,42 @@ private slots:
         QVERIFY(s.setSelectedSmooth(false));
         p = s.points()[1];
         QCOMPARE(p.outDx, 0.0);
+    }
+
+    void toolCursorMapsNativeResizeAndRotate()
+    {
+        QQuickItem item;
+        ToolCursor cursor;
+        cursor.setTarget(&item);
+
+        const auto expectShape = [&](const char *name, Qt::CursorShape expected) {
+            cursor.setShape(QLatin1String(name));
+            QCOMPARE(item.cursor().shape(), expected);
+        };
+
+        expectShape("resize-native:0", Qt::SizeHorCursor);
+        expectShape("resize-native:20", Qt::SizeHorCursor);
+        expectShape("resize-native:23", Qt::SizeFDiagCursor);
+        expectShape("resize-native:45", Qt::SizeFDiagCursor);
+        expectShape("resize-native:68", Qt::SizeVerCursor);
+        expectShape("resize-native:90", Qt::SizeVerCursor);
+        expectShape("resize-native:135", Qt::SizeBDiagCursor);
+        expectShape("resize-native:179", Qt::SizeHorCursor);
+        expectShape("resize-native:-45", Qt::SizeBDiagCursor);
+        expectShape("resize-native:-1", Qt::SizeHorCursor);
+        expectShape("resize-native:225", Qt::SizeFDiagCursor);
+
+        expectShape("resize:45", Qt::SizeFDiagCursor);
+        expectShape("resize:20", Qt::BitmapCursor);
+        QVERIFY(!item.cursor().pixmap().isNull());
+
+        expectShape("rotate", Qt::BitmapCursor);
+        QVERIFY(!item.cursor().pixmap().isNull());
+
+        expectShape("busy", Qt::BusyCursor);
+
+        cursor.setShape(QString());
+        QCOMPARE(item.cursor().shape(), Qt::ArrowCursor);
     }
 };
 

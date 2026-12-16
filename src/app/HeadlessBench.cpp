@@ -1,6 +1,6 @@
 #include "app/HeadlessBench.h"
 
-#include "app/mcp/GadgetJson.h"
+#include "app/mcp/ViewJson.h"
 
 #include "core/effects/BlendMode.h"
 #include "core/effects/Effect.h"
@@ -52,7 +52,7 @@ int runHeadlessBench(const QString &jsonOutPath)
 
     // 1. Decode benchmark using bundled 1080p60 clip when present
     const BenchmarkResult decodeBench = PlaybackDiagnostics::benchmarkClip(QString(), QSize(1920, 1080));
-    const QJsonObject decodeJson = mcp::gadgetToJson(decodeBench);
+    const QJsonObject decodeJson = drift::json::toObject(decodeBench);
     report.insert(QStringLiteral("decode_1080p"), decodeJson);
 
     // 2. 3-layer 1080p GPU compositor stack benchmark (blend modes + grade + vignette)

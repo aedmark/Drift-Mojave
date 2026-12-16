@@ -191,7 +191,7 @@ Expected<> AudioFileWriter::writeFrames(const float *interleaved, int frames)
     if (frames <= 0)
         return {};
 
-    d->pending.insert(d->pending.end(), interleaved, interleaved + size_t(frames) * d->channels);
+    d->pending.insert(d->pending.end(), interleaved, interleaved + size_t(frames) * size_t(d->channels));
 
     const size_t block = size_t(d->frameSize) * size_t(d->channels);
     size_t offset = 0;
@@ -200,7 +200,7 @@ Expected<> AudioFileWriter::writeFrames(const float *interleaved, int frames)
             return result;
         offset += block;
     }
-    d->pending.erase(d->pending.begin(), d->pending.begin() + offset);
+    d->pending.erase(d->pending.begin(), d->pending.begin() + static_cast<std::ptrdiff_t>(offset));
     return {};
 }
 
@@ -310,6 +310,40 @@ void sweepDenoisePreviews()
     const QStringList stale =
         dir.entryList({QStringLiteral("*-preview.flac"), QStringLiteral("*-original.flac"),
                        QStringLiteral("*.flac.part")},
+                      QDir::Files);
+    for (const QString &name : stale)
+        QFile::remove(dir.filePath(name));
+}
+
+QString stemsCacheDir()
+{
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (base.isEmpty())
+        return {};
+    const QString dir = QDir(base).filePath(QStringLiteral("stems"));
+    QDir().mkpath(dir);
+    return dir;
+}
+
+QString newStemPath(const QString &suffix)
+{
+    const QString dir = stemsCacheDir();
+    if (dir.isEmpty())
+        return {};
+    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    return QDir(dir).filePath(id + suffix + QStringLiteral(".flac"));
+}
+
+void sweepStemPreviews()
+{
+    const QString path = stemsCacheDir();
+    if (path.isEmpty())
+        return;
+    QDir dir(path);
+    // Every audition snippet carries a "-preview-" suffix; a committed render has none, and is
+    // referenced by a clip in a saved project.
+    const QStringList stale =
+        dir.entryList({QStringLiteral("*-preview-*.flac"), QStringLiteral("*.flac.part")},
                       QDir::Files);
     for (const QString &name : stale)
         QFile::remove(dir.filePath(name));

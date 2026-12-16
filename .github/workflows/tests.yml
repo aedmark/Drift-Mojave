@@ -187,7 +187,7 @@ jobs:
             build-essential ninja-build pkg-config git xvfb ccache fonts-noto-core \
             libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
             libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
-            libpulse-dev libasound2-dev \
+            libpulse-dev libasound2-dev libpipewire-0.3-dev \
             libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
             clang-20 lld-20 lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
@@ -320,7 +320,8 @@ jobs:
         if: always() && steps.test.outcome != 'skipped'
         shell: bash
         run: |
-          skipped="$(grep -ho 'SKIP   : [^<]*' build/ctest-junit.xml 2>/dev/null \
+          if [ ! -f build/ctest-junit.xml ]; then exit 0; fi
+          skipped="$((grep -ho 'SKIP   : [^<]*' build/ctest-junit.xml || true) \
             | sed -e 's/&quot;/"/g' -e "s/&apos;/'/g" -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&amp;/\&/g' \
             | sort | uniq)"
           {
@@ -401,7 +402,7 @@ jobs:
             build-essential ninja-build pkg-config git xvfb ccache fonts-noto-core \
             libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
             libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
-            libpulse-dev libasound2-dev \
+            libpulse-dev libasound2-dev libpipewire-0.3-dev \
             libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
             clang-20 libclang-rt-20-dev lld-20 libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
@@ -656,7 +657,7 @@ jobs:
     name: CTest (macOS)
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: read
       actions: write
@@ -684,9 +685,9 @@ jobs:
           test -f "${GITHUB_WORKSPACE}/emoji-fonts/HarmonyOS_4.0.ttf"
           test -f "${GITHUB_WORKSPACE}/../drift-addons/staging/effects-core/effects/turbulent_displace/effect.json"
 
-      # Homebrew, not install-qt-action, and not the pinned FFmpeg the Linux job uses: Homebrew's
-      # Qt links the same FFmpeg Drift does, so there is no second libavcodec in the process to
-      # keep ABI-compatible. This is what package.yml's macos job does; keep the two in step.
+      # Homebrew, not install-qt-action, and not the pinned FFmpeg the Linux job uses: the Qt
+      # FFmpeg plugin built below links the same FFmpeg Drift does, so there is no second
+      # libavcodec in the process to keep ABI-compatible. This is what package.yml's macos job does; keep the two in step.
       # Note the consequence — this job tests against Homebrew's FFmpeg 8.x while Linux tests
       # against the n7.1 pin.
       - name: Install dependencies
@@ -696,13 +697,15 @@ jobs:
 
       # Same manifest, vcpkg checkout and mirror as the Windows jobs. The arm64-osx-drift
       # triplet builds static libraries for Drift's oldest macOS, so nothing is added to the bundle.
+      # Keyed by runner (macos-15) so it does not collide with package.yml's macos-26 Xcode/ABI hashes.
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}/vcpkg_bincache
-          key: vcpkg-manifest-macos-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+          key: vcpkg-manifest-macos-15-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
           restore-keys: |
+            vcpkg-manifest-macos-15-arm64-
             vcpkg-manifest-macos-arm64-
 
       - name: Install vcpkg dependencies
@@ -719,11 +722,28 @@ jobs:
           ./vcpkg/vcpkg install --triplet arm64-osx-drift --x-install-root=vcpkg_installed
 
       - name: Save vcpkg binary cache
-        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.vcpkg-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}/vcpkg_bincache
-          key: vcpkg-manifest-macos-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+          key: vcpkg-manifest-macos-15-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+
+      # Homebrew's Qt has no FFmpeg multimedia backend on macOS (FFmpegAbi fails without it); the
+      # script builds it against the Homebrew Qt and FFmpeg just installed. Same steps as
+      # package.yml's macos job.
+      - name: Resolve Qt FFmpeg plugin cache key
+        id: qt-ffmpeg-key
+        run: |
+          echo "key=v1-qt-ffmpeg-plugin-arm64-$(brew list --versions qtmultimedia | awk '{print $NF}')-ffmpeg-$(brew list --versions ffmpeg | awk '{print $NF}')-${{ hashFiles('third_party/build-qt-ffmpeg-plugin.sh') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Qt FFmpeg plugin
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: third_party/prebuilt/qt-ffmpeg-plugin/arm64
+          key: ${{ steps.qt-ffmpeg-key.outputs.key }}
+
+      - name: Build Qt FFmpeg plugin
+        run: third_party/build-qt-ffmpeg-plugin.sh
 
       # Runs after Install dependencies because the unpacker needs zstd from Homebrew.
       - name: Fetch test models and ONNX Runtime
@@ -845,7 +865,8 @@ jobs:
         if: always() && steps.test.outcome != 'skipped'
         shell: bash
         run: |
-          skipped="$(grep -ho 'SKIP   : [^<]*' build/ctest-junit.xml 2>/dev/null \
+          if [ ! -f build/ctest-junit.xml ]; then exit 0; fi
+          skipped="$((grep -ho 'SKIP   : [^<]*' build/ctest-junit.xml || true) \
             | sed -e 's/&quot;/"/g' -e "s/&apos;/'/g" -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&amp;/\&/g' \
             | sort | uniq)"
           {
@@ -869,8 +890,10 @@ jobs:
   # workflows share one entry each (the repo cache budget is tight).
   windows:
     name: CTest (Windows)
-    runs-on: windows-2022
-    timeout-minutes: 120
+    runs-on: windows-2025-vs2026
+    # A cold MSVC build can still be compiling generated QML after two hours.
+    # Allow it to finish, populate ccache and run the tests at the memory-safe parallelism below.
+    timeout-minutes: 240
     permissions:
       contents: read
       actions: write
@@ -963,7 +986,7 @@ jobs:
           .\vcpkg\vcpkg.exe install --triplet x64-windows-drift --x-install-root=vcpkg_installed
 
       - name: Save vcpkg binary cache
-        if: always() && github.ref == 'refs/heads/main' && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.vcpkg-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}\vcpkg_bincache
@@ -1098,7 +1121,8 @@ jobs:
         if: always() && steps.test.outcome != 'skipped'
         shell: bash
         run: |
-          skipped="$(grep -ho 'SKIP   : [^<]*' build/ctest-junit.xml 2>/dev/null \
+          if [ ! -f build/ctest-junit.xml ]; then exit 0; fi
+          skipped="$((grep -ho 'SKIP   : [^<]*' build/ctest-junit.xml || true) \
             | sed -e 's/&quot;/"/g' -e "s/&apos;/'/g" -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&amp;/\&/g' \
             | sort | uniq)"
           {

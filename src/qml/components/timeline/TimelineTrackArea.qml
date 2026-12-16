@@ -37,7 +37,6 @@ Item {
         showChannelWaveforms: area.trackData.showChannelWaveforms === true
         trackDimmed: area.dimHidden && (area.trackData.hidden === true
                      || (area.trackData.type === "audio" && area.trackData.muted === true))
-        slipToolActive: area.panel && area.panel.timelineTool === "slip"
         slideToolActive: area.panel && area.panel.timelineTool === "slide"
         editor: EditorState
         assets: AssetLibrary
@@ -107,6 +106,24 @@ Item {
             if (typeof area.panel.setScrollLocked === "function")
                 area.panel.setScrollLocked(renderer.lifted)
         }
+        // The slip tool is desktop-only: AndroidTimeline has no timelineTool, so this stays false.
+        slipTool: !!area.panel && area.panel.timelineTool === "slip"
+        onSlipStarted: (i) => slip.begin(i)
+        onSlipUpdated: (i, dx) => slip.update(dx)
+        onSlipFinished: (i, dx, moved) => {
+            if (moved)
+                slip.update(dx)
+            slip.finish(moved)
+        }
+        onSlipCanceled: slip.cancel()
+    }
+
+    TimelineSlipGesture {
+        id: slip
+        anchors.fill: parent
+        panel: area.panel
+        renderer: renderer
+        trackIndex: area.trackIndex
     }
 
     // Only plain clips open a track of their own: adjustment and transform clips have lane and
@@ -226,7 +243,6 @@ Item {
             panel: area.panel
             timelineColumn: area.timelineColumn
             trackIndex: area.trackIndex
-            clipIndex: model.sourceIndex
             touchMode: area.touchMode
         }
     }

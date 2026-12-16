@@ -1596,6 +1596,42 @@ void ThemeGroupSubtitleTextPanel::load(const QVariantMap &group)
         emit changed();
 }
 
+ThemeGroupSubtitleWordChip::ThemeGroupSubtitleWordChip(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupSubtitleWordChip::keys() const
+{
+    return {
+        QStringLiteral("backgroundHover"),
+        QStringLiteral("backgroundSelected"),
+        QStringLiteral("border"),
+        QStringLiteral("borderSelected"),
+        QStringLiteral("borderWidth"),
+        QStringLiteral("dot"),
+        QStringLiteral("foreground"),
+        QStringLiteral("foregroundHidden"),
+        QStringLiteral("radius"),
+    };
+}
+
+void ThemeGroupSubtitleWordChip::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_backgroundHover, group.value(QStringLiteral("backgroundHover")));
+    dirty |= assign(m_backgroundSelected, group.value(QStringLiteral("backgroundSelected")));
+    dirty |= assign(m_border, group.value(QStringLiteral("border")));
+    dirty |= assign(m_borderSelected, group.value(QStringLiteral("borderSelected")));
+    dirty |= assign(m_borderWidth, group.value(QStringLiteral("borderWidth")));
+    dirty |= assign(m_dot, group.value(QStringLiteral("dot")));
+    dirty |= assign(m_foreground, group.value(QStringLiteral("foreground")));
+    dirty |= assign(m_foregroundHidden, group.value(QStringLiteral("foregroundHidden")));
+    dirty |= assign(m_radius, group.value(QStringLiteral("radius")));
+    if (dirty)
+        emit changed();
+}
+
 ThemeGroupTextAssetsTab::ThemeGroupTextAssetsTab(QObject *parent)
     : QObject(parent)
 {
@@ -1938,6 +1974,26 @@ void ThemeGroupTimelineToolbarTimecode::load(const QVariantMap &group)
 {
     bool dirty = false;
     dirty |= assign(m_foregroundMuted, group.value(QStringLiteral("foregroundMuted")));
+    if (dirty)
+        emit changed();
+}
+
+ThemeGroupTimelineVolumeLine::ThemeGroupTimelineVolumeLine(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupTimelineVolumeLine::keys() const
+{
+    return {
+        QStringLiteral("line"),
+    };
+}
+
+void ThemeGroupTimelineVolumeLine::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_line, group.value(QStringLiteral("line")));
     if (dirty)
         emit changed();
 }

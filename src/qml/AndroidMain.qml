@@ -557,7 +557,7 @@ EditorWindow {
         }
         const modals = [shellSwitchDialogLoader.item, aboutDialogLoader.item, debugInfoDialogLoader.item, projectPropertiesDialog,
                         recoveryDialog, unsavedDialog,
-                        missingAddonsDialogLoader.item, updateDialogLoader.item,
+                        missingAddonsDialogLoader.item, missingFontsDialogLoader.item, updateDialogLoader.item,
                         reverseProgressDialogLoader.item, subtitleProgressDialogLoader.item]
         for (var i = 0; i < modals.length; ++i) {
             if (modals[i] && modals[i].visible) {
@@ -778,6 +778,7 @@ EditorWindow {
         window.subPage.importUserPackage(url)
     }
     LazyLoader { id: missingAddonsDialogLoader; sourceComponent: Component { MissingAddonsDialog { } } }
+    LazyLoader { id: missingFontsDialogLoader; sourceComponent: Component { MissingFontsDialog { } } }
     LazyLoader { id: accelerationFailedDialogLoader; sourceComponent: Component { AccelerationFailedDialog { } } }
     LazyLoader { id: updateDialogLoader; sourceComponent: Component { UpdateDialog { } } }
     // Kept after its first close: it holds the last benchmark result.
@@ -792,6 +793,8 @@ EditorWindow {
     // so they read as pages that the system Back key dismisses (see the Back shortcut above).
     LazyLoader { id: segmentationWindowLoader; sourceComponent: Component { SegmentationWindow { } } }
     LazyLoader { id: denoiseWindowLoader; sourceComponent: Component { DenoiseWindow { } } }
+    LazyLoader { id: voiceIsolationWindowLoader; sourceComponent: Component { VoiceIsolationWindow { } } }
+    LazyLoader { id: mediaRepairWindowLoader; sourceComponent: Component { MediaRepairWindow { } } }
     LazyLoader { id: speedCurveWindowLoader; sourceComponent: Component { SpeedCurveWindow { } } }
     LazyLoader { id: fadeCurveWindowLoader; sourceComponent: Component { FadeCurveWindow { } } }
     LazyLoader { id: multicamWindowLoader; sourceComponent: Component { MulticamWindow { } } }
@@ -804,6 +807,14 @@ EditorWindow {
 
     function openDenoise(track: int, clip: int, durationSeconds: real): void {
         denoiseWindowLoader.ensure().openFor(track, clip, durationSeconds)
+    }
+
+    function openVoiceIsolation(track: int, clip: int, durationSeconds: real): void {
+        voiceIsolationWindowLoader.ensure().openFor(track, clip, durationSeconds)
+    }
+
+    function openMediaRepair(assetId: string, path: string): void {
+        mediaRepairWindowLoader.ensure().openFor(assetId, path)
     }
 
     function openSpeedCurve(track: int, clip: int): void {
@@ -978,6 +989,7 @@ EditorWindow {
     // True while any of the full-screen clip tools owns the display, so the editor's
     // Back handling defers to them instead of popping the stack behind them.
     readonly property bool toolWindowOpen: segmentationWindowLoader.shown || denoiseWindowLoader.shown
+                                           || voiceIsolationWindowLoader.shown || mediaRepairWindowLoader.shown
                                            || speedCurveWindowLoader.shown || fadeCurveWindowLoader.shown
                                            || multicamWindowLoader.shown
                                            || window.mediaPreviewPage !== null
@@ -990,6 +1002,10 @@ EditorWindow {
             segmentationWindowLoader.item.close()
         else if (denoiseWindowLoader.shown)
             denoiseWindowLoader.item.close()
+        else if (voiceIsolationWindowLoader.shown)
+            voiceIsolationWindowLoader.item.close()
+        else if (mediaRepairWindowLoader.shown)
+            mediaRepairWindowLoader.item.close()
         else if (speedCurveWindowLoader.shown)
             speedCurveWindowLoader.item.close()
         else if (fadeCurveWindowLoader.shown)
@@ -1129,9 +1145,10 @@ EditorWindow {
                 Toasts.success(qsTr("Export finished."))
         }
         function onSubtitleGenerationFinished(ok, message) {
-            if (ok)
+            if (ok) {
                 Toasts.success(message.length > 0 ? message : qsTr("Captions created."))
-            else
+                ShellBridge.main.editorPage.openTool("captions")
+            } else
                 Toasts.error(message.length > 0
                              ? qsTr("Couldn’t create captions: %1").arg(message)
                              : qsTr("Couldn’t create captions."))
@@ -1168,6 +1185,15 @@ EditorWindow {
         }
         function onMissingAddons(addons) {
             missingAddonsDialogLoader.ensure().openFor(addons)
+        }
+        function onMissingFonts(fonts) {
+            const names = fonts.map(function (f) { return f.family })
+            Toasts.post("warning",
+                        names.length === 1
+                            ? qsTr("This project uses a font that isn't installed: %1").arg(names[0])
+                            : qsTr("This project uses %n font(s) that aren't installed", "", names.length),
+                        undefined, qsTr("Details"),
+                        function () { missingFontsDialogLoader.ensure().openFor() })
         }
         // Saving a project whose media is embedded runs on a worker, so saveProject() returns
         // before the result exists and the action queued behind the unsaved-changes dialog
@@ -1213,7 +1239,10 @@ EditorWindow {
         }
     }
 
-    AndroidLifecycle { denoiseWindow: denoiseWindowLoader.item }
+    AndroidLifecycle {
+        denoiseWindow: denoiseWindowLoader.item
+        voiceIsolationWindow: voiceIsolationWindowLoader.item
+    }
 
     Connections {
         target: Addons

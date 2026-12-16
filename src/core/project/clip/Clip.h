@@ -21,9 +21,11 @@
 #include "core/project/sources/VectorSource.h"
 
 #include <QList>
+#include <QMap>
 #include <QPointF>
 #include <QRectF>
 #include <QSizeF>
+#include <QMap>
 #include <QString>
 
 namespace drift {
@@ -88,6 +90,23 @@ struct ClipTake
     bool operator!=(const ClipTake &other) const { return !(*this == other); }
 };
 
+// Transform motion blur: averages sub-frame samples of the clip's own movement over the shutter.
+enum class MotionBlurQuality { Auto, Low, High };
+
+QString motionBlurQualityToString(MotionBlurQuality quality);
+MotionBlurQuality motionBlurQualityFromString(const QString &quality);
+
+struct ClipMotionBlur
+{
+    bool enabled = false;
+    double shutterAngle = 180.0; // degrees 0..360, centred on the frame
+    MotionBlurQuality quality = MotionBlurQuality::Auto;
+    bool operator==(const ClipMotionBlur &) const = default;
+};
+
+enum class TextLayoutMode { FixedBox, AutoHeight };
+QString textLayoutModeToString(TextLayoutMode mode);
+TextLayoutMode textLayoutModeFromString(const QString &mode);
 struct Clip
 {
     QString id;
@@ -136,9 +155,14 @@ struct Clip
     // A generated clip is locked in the editor and replaced when its script runs again.
     QString generatedBy;
     QString textContent;
+    // Text clips: the role (TextStyle::roles) of individual words, keyed by reading-order word index.
+    // A word without an entry follows the style's accent rule.
+    QMap<int, int> textWordRoles;
     // Text clips: a Lua script that returns the text for each frame. Empty = textContent is shown as is.
     QString textScript;
     TextStyle textStyle; // meaningful when type == Text or Subtitle
+    TextLayoutMode textLayoutMode = TextLayoutMode::FixedBox;
+    bool textPaddingInsideBounds = false;
     QList<SubtitleCue> subtitleCues; // only meaningful when type == Subtitle
     ShapeStyle shapeStyle; // only meaningful when type == Shape
     VectorSource vector;   // only meaningful when type == Vector
@@ -169,6 +193,7 @@ struct Clip
     QString emoji;
 
     BlendMode blendMode = BlendMode::Normal;
+    bool preservePitch = true;
     double speed = 1.0; // 1.0 = realtime; >1 faster, <1 slower
     // Variable rate across the clip. When set it supersedes `speed` outright rather than
     // multiplying with it, so there is only ever one number describing the rate at a given
@@ -293,6 +318,7 @@ struct Clip
     // draws over it if its track is higher, which is what keeps the usual compositing rules
     // intact for everything else on the timeline.
     bool depthOcclude = false;
+    ClipMotionBlur motionBlur;
     // Camera clips only (see engine/render3d/scene/SceneCamera3d.h): the camera turns to face its
     // point of interest, which is stored in anchorX/Y/Z. The rotation tracks then offset that aim.
     bool aimAtTarget = false;

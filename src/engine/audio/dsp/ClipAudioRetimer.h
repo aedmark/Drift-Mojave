@@ -28,6 +28,7 @@ struct ClipAudioBlock
     double pitchSemitones = 0.0;
     bool lockPitchToStretch = false;
     bool reverse = false;
+    bool preservePitch = true;
 };
 
 // Retiming of one clip's audio, as a continuous stream.

@@ -239,6 +239,16 @@ Item {
         renderQueueDialogLoader.ensure().openDialog()
     }
 
+    function exportImage() {
+        const baseName = root.projectName.length > 0 ? root.projectName : qsTr("Untitled Project")
+        const url = FileDialogs.saveFile(qsTr("Save Current Frame"),
+                                         [qsTr("PNG image (*.png)")],
+                                         baseName + "-frame", "png",
+                                         EditorState.lastExportFolder(), ["image/png"])
+        if (url != "")
+            EditorState.exportCurrentFrame(url)
+    }
+
     // True once the user has dismissed the progress dialog while an export is
     // still running; drives the circular-progress badge next to Export.
     property bool exportProgressDismissed: false
@@ -253,7 +263,10 @@ Item {
             } else if (EditorState.exportByAgent && exportProgressDialogLoader.item) {
                 // An agent's export has no one waiting on the "Export finished" state; the
                 // toast reports the result and the agent gets it from export_status.
+                // Loader.item is typed as Item in qmllint; it is an ExportProgressDialog at runtime.
+                // qmllint disable missing-property
                 exportProgressDialogLoader.item.close()
+                // qmllint enable missing-property
             }
         }
 

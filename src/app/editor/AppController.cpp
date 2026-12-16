@@ -1,3 +1,4 @@
+#include "engine/compositor/FrameCompositor.h"
 #include "app/surfaces/EditorSurfaceTargets.h"
 #include "engine/platform/AndroidUri.h"
 #include "engine/encode/proxies/ProxyLocation.h"
@@ -11,10 +12,12 @@
 #include "app/editor/sessions/KeyframeController.h"
 #include "app/editor/sessions/MaskingController.h"
 #include "app/editor/sessions/SubtitleController.h"
+#include "app/editor/sessions/CaptionStyleController.h"
 #include "app/editor/sessions/TeleprompterController.h"
 #include "app/color/ColorController.h"
 #include "app/editor/BlendPreviewController.h"
 #include "app/jobs/audio/DenoiseController.h"
+#include "app/jobs/audio/VoiceIsolationController.h"
 #include "app/jobs/capture/CaptureController.h"
 #include "app/jobs/audio/AudioAlignController.h"
 #include "app/jobs/render/BakeController.h"
@@ -26,6 +29,7 @@
 #include "app/jobs/vision/SegmentationController.h"
 #include "app/bin/MediaBinController.h"
 #include "app/bin/SourceLabController.h"
+#include "app/bin/MediaRepairController.h"
 #include "app/editor/InterchangeController.h"
 #include "app/jobs/vision/StabilizeController.h"
 #include "app/commandbar/CommandBarController.h"
@@ -47,6 +51,7 @@
 #include "app/online/CloudProviders.h"
 
 #include <QGuiApplication>
+#include <QPointer>
 #ifdef Q_OS_MACOS
 #include <sys/mount.h>
 #endif
@@ -519,6 +524,7 @@ QString materializeContentUrl(const QUrl &url)
 
 AppController::~AppController()
 {
+    FrameCompositor::setSolid3dFallbackListener({});
     // Tile decode captures `this` and posts back to the GUI thread. Finish that
     // work, and point playback at m_project, before members start disappearing.
     // Otherwise a worker that outlives the controller — typical in the
@@ -547,6 +553,10 @@ AppController::~AppController()
     // below — but by then the members it touches (m_selection, the models) are
     // already gone. Cut the signals before any member is destroyed.
     m_undoStack.disconnect(this);
+    // The bin outlives this object (and the job registry it owns); its health checks must not
+    // reach for the registry once it is gone.
+    if (m_assetLibrary)
+        m_assetLibrary->setJobRegistry(nullptr);
     if (m_timelineCursorActive) {
         QGuiApplication::restoreOverrideCursor();
         m_timelineCursorActive = false;
@@ -601,12 +611,23 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     // First listener, so it runs before any reader reacting to the same emission.
     connect(this, &AppController::selectedClipDataChanged, this,
             [this] { m_selectedClipDataCache.valid = false; });
+    // The renderer notes the reason on its own thread; the inspector reads it on the GUI thread.
+    FrameCompositor::setSolid3dFallbackListener([self = QPointer<AppController>(this)](const QString &clipId) {
+        QMetaObject::invokeMethod(
+            qApp, [self, clipId] {
+                if (self)
+                    emit self->solid3dFallbackChanged(clipId);
+            },
+            Qt::QueuedConnection);
+    });
     m_jobs = new JobRegistry(this);
     m_cloud = new CloudProviders(this);
     m_project.resetToDefaultTimeline();
     m_project.setAuthor(QSettings().value(QStringLiteral("authorName")).toString());
-    if (m_assetLibrary)
+    if (m_assetLibrary) {
         m_assetLibrary->setProject(&m_project);
+        m_assetLibrary->setJobRegistry(m_jobs);
+    }
     // Before the preview: its constructor asks projectFile()->projectWidth().
     m_projectFile = new ProjectFileController(this, this);
     m_assetPreview = new AssetPreviewController(this, this);
@@ -617,6 +638,7 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     m_depth = new DepthController(this, this);
     m_bakes = new BakeController(this, this);
     m_denoise = new DenoiseController(this, this);
+    m_voiceIsolation = new VoiceIsolationController(this, this);
     m_capture = new CaptureController(this, this);
     m_audioAlign = new AudioAlignController(this, this);
     m_color = new ColorController(this, this);
@@ -624,6 +646,7 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     m_keyframes = new KeyframeController(this, this);
     m_masking = new MaskingController(this, this);
     m_subtitles = new SubtitleController(this, this);
+    m_captions = new CaptionStyleController(this, this);
     m_teleprompter = new TeleprompterController(this, this);
     m_restore = new RestoreController(this, this);
     m_faces = new FaceTrackingController(this, this);
@@ -632,6 +655,7 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     m_tracking = new TrackingController(this, this);
     m_bin = new MediaBinController(this, this);
     m_sourceLab = new SourceLabController(this, this);
+    m_mediaRepair = new MediaRepairController(this, this);
     m_interchange = new InterchangeController(this, this);
     m_tts = new TtsController(this, this);
     m_voices = new VoiceLibrary(this, m_tts, this);
@@ -970,7 +994,8 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     QSettings settings;
     for (const QJsonValue &value :
          QJsonDocument::fromJson(settings.value(QStringLiteral("preview/guideSets")).toByteArray()).array())
-        m_guideLibrary.append(drift::guideSetFromJson(value.toObject()));
+        if (auto set = drift::guideSetFromJson(value.toObject()))
+            m_guideLibrary.append(std::move(*set));
     // Settings from before guide sets held a single guide type.
     m_activeGuideSets = settings.contains(QStringLiteral("preview/activeGuideSets"))
         ? settings.value(QStringLiteral("preview/activeGuideSets")).toStringList()

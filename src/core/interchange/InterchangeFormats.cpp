@@ -124,6 +124,18 @@ QList<InterchangeFormat> buildFormats()
     rows.append(makeFormat(QStringLiteral("json"), untranslated(QT_TRANSLATE_NOOP("Interchange", "Chapters & Segments (JSON)")),
                            {QStringLiteral("json")}, false, metadataGaps));
 
+    const QStringList chapterGaps = {
+        untranslated(QT_TRANSLATE_NOOP("Interchange", "Only bookmarks are written as chapters; clips are not exported."))};
+    rows.append(makeFormat(QStringLiteral("chapters_txt"),
+                           untranslated(QT_TRANSLATE_NOOP("Interchange", "YouTube chapters (TXT)")),
+                           {QStringLiteral("txt")}, false, chapterGaps));
+    rows.append(makeFormat(QStringLiteral("chapters_csv"),
+                           untranslated(QT_TRANSLATE_NOOP("Interchange", "Chapters (CSV)")),
+                           {QStringLiteral("csv")}, false, chapterGaps));
+    rows.append(makeFormat(QStringLiteral("chapters_json"),
+                           untranslated(QT_TRANSLATE_NOOP("Interchange", "Chapters (JSON)")),
+                           {QStringLiteral("json")}, false, chapterGaps));
+
     return rows;
 }
 
@@ -203,7 +215,10 @@ InterchangeReport analyzeExport(const Project &project, const QString &formatId)
                                || formatId == QLatin1String("ffmetadata")
                                || formatId == QLatin1String("matroska_xml")
                                || formatId == QLatin1String("ogm")
-                               || formatId == QLatin1String("youtube_txt"));
+                               || formatId == QLatin1String("youtube_txt")
+                               || formatId == QLatin1String("chapters_txt")
+                               || formatId == QLatin1String("chapters_csv")
+                               || formatId == QLatin1String("chapters_json"));
     if (metadataOnly) {
         for (const Track &track : project.tracks())
             for (int i = 0; i < track.clips.size(); ++i)

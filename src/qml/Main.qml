@@ -70,7 +70,7 @@ EditorWindow {
         return WindowBackdrop.windowBackground(Theme.c.appWindow.background, multiplier)
     }
 
-    LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
 
     // This shell is reachable on Android (DeX, tablets with a mouse). Android defaults to touch
@@ -86,6 +86,7 @@ EditorWindow {
     AndroidLifecycle {
         enabled: Qt.platform.os === "android"
         denoiseWindow: denoiseWindowLoader.item
+        voiceIsolationWindow: voiceIsolationWindowLoader.item
     }
 
     // Set true after the unsaved prompt resolves so onClosing can finish quit.
@@ -100,7 +101,7 @@ EditorWindow {
         active: Theme.isMacOS
         sourceComponent: Component {
             MainMacMenuBar {
-                appWindow: window
+                appWindow: window as EditorWindow
                 header: editorHeader
                 assets: assetsPanel
             }
@@ -174,8 +175,8 @@ EditorWindow {
         value: {
             if (Qt.platform.os !== "android" && Qt.platform.os !== "ios")
                 return 0
-            const r = Qt.inputMethod.keyboardRectangle
-            return Qt.inputMethod.visible && r.height > 0 ? Math.max(0, window.height - r.y) : 0
+            const r = InputMethod.keyboardRectangle
+            return InputMethod.visible && r.height > 0 ? Math.max(0, window.height - r.y) : 0
         }
     }
     onHeightChanged: geometrySettleTimer.restart()
@@ -290,9 +291,10 @@ EditorWindow {
             window.mediaPreviewPage.close()
             return
         }
-        const tools = [segmentationWindowLoader, denoiseWindowLoader, restoreWindowLoader,
-                       multicamWindowLoader, speedCurveWindowLoader, fadeCurveWindowLoader,
-                       marketplaceWindowLoader, extrasWindowLoader, interchangeWindowLoader]
+        const tools = [segmentationWindowLoader, denoiseWindowLoader, voiceIsolationWindowLoader,
+                       restoreWindowLoader, multicamWindowLoader, speedCurveWindowLoader,
+                       fadeCurveWindowLoader, marketplaceWindowLoader, extrasWindowLoader,
+                       interchangeWindowLoader]
         for (var t = 0; t < tools.length; ++t) {
             if (tools[t].shown) {
                 tools[t].item.close()
@@ -301,7 +303,7 @@ EditorWindow {
         }
         const modals = [shellSwitchDialogLoader.item, aboutDialogLoader.item, helpDialogLoader.item, debugInfoDialogLoader.item,
                         settingsDialogLoader.item, imageViewerDialogLoader.item, pasteAttributesDialogLoader.item, updateDialogLoader.item,
-                        missingAddonsDialogLoader.item,
+                        missingAddonsDialogLoader.item, missingFontsDialogLoader.item,
                         projectSetupDialogLoader.item, layoutChooserDialogLoader.item,
                         languageChooserDialogLoader.item, recoveryDialogLoader.item,
                         reverseProgressDialogLoader.item, subtitleProgressDialogLoader.item]
@@ -521,6 +523,13 @@ EditorWindow {
         id: missingAddonsDialogLoader
         sourceComponent: Component {
             MissingAddonsDialog { }
+        }
+    }
+
+    LazyLoader {
+        id: missingFontsDialogLoader
+        sourceComponent: Component {
+            MissingFontsDialog { }
         }
     }
 
@@ -752,6 +761,13 @@ EditorWindow {
     }
 
     LazyLoader {
+        id: voiceIsolationWindowLoader
+        sourceComponent: Component {
+            VoiceIsolationWindow { }
+        }
+    }
+
+    LazyLoader {
         id: restoreWindowLoader
         sourceComponent: Component {
             RestoreWindow { }
@@ -794,6 +810,28 @@ EditorWindow {
             }
         }
         denoiseWindowLoader.ensure().openFor(track, clip, durationSeconds)
+    }
+
+    function openVoiceIsolation(track: int, clip: int, durationSeconds: real): void {
+        if (workspace.pool.voiceIsolationInLayout && !voiceIsolationWindowLoader.shown) {
+            workspace.pool.panel("voiceIsolation").parent?.parent?.activate?.("voiceIsolation")
+            const panel = workspace.pool.voiceIsolationPanel
+            if (panel) {
+                panel.openFor(track, clip, durationSeconds)
+                return
+            }
+        }
+        voiceIsolationWindowLoader.ensure().openFor(track, clip, durationSeconds)
+    }
+
+    // The bin's "Check for damage…" and the import toast's "Open Media Repair". An empty assetId
+    // is a file the import refused, which has no bin row.
+    function openMediaRepair(assetId: string, path: string): void {
+        if (assetId.length > 0)
+            EditorState.mediaRepair.openAsset(assetId)
+        else
+            EditorState.mediaRepair.openPath(path)
+        ShellBridge.goDeeper({ workspace: "media-repair", panel: "mediaRepair.map" })
     }
 
     function openRestore(track: int, clip: int): void {
@@ -850,7 +888,7 @@ EditorWindow {
 
     function openCrop(track: int, clip: int): void {
         if (workspace.pool.sourceLabShown) {
-            EditorState.sourceLab.load(EditorState.clipAt(track, clip).assetId ?? "")
+            EditorState.sourceLab.load(EditorState.clipAt(track, clip).assetId)
             return
         }
         // Same reason as openMediaPreview: the secondary window paints black on Android.
@@ -896,6 +934,10 @@ EditorWindow {
 
     // Opened from the header's Settings menu. Every preference lives here now; the
     // assets rail no longer carries a settings tab.
+    function saveCurrentFrame(): void {
+        editorHeader.exportImage()
+    }
+
     function openAgentAccess(): void {
         editorHeader.openAgentAccess()
     }
@@ -1311,15 +1353,15 @@ EditorWindow {
         // document behind those indices is gone.
         function onProjectReset() {
             if (segmentationWindowLoader.item)
-                segmentationWindowLoader.item.close()
+                (segmentationWindowLoader.item as ToolWindow).close()
             if (denoiseWindowLoader.item)
-                denoiseWindowLoader.item.close()
+                (denoiseWindowLoader.item as ToolWindow).close()
             if (speedCurveWindowLoader.item)
-                speedCurveWindowLoader.item.close()
+                (speedCurveWindowLoader.item as ToolWindow).close()
             if (fadeCurveWindowLoader.item)
-                fadeCurveWindowLoader.item.close()
+                (fadeCurveWindowLoader.item as ToolWindow).close()
             if (multicamWindowLoader.item)
-                multicamWindowLoader.item.close()
+                (multicamWindowLoader.item as ToolWindow).close()
             if (trimmerWindowLoader.item)
                 trimmerWindowLoader.item.close()
         }
@@ -1353,10 +1395,11 @@ EditorWindow {
         }
 
         function onSubtitleGenerationFinished(ok, message) {
-            if (ok)
+            if (ok) {
+                showAssetsTab("captions")
                 Toasts.post("success", message.length > 0 ? message : qsTr("Captions created."), undefined,
                             qsTr("Review captions"), function () { ShellBridge.goDeeper({ panel: "subtitles" }) })
-            else
+            } else
                 Toasts.error(message.length > 0
                              ? qsTr("Couldn’t create captions: %1").arg(message)
                              : qsTr("Couldn’t create captions."))
@@ -1445,6 +1488,16 @@ EditorWindow {
             missingAddonsDialogLoader.ensure().openFor(addons)
         }
 
+        function onMissingFonts(fonts) {
+            const names = fonts.map(function (f) { return f.family })
+            Toasts.post("warning",
+                        names.length === 1
+                            ? qsTr("This project uses a font that isn't installed: %1").arg(names[0])
+                            : qsTr("This project uses %n font(s) that aren't installed", "", names.length),
+                        undefined, qsTr("Details"),
+                        function () { missingFontsDialogLoader.ensure().openFor() })
+        }
+
         function onPackageFinished(ok, message) {
             if (ok)
                 Toasts.success(message)
@@ -1507,7 +1560,19 @@ EditorWindow {
     //
     // Panels get the id first: they claim global ids (delete, selectAll, clearSelection, ...)
     // while engaged, and handle their own scoped ids.
+    // A slip drag in flight is dropped without committing when Escape or a tool key arrives.
+    // Escape is spent on that (returns true); a tool key goes on to switch the tool.
+    function cancelSlipDragFor(id: string): bool {
+        if (!ShellBridge.slipDragActive
+                || !(id === "clearSelection" || id === "selectTool" || id === "bladeTool" || id === "slipTool"))
+            return false
+        ShellBridge.slipCancelRequested()
+        return id === "clearSelection"
+    }
+
     function dispatchAction(id: string): void {
+        if (cancelSlipDragFor(id))
+            return
         if (id === "clearSelection" && EditorState.drag.interacting) {
             EditorState.drag.cancel()
             return
@@ -1524,6 +1589,8 @@ EditorWindow {
     // Returns whether the chord is bound to anything, which is what lets an arrow key be consumed.
     function dispatchChord(chord: string): bool {
         const globalId = EditorState.keymap.actionFor("global", chord)
+        if (globalId !== "" && cancelSlipDragFor(globalId))
+            return true
         // A drag in flight owns Esc, whichever item holds focus.
         if (globalId === "clearSelection" && EditorState.drag.interacting) {
             EditorState.drag.cancel()
@@ -1649,7 +1716,7 @@ EditorWindow {
     function dispatchPanelAction(id) {
         const track = EditorState.selectedTrack
         const clip = EditorState.selectedClip
-        const kind = EditorState.selectedClipData.kind ?? ""
+        const kind = EditorState.selectedClipData.kind
         const hasClip = track >= 0 && clip >= 0 && kind !== ""
         switch (id) {
         case "importMedia":

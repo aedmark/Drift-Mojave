@@ -1,6 +1,6 @@
 #include "app/jobs/render/BakeFingerprint.h"
 
-#include "core/project/Project.h"
+#include "core/project/ProjectJson.h"
 #include "core/project/Transition.h"
 
 #include <QCryptographicHash>
@@ -147,7 +147,7 @@ struct Prepared
 
 Prepared prepare(const Project &project)
 {
-    const QJsonObject json = project.toJson(false);
+    const QJsonObject json = QJsonDocument::fromJson(json::write(project.toDoc(false))).object();
     QHash<QString, QByteArray> stamps;
     Prepared p;
     p.header = QByteArray::number(kBakeSchemaVersion) + '|' + QByteArray::number(project.width()) + 'x'
@@ -259,9 +259,9 @@ void hashTimeline(QCryptographicHash &hash, const Prepared &p, const Timeline &t
                 // overlap (audioTransitionEdgeFor).
                 const bool ownsFades = hasWindow && !(to->start < from->end && to->start >= from->start);
                 hash.addData(transition.from.toUtf8());
-                hash.addData("\x1f", 1);
+                hash.addData(QByteArrayView("\x1f", 1));
                 hash.addData(transition.to.toUtf8());
-                hash.addData(ownsFades ? "\x1fw" : "\x1f-", 2);
+                hash.addData(QByteArrayView(ownsFades ? "\x1fw" : "\x1f-", 2));
                 continue;
             }
             hash.addData(transition.bytes);

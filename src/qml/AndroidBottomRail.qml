@@ -27,13 +27,13 @@ Item {
     height: Theme.androidBottomRailHeight + bottomInset
     width: parent ? parent.width : 0
 
-    readonly property var clipData: {
+    readonly property clipView clipData: {
         void EditorState.selectionRevision
-        return root.hasSelection ? EditorState.selectedClipData : ({})
+        return EditorState.selectedClipData
     }
-    readonly property string clipKind: root.clipData.kind || ""
-    readonly property string adjustmentKind: root.clipData.adjustmentKind || ""
-    readonly property var clipCaps: root.clipData.caps || []
+    readonly property string clipKind: root.clipData.kind
+    readonly property string adjustmentKind: root.clipData.adjustmentKind
+    readonly property list<string> clipCaps: root.clipData.caps
     readonly property bool hasTransition: EditorState.selectedTransitionTrack >= 0
     readonly property bool multiSelection: {
         void EditorState.selectionRevision
@@ -101,6 +101,7 @@ Item {
                     transform, animation, effects, mask, blending, details]
         case "subtitle":
             return [tool("subtitles", qsTr("Subtitles"), Theme.icons.captions),
+                    tool("captions", qsTr("Captions"), Theme.icons.sparkles),
                     tool("textStyle", qsTr("Text style"), Theme.icons.brush), transform, blending, details]
         case "shape":
             return [tool("shapeStyle", qsTr("Shape style"), Theme.icons.shapes), transform, animation,

@@ -1,5 +1,6 @@
 #include "engine/ml/vision/segmentation/Sam2Segmenter.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
@@ -7,9 +8,6 @@
 #include <QDebug>
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QThread>
 
 #include <onnxruntime_cxx_api.h>
@@ -18,8 +16,25 @@
 #include <array>
 #include <cmath>
 #include <deque>
+#include <optional>
+#include <vector>
 
 namespace drift {
+
+struct Sam2Constants
+{
+    std::optional<QString> model;
+    std::optional<int> image_size;
+    std::optional<int> feat_size;
+    std::optional<int> hidden_dim;
+    std::optional<int> mem_dim;
+    std::optional<int> num_maskmem;
+    std::optional<int> max_object_pointers;
+    std::vector<std::vector<double>> memory_temporal_positional_encoding;
+    std::vector<double> image_mean;
+    std::vector<double> image_std;
+};
+
 namespace {
 
 // Fixed by the export; constants.json restates them and is checked on load.
@@ -76,8 +91,8 @@ QString variantFromConstants(const QString &root)
     QFile f(QDir(root).filePath(QStringLiteral("constants.json")));
     if (!f.open(QIODevice::ReadOnly))
         return {};
-    const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
-    return obj.value(QStringLiteral("model")).toString().section(QLatin1Char('-'), -1);
+    const auto obj = json::readTolerant<Sam2Constants>(f.readAll());
+    return obj ? obj->model.value_or(QString()).section(QLatin1Char('-'), -1) : QString();
 }
 
 } // namespace
@@ -120,23 +135,25 @@ bool Sam2Segmenter::Impl::loadConstants(const QString &dir)
         error = QStringLiteral("SAM2 constants.json missing");
         return false;
     }
-    const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
+    const auto parsed = json::readTolerant<Sam2Constants>(f.readAll());
+    if (!parsed) {
+        error = QStringLiteral("SAM2 constants.json is invalid: %1").arg(parsed.error());
+        return false;
+    }
+    const Sam2Constants &obj = *parsed;
 
     // These drive fixed tensor shapes below. Without this check a mismatched export fails deep
     // inside ORT with a shape error that names no file.
-    if (obj.value(QStringLiteral("image_size")).toInt(kImageSize) != kImageSize
-        || obj.value(QStringLiteral("feat_size")).toInt(kFeatSize) != kFeatSize
-        || obj.value(QStringLiteral("hidden_dim")).toInt(kHiddenDim) != kHiddenDim
-        || obj.value(QStringLiteral("mem_dim")).toInt(kMemDim) != kMemDim
-        || obj.value(QStringLiteral("num_maskmem")).toInt(kNumMaskMem) != kNumMaskMem
-        || obj.value(QStringLiteral("max_object_pointers")).toInt(kMaxObjectPointers)
-               != kMaxObjectPointers) {
+    if (obj.image_size.value_or(kImageSize) != kImageSize || obj.feat_size.value_or(kFeatSize) != kFeatSize
+        || obj.hidden_dim.value_or(kHiddenDim) != kHiddenDim || obj.mem_dim.value_or(kMemDim) != kMemDim
+        || obj.num_maskmem.value_or(kNumMaskMem) != kNumMaskMem
+        || obj.max_object_pointers.value_or(kMaxObjectPointers) != kMaxObjectPointers) {
         error = QStringLiteral("SAM2 model has unexpected shape constants");
         return false;
     }
 
-    const QJsonArray pe = obj.value(QStringLiteral("memory_temporal_positional_encoding")).toArray();
-    if (pe.size() != kNumMaskMem) {
+    const auto &pe = obj.memory_temporal_positional_encoding;
+    if (pe.size() != size_t(kNumMaskMem)) {
         error = QStringLiteral("SAM2 temporal positional encoding has %1 rows, expected %2")
                     .arg(pe.size())
                     .arg(kNumMaskMem);
@@ -144,23 +161,21 @@ bool Sam2Segmenter::Impl::loadConstants(const QString &dir)
     }
     temporalPe.assign(size_t(kNumMaskMem) * kMemDim, 0.0f);
     for (int r = 0; r < kNumMaskMem; ++r) {
-        const QJsonArray row = pe.at(r).toArray();
-        if (row.size() != kMemDim) {
+        const std::vector<double> &row = pe[size_t(r)];
+        if (row.size() != size_t(kMemDim)) {
             error = QStringLiteral("SAM2 temporal positional encoding row %1 is malformed").arg(r);
             return false;
         }
         for (int c = 0; c < kMemDim; ++c)
-            temporalPe[size_t(r) * kMemDim + c] = float(row.at(c).toDouble());
+            temporalPe[size_t(r) * static_cast<std::size_t>(kMemDim) + static_cast<std::size_t>(c)] = float(row[size_t(c)]);
     }
 
-    const QJsonArray mean = obj.value(QStringLiteral("image_mean")).toArray();
-    const QJsonArray sd = obj.value(QStringLiteral("image_std")).toArray();
-    for (int i = 0; i < 3 && i < mean.size(); ++i)
-        imageMean[i] = float(mean.at(i).toDouble(imageMean[i]));
-    for (int i = 0; i < 3 && i < sd.size(); ++i)
-        imageStd[i] = float(sd.at(i).toDouble(imageStd[i]));
+    for (size_t i = 0; i < 3 && i < obj.image_mean.size(); ++i)
+        imageMean[i] = float(obj.image_mean[i]);
+    for (size_t i = 0; i < 3 && i < obj.image_std.size(); ++i)
+        imageStd[i] = float(obj.image_std[i]);
 
-    variant = obj.value(QStringLiteral("model")).toString().section(QLatin1Char('-'), -1);
+    variant = obj.model.value_or(QString()).section(QLatin1Char('-'), -1);
     return true;
 }
 
@@ -300,9 +315,9 @@ Sam2Embedding Sam2Segmenter::encode(const QImage &frame)
     for (int y = 0; y < kImageSize; ++y) {
         const uchar *row = scaled.constScanLine(y);
         for (int x = 0; x < kImageSize; ++x) {
-            const size_t idx = size_t(y) * kImageSize + x;
+            const size_t idx = static_cast<std::size_t>(y) * static_cast<std::size_t>(kImageSize) + static_cast<std::size_t>(x);
             for (int c = 0; c < 3; ++c)
-                input[c * plane + idx] = (row[x * 3 + c] / 255.0f - d->imageMean[c]) / d->imageStd[c];
+                input[static_cast<std::size_t>(c) * plane + idx] = (row[x * 3 + c] / 255.0f - d->imageMean[c]) / d->imageStd[c];
         }
     }
 
@@ -431,7 +446,7 @@ Sam2Result Sam2Segmenter::Impl::runDecoder(const Sam2Embedding &embedding,
     for (int y = 0; y < maskH; ++y) {
         uchar *row = logitImage.scanLine(y);
         for (int x = 0; x < maskW; ++x) {
-            const float v = maskLogits[size_t(y) * maskW + x];
+            const float v = maskLogits[static_cast<std::size_t>(y) * static_cast<std::size_t>(maskW) + static_cast<std::size_t>(x)];
             const float t = 1.0f / (1.0f + std::exp(-v)); // sigmoid: 0.5 == logit 0
             row[x] = uchar(std::clamp(int(t * 255.0f + 0.5f), 0, 255));
         }
@@ -585,11 +600,11 @@ Expected<> Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
     auto writeBlock = [&](int slot, const std::vector<float> &tokens, const std::vector<float> &pos,
                           int peRow) {
         const size_t base = size_t(slot) * kImageTokens * kMemDim;
-        std::copy(tokens.begin(), tokens.end(), memory->begin() + base);
+        std::copy(tokens.begin(), tokens.end(), memory->begin() + static_cast<std::ptrdiff_t>(base));
         for (int t = 0; t < kImageTokens; ++t) {
             for (int c = 0; c < kMemDim; ++c) {
-                (*memoryPos)[base + size_t(t) * kMemDim + c] =
-                    pos[size_t(t) * kMemDim + c] + d->temporalPe[size_t(peRow) * kMemDim + c];
+                (*memoryPos)[base + size_t(t) * static_cast<std::size_t>(kMemDim) + static_cast<std::size_t>(c)] =
+                    pos[size_t(t) * static_cast<std::size_t>(kMemDim) + static_cast<std::size_t>(c)] + d->temporalPe[size_t(peRow) * static_cast<std::size_t>(kMemDim) + static_cast<std::size_t>(c)];
             }
         }
     };
@@ -604,7 +619,7 @@ Expected<> Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
             continue;
         }
         const int idx = int(recentTokens.size()) - 1 - back;
-        writeBlock(slot, recentTokens[idx], recentPos[idx], slot - 1);
+        writeBlock(slot, recentTokens[static_cast<std::size_t>(idx)], recentPos[static_cast<std::size_t>(idx)], slot - 1);
     }
 
     const size_t pointerBase = size_t(kNumMaskMem) * kImageTokens * kMemDim;
@@ -618,7 +633,7 @@ Expected<> Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
     for (int i = 0; i < kMaxObjectPointers; ++i) {
         const int back = std::min(i, available - 1); // pad by duplicating the newest
         const int idx = available - 1 - back;
-        diffs.push_back(float(frameIndex - pointerFrames[idx]) / denom);
+        diffs.push_back(float(frameIndex - pointerFrames[static_cast<std::size_t>(idx)]) / denom);
     }
 
     std::vector<float> pointerPos;
@@ -642,14 +657,14 @@ Expected<> Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
     for (int i = 0; i < kMaxObjectPointers; ++i) {
         const int back = std::min(i, available - 1);
         const int idx = available - 1 - back;
-        const std::vector<float> &ptr = pointers[idx];
+        const std::vector<float> &ptr = pointers[static_cast<std::size_t>(idx)];
         if (ptr.size() < size_t(kHiddenDim))
             continue;
         for (int part = 0; part < kPartsPerPointer; ++part) {
-            const size_t token = pointerBase + (size_t(i) * kPartsPerPointer + part) * kMemDim;
+            const size_t token = pointerBase + (size_t(i) * static_cast<std::size_t>(kPartsPerPointer) + static_cast<std::size_t>(part)) * static_cast<std::size_t>(kMemDim);
             for (int c = 0; c < kMemDim; ++c) {
-                (*memory)[token + c] = ptr[size_t(part) * kMemDim + c];
-                (*memoryPos)[token + c] = pointerPos[size_t(i) * kMemDim + c];
+                (*memory)[token + static_cast<std::size_t>(c)] = ptr[size_t(part) * static_cast<std::size_t>(kMemDim) + static_cast<std::size_t>(c)];
+                (*memoryPos)[token + static_cast<std::size_t>(c)] = pointerPos[size_t(i) * static_cast<std::size_t>(kMemDim) + static_cast<std::size_t>(c)];
             }
         }
     }
@@ -665,7 +680,7 @@ Expected<std::vector<float>> Sam2Segmenter::Track::State::attend(
         std::vector<float> out(size_t(kImageTokens) * kHiddenDim);
         for (int c = 0; c < kHiddenDim; ++c) {
             for (int t = 0; t < kImageTokens; ++t)
-                out[size_t(t) * kHiddenDim + c] = nchw[size_t(c) * kImageTokens + t];
+                out[size_t(t) * static_cast<std::size_t>(kHiddenDim) + static_cast<std::size_t>(c)] = nchw[size_t(c) * static_cast<std::size_t>(kImageTokens) + static_cast<std::size_t>(t)];
         }
         return out;
     };

@@ -1,21 +1,24 @@
 #pragma once
 
 #include "app/farm/FarmHttp.h"
+#include "app/farm/FarmProtocol.h"
 #include "app/farm/RenderJob.h"
 
 #include <QDateTime>
 #include <QElapsedTimer>
-#include <QJsonArray>
 #include <QObject>
 #include <QSet>
 #include <QTimer>
 #include <QVariantList>
 
+#include <optional>
+
 namespace drift::farm {
 
 class RenderQueue;
 
-// A farm worker as the render queue dialog lists it.
+// A farm worker as the render queue dialog lists it. Named apart from the FarmWorker class in
+// FarmWorker.h, which is the worker process itself and shares this namespace.
 struct FarmWorkerView
 {
     Q_GADGET
@@ -55,7 +58,7 @@ class FarmCoordinator : public QObject
     Q_PROPERTY(QString address READ address NOTIFY runningChanged FINAL)
     Q_PROPERTY(QString token READ token NOTIFY tokenChanged FINAL)
     Q_PROPERTY(QString lastError READ lastError NOTIFY runningChanged FINAL)
-    Q_PROPERTY(QList<FarmWorkerView> workers READ workers NOTIFY workersChanged FINAL)
+    Q_PROPERTY(QList<drift::farm::FarmWorkerView> workers READ workers NOTIFY workersChanged FINAL)
 
 public:
     explicit FarmCoordinator(RenderQueue *queue, QObject *parent = nullptr);
@@ -143,8 +146,8 @@ public:
         QString audioFile;
         QString output;
         QVariantMap settings;
-        QJsonArray media;
-        QJsonArray addons;
+        QList<wire::MediaOffer> media;
+        QList<wire::AddonOffer> addons;
         qint64 totalFrames = 0;
         int fpsNum = 30;
         int fpsDen = 1;
@@ -167,7 +170,7 @@ private:
     void finishJob(JobPlan &plan, bool ok, const QString &error);
     void publishJob(JobPlan &plan);
     FarmTask *findTask(const QString &taskId, JobPlan **planOut = nullptr);
-    QJsonObject nextTaskFor(WorkerInfo &worker);
+    std::optional<wire::TaskOffer> nextTaskFor(WorkerInfo &worker);
     void taskDone(WorkerInfo &worker, FarmTask &task, JobPlan &plan, bool ok, const QString &error, qint64 frames);
     QString workDirRoot() const;
 

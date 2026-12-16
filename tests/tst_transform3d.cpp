@@ -211,7 +211,7 @@ void Transform3dTest::migrationKeepsClipWorldMatrices()
     clip.scaleX.setKeyframe(0, oldRect.width());
     clip.scaleY.setKeyframe(0, oldRect.height());
     old.tracks().clear();
-    old.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    old.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     old.tracks()[0].clips.append(clip);
 
     // The file as format 21 wrote it: same JSON, the old version number.
@@ -338,7 +338,7 @@ void Transform3dTest::migrationKeepsPerspectiveAndConvertsCameras()
 {
     drift::Project old;
     old.tracks().clear();
-    old.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    old.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip lensless;
     lensless.id = QStringLiteral("lensless");
@@ -430,9 +430,12 @@ void Transform3dTest::anchorTracksRoundTripAndKeyframe()
     clip.anchorX.setKeyframe(drift::secondsToUs(1.0), 110.0);
     clip.anchorZ.setKeyframe(0, -30.0);
     project.tracks()[0].clips.append(clip);
-    const drift::Project back = drift::Project::fromJson(project.toJson()).value();
+    // A file from before the saved layer3d switch: only the pose tracks that carry data make a
+    // layer 3D, the anchor included.
+    QJsonObject json = project.toJson();
+    json.insert(QStringLiteral("version"), 48);
+    const drift::Project back = drift::Project::fromJson(json).value();
     const drift::Clip &loaded = back.tracks()[0].clips[0];
-    // Only the pose tracks that carry data make a layer 3D, the anchor included.
     QVERIFY(loaded.layer3d);
     QCOMPARE(loaded.anchorX.evaluateAt(drift::secondsToUs(0.5)), 60.0);
     QVERIFY(loaded.anchorY.isEmpty());

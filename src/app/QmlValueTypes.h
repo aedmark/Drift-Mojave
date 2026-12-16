@@ -12,6 +12,7 @@
 #include "ui/timeline/TimelineTrackItem.h"
 #include "ui/timeline/TimelineViewState.h"
 #include "app/bin/SourceLabController.h"
+#include "app/bin/MediaRepairViews.h"
 #include "app/editor/sessions/KeyframePointView.h"
 #include "app/qmldata/KeyframePropDef.h"
 #include "app/editor/sessions/KeyframeViews.h"
@@ -27,6 +28,7 @@
 #include "app/editor/TextStyleViews.h"
 #include "app/editor/CatalogViews.h"
 #include "app/editor/GraphicClipViews.h"
+#include "app/editor/ClipViews.h"
 #include "app/editor/MaskView.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/keymap/Keymap.h"
@@ -57,8 +59,10 @@
 #include "app/jobs/vision/DepthController.h"
 #include "app/jobs/vision/RestoreController.h"
 #include "engine/capture/CaptureDevices.h"
+#if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
 #include "app/farm/FarmCoordinator.h"
 #include "app/farm/RenderQueue.h"
+#endif
 #include "app/jobs/vision/SegmentationController.h"
 #include "app/jobs/vision/SceneValues.h"
 #include "app/jobs/vision/TrackingValues.h"
@@ -77,6 +81,7 @@
 #include "app/platform/Gamepad.h"
 #include "app/surfaces/SurfaceGadgets.h"
 #include "app/editor/sessions/SubtitleController.h"
+#include "app/editor/sessions/CaptionStyleController.h"
 
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
@@ -350,6 +355,20 @@ struct EffectBadgeQml
     Q_GADGET
     QML_FOREIGN(EffectBadge)
     QML_VALUE_TYPE(effectBadge)
+};
+
+struct MediaRepairReportQml
+{
+    Q_GADGET
+    QML_FOREIGN(MediaRepairReport)
+    QML_VALUE_TYPE(mediaRepairReport)
+};
+
+struct MediaRepairSpanQml
+{
+    Q_GADGET
+    QML_FOREIGN(MediaRepairSpan)
+    QML_VALUE_TYPE(mediaRepairSpan)
 };
 
 struct SourceLabRecipeQml
@@ -664,6 +683,7 @@ struct TextGradientStopViewQml
     Q_GADGET
     QML_FOREIGN(drift::TextGradientStopView)
     QML_VALUE_TYPE(textGradientStopView)
+    QML_STRUCTURED_VALUE
 };
 
 struct TextGradientPresetViewQml
@@ -785,6 +805,7 @@ struct TextGradientViewQml
     Q_GADGET
     QML_FOREIGN(drift::TextGradientView)
     QML_VALUE_TYPE(textGradientView)
+    QML_STRUCTURED_VALUE
 };
 
 struct TextTextureViewQml
@@ -792,6 +813,7 @@ struct TextTextureViewQml
     Q_GADGET
     QML_FOREIGN(drift::TextTextureView)
     QML_VALUE_TYPE(textTextureView)
+    QML_STRUCTURED_VALUE
 };
 
 struct TextShaderEffectViewQml
@@ -806,6 +828,7 @@ struct TextPaintViewQml
     Q_GADGET
     QML_FOREIGN(drift::TextPaintView)
     QML_VALUE_TYPE(textPaintView)
+    QML_STRUCTURED_VALUE
 };
 
 struct ShadingLayerViewQml
@@ -813,6 +836,28 @@ struct ShadingLayerViewQml
     Q_GADGET
     QML_FOREIGN(drift::ShadingLayerView)
     QML_VALUE_TYPE(shadingLayerView)
+    QML_STRUCTURED_VALUE
+};
+
+struct FontVariableWeightQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::FontVariableWeight)
+    QML_VALUE_TYPE(fontVariableWeight)
+};
+
+struct TextRoleUnderlineViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextRoleUnderlineView)
+    QML_VALUE_TYPE(textRoleUnderlineView)
+};
+
+struct TextRoleStyleViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextRoleStyleView)
+    QML_VALUE_TYPE(textRoleStyleView)
 };
 
 struct TextHighlightViewQml
@@ -1000,13 +1045,6 @@ struct MaskVertexViewQml
     QML_VALUE_TYPE(maskVertexView)
 };
 
-struct MaskKeyframePointViewQml
-{
-    Q_GADGET
-    QML_FOREIGN(drift::MaskKeyframePointView)
-    QML_VALUE_TYPE(maskKeyframePointView)
-};
-
 struct MaskKeyframeTrackEntryQml
 {
     Q_GADGET
@@ -1111,6 +1149,30 @@ struct FolderTemplateInfoQml
     Q_GADGET
     QML_FOREIGN(drift::FolderTemplateInfo)
     QML_VALUE_TYPE(folderTemplateInfo)
+};
+
+struct MissingFontFamilyQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MissingFontFamily)
+    QML_VALUE_TYPE(missingFontFamily)
+    QML_STRUCTURED_VALUE
+};
+
+struct MissingFontAddonQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MissingFontAddon)
+    QML_VALUE_TYPE(missingFontAddon)
+    QML_STRUCTURED_VALUE
+};
+
+struct MissingFontGroupsQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::MissingFontGroups)
+    QML_VALUE_TYPE(missingFontGroups)
+    QML_STRUCTURED_VALUE
 };
 
 struct MissingAddonQml
@@ -1289,6 +1351,13 @@ struct WaveformChannelPeaksQml
     QML_STRUCTURED_VALUE
 };
 
+struct DownloadResultQml
+{
+    Q_GADGET
+    QML_FOREIGN(DownloadResult)
+    QML_VALUE_TYPE(downloadResult)
+};
+
 struct DownloadJobQml
 {
     Q_GADGET
@@ -1318,6 +1387,22 @@ struct AddonImageQml
     Q_GADGET
     QML_FOREIGN(AddonImage)
     QML_VALUE_TYPE(addonImage)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonUnlockQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonUnlock)
+    QML_VALUE_TYPE(addonUnlock)
+    QML_STRUCTURED_VALUE
+};
+
+struct AddonLinkQml
+{
+    Q_GADGET
+    QML_FOREIGN(AddonLink)
+    QML_VALUE_TYPE(addonLink)
     QML_STRUCTURED_VALUE
 };
 
@@ -1593,6 +1678,13 @@ struct ForgeMetaViewQml
     QML_VALUE_TYPE(forgeMetaView)
 };
 
+struct ForgeParamViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ForgeParamView)
+    QML_VALUE_TYPE(forgeParamView)
+};
+
 struct ForgeCompileErrorQml
 {
     Q_GADGET
@@ -1801,6 +1893,7 @@ struct AudioInputDeviceQml
     QML_VALUE_TYPE(audioInputDevice)
 };
 
+#if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
 struct FarmWorkerQml
 {
     Q_GADGET
@@ -1814,6 +1907,14 @@ struct TemplateBatchSummaryQml
     QML_FOREIGN(drift::farm::TemplateBatchSummary)
     QML_VALUE_TYPE(templateBatchSummary)
 };
+
+struct ChapterBatchSummaryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::farm::ChapterBatchSummary)
+    QML_VALUE_TYPE(chapterBatchSummary)
+};
+#endif
 
 struct SegmentPointQml
 {
@@ -2373,6 +2474,20 @@ struct PdfClipInspectViewQml
     QML_VALUE_TYPE(pdfClipInspectView)
 };
 
+struct SlipPreviewQml
+{
+    Q_GADGET
+    QML_FOREIGN(SlipPreview)
+    QML_VALUE_TYPE(slipPreview)
+};
+
+struct SlipOutcomeQml
+{
+    Q_GADGET
+    QML_FOREIGN(SlipOutcome)
+    QML_VALUE_TYPE(slipOutcome)
+};
+
 struct TransitionHandlesQml
 {
     Q_GADGET
@@ -2478,4 +2593,184 @@ struct BeatAnalysisViewQml
     Q_GADGET
     QML_FOREIGN(BeatAnalysisView)
     QML_VALUE_TYPE(beatAnalysisView)
+};
+
+struct TrimPreviewQml
+{
+    Q_GADGET
+    QML_FOREIGN(TrimPreview)
+    QML_VALUE_TYPE(trimPreview)
+};
+
+struct ClipTimeRangeQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipTimeRange)
+    QML_VALUE_TYPE(clipTimeRange)
+};
+
+struct TrackChoiceQml
+{
+    Q_GADGET
+    QML_FOREIGN(TrackChoice)
+    QML_VALUE_TYPE(trackChoice)
+};
+
+struct ReplaceCandidateQml
+{
+    Q_GADGET
+    QML_FOREIGN(ReplaceCandidate)
+    QML_VALUE_TYPE(replaceCandidate)
+};
+
+struct TransformSpanOptionQml
+{
+    Q_GADGET
+    QML_FOREIGN(TransformSpanOption)
+    QML_VALUE_TYPE(transformSpanOption)
+};
+
+struct TransformLayerCoverageQml
+{
+    Q_GADGET
+    QML_FOREIGN(TransformLayerCoverage)
+    QML_VALUE_TYPE(transformLayerCoverage)
+};
+
+struct AudioStreamViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(AudioStreamView)
+    QML_VALUE_TYPE(audioStreamView)
+};
+
+struct ClipboardAttributesQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipboardAttributes)
+    QML_VALUE_TYPE(clipboardAttributes)
+    QML_STRUCTURED_VALUE
+};
+
+struct PasteAttributeOptionsQml
+{
+    Q_GADGET
+    QML_FOREIGN(PasteAttributeOptions)
+    QML_VALUE_TYPE(pasteAttributeOptions)
+    QML_STRUCTURED_VALUE
+};
+
+struct ClipAnimViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipAnimView)
+    QML_VALUE_TYPE(clipAnimView)
+};
+
+struct ClipKeyframesViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipKeyframesView)
+    QML_VALUE_TYPE(clipKeyframesView)
+};
+
+struct ProceduralClipViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ProceduralClipView)
+    QML_VALUE_TYPE(proceduralClipView)
+};
+
+struct GeneratorClipViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(GeneratorClipView)
+    QML_VALUE_TYPE(generatorClipView)
+};
+
+struct TransformParentRefQml
+{
+    Q_GADGET
+    QML_FOREIGN(TransformParentRef)
+    QML_VALUE_TYPE(transformParentRef)
+};
+
+struct ClipViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipView)
+    QML_VALUE_TYPE(clipView)
+};
+
+struct CaptionChipViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CaptionChipView)
+    QML_VALUE_TYPE(captionChipView)
+};
+
+struct CaptionStyleCellQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CaptionStyleCell)
+    QML_VALUE_TYPE(captionStyleCell)
+};
+
+struct CaptionCustomizationQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CaptionCustomization)
+    QML_VALUE_TYPE(captionCustomization)
+};
+
+struct CueWordStyleViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CueWordStyleView)
+    QML_VALUE_TYPE(cueWordStyleView)
+    QML_STRUCTURED_VALUE
+};
+
+struct CueWordViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CueWordView)
+    QML_VALUE_TYPE(cueWordView)
+    QML_STRUCTURED_VALUE
+};
+
+struct SubtitleWordHitQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::SubtitleWordHit)
+    QML_VALUE_TYPE(subtitleWordHit)
+};
+
+struct WordUnderlineViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::WordUnderlineView)
+    QML_VALUE_TYPE(wordUnderlineView)
+};
+
+struct WordRoleViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::WordRoleView)
+    QML_VALUE_TYPE(wordRoleView)
+};
+
+struct CaptionLayoutViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CaptionLayoutView)
+    QML_VALUE_TYPE(captionLayoutView)
+};
+
+struct TextSolidViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::TextSolidView)
+    QML_VALUE_TYPE(textSolidView)
+    QML_STRUCTURED_VALUE
 };

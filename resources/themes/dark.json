@@ -688,7 +688,49 @@
     "segmentationWindow": {
       "background": "$semantic.surface.app"
     },
+    "mediaRepair": {
+      "mapBackground": "$semantic.surface.panel",
+      "kindBox": "$palette.clipVideoOverview",
+      "kindKeyframe": "$palette.categoryBlue",
+      "kindPFrame": "$palette.clipEffect",
+      "kindBFrame": "$palette.rampSky",
+      "kindAudio": "$semantic.clip.audio",
+      "kindOtherMedia": "$semantic.clip.composite",
+      "kindRecoveredKeyframe": "$palette.categoryEmerald",
+      "kindRecoveredFrame": "$palette.clipProxy",
+      "kindGap": "$semantic.panel.muted",
+      "kindTruncated": "$palette.timelineZoneMutedRed",
+      "kindUnmapped": "$semantic.panel.border",
+      "healthConcealed": "$semantic.warning",
+      "healthError": "$semantic.destructive",
+      "flagPartial": "$semantic.warning",
+      "flagPastEof": "$semantic.destructive",
+      "hover": "$semantic.foreground",
+      "selection": "$semantic.primary",
+      "verdictHealthy": "$semantic.constructive",
+      "verdictDamaged": "$semantic.warning",
+      "verdictUnrecoverable": "$semantic.destructive",
+      "verdictPending": "$semantic.mutedForeground",
+      "damagedBadge": "$semantic.destructive",
+      "damagedBadgeForeground": "$semantic.onMedia",
+      "badgeRadius": "$metrics.radius.pill",
+      "rowHover": "$semantic.popoverHover",
+      "rowSelected": "$semantic.panel.accent",
+      "rowSelectedBorder": "$semantic.primary",
+      "rowRadius": "$metrics.radius.sm",
+      "cardBackground": "$semantic.panel.muted",
+      "cardBorder": "$semantic.panel.border",
+      "cardBorderWidth": "$metrics.borderWidth",
+      "cardRadius": "$metrics.radius.md",
+      "frameBackground": "$semantic.surface.app",
+      "windowBackground": "$semantic.surface.app",
+      "error": "$semantic.destructive",
+      "success": "$semantic.constructive"
+    },
     "toolWindow": {
+      "background": "$semantic.surface.app"
+    },
+    "voiceIsolationWindow": {
       "background": "$semantic.surface.app"
     },
     "easingPicker": {
@@ -1728,6 +1770,11 @@
     "timelinePlayheadLine": {
       "foreground": "$semantic.primary"
     },
+    "timelinePlayheadTimecode": {
+      "background": "$semantic.primary",
+      "foreground": "$semantic.primaryForeground",
+      "radius": "$metrics.radius.xs"
+    },
     "timelinePlayheadTip": {
       "background": "$semantic.primary"
     },
@@ -1858,6 +1905,9 @@
       "radius": 1.5,
       "foreground": "$semantic.onMedia",
       "foregroundOpacity": 0.9
+    },
+    "timelineVolumeLine": {
+      "line": "$semantic.onMedia"
     },
     "timelineTrimHandle": {
       "radius": "$metrics.radius.xs",
@@ -2598,6 +2648,18 @@
       "foregroundMuted": "$semantic.mutedForeground",
       "iconWarning": "$semantic.warning"
     },
+    "binAssetPicker": {
+      "background": "$semantic.surface.panel",
+      "borderWidth": "$metrics.borderWidth",
+      "border": "$semantic.panel.border",
+      "radius": "$metrics.radius.md",
+      "rowRadius": "$metrics.radius.sm",
+      "rowHover": "$semantic.panel.muted",
+      "rowSelected": "$semantic.panel.accent",
+      "foreground": "$semantic.panel.foreground",
+      "foregroundMuted": "$semantic.mutedForeground",
+      "warning": "$semantic.warning"
+    },
     "paintEditor": {
       "foregroundMuted": "$semantic.mutedForeground"
     },
@@ -2750,6 +2812,26 @@
       "foregroundMuted": "$semantic.mutedForeground",
       "radius": "$metrics.radius.md"
     },
+    "subtitleWordChip": {
+      "backgroundHover": "$semantic.panel.accent",
+      "backgroundSelected": "$semantic.panel.accent",
+      "border": "$semantic.panel.border",
+      "borderSelected": "$semantic.primary",
+      "borderWidth": "$metrics.borderWidth",
+      "dot": "$semantic.primary",
+      "foreground": "$semantic.foreground",
+      "foregroundHidden": "$semantic.mutedForeground",
+      "radius": "$metrics.radius.sm"
+    },
+    "subtitleWordPopover": {
+      "background": "$semantic.surface.panel",
+      "border": "$semantic.panel.border",
+      "borderWidth": "$metrics.borderWidth",
+      "emojiHover": "$semantic.panel.accent",
+      "foreground": "$semantic.foreground",
+      "foregroundMuted": "$semantic.mutedForeground",
+      "radius": "$metrics.radius.md"
+    },
     "subtitleCueEmptyState": {
       "foregroundMuted": "$semantic.mutedForeground",
       "icon": "$semantic.mutedForeground"
@@ -2817,6 +2899,14 @@
     },
     "textInspectorPresetSection": {
       "foregroundMuted": "$semantic.mutedForeground"
+    },
+    "textInspectorRolesSection": {
+      "foregroundMuted": "$semantic.mutedForeground"
+    },
+    "textInspectorSolidSection": {
+      "foreground": "$semantic.panel.foreground",
+      "foregroundMuted": "$semantic.mutedForeground",
+      "warning": "$semantic.warning"
     },
     "textInspectorSpacingSection": {
       "foregroundMuted": "$semantic.mutedForeground"

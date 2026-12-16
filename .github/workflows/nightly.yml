@@ -172,17 +172,14 @@ jobs:
           ## Installing
 
           - **AppImage** (Linux, any distro): `chmod +x Drift-nightly-x86_64.AppImage && ./Drift-nightly-x86_64.AppImage`
-            (`Drift-nightly-aarch64.AppImage` on ARM64 machines)
-          - **Windows installer**: run `Drift-Setup-nightly-x64.exe` (`Drift-Setup-nightly-arm64.exe` on
-            Windows on ARM). Installs as "Drift Nightly" in its own directory; it does not touch an
-            existing Drift install or take over `.drift` files.
-          - **Windows portable**: extract `Drift-Portable-nightly-x64.zip` (or `-arm64.zip`) and run
-            `drift.exe` from the `Drift Nightly` folder inside it.
+          - **Windows installer**: run `Drift-Setup-nightly-x64.exe`. Installs as "Drift Nightly" in its
+            own directory; it does not touch an existing Drift install or take over `.drift` files.
+          - **Windows portable**: extract `Drift-Portable-nightly-x64.zip` and run `drift.exe` from the
+            `Drift Nightly` folder inside it.
           - **macOS**: open `Drift-nightly-arm64.dmg` (Apple Silicon) or `Drift-nightly-x86_64.dmg`
             (Intel) and drag *Drift Nightly* to Applications. Ad-hoc signed, so the first launch needs
             right-click → Open.
-          - **Arch Linux**: `sudo pacman -U drift-nightly-x86_64.pkg.tar.zst` (replaces `drift`); on
-            Arch Linux ARM use `drift-nightly-aarch64.pkg.tar.zst`.
+          - **Arch Linux**: `sudo pacman -U drift-nightly-x86_64.pkg.tar.zst` (replaces `drift`).
           - **Flatpak**: `flatpak install --user Drift-nightly-x86_64.flatpak` (or `-aarch64.flatpak`) — app id
             `org.cutwire.Drift.Nightly`, so it sits beside a Flathub install.
           - **Android**: `adb install Drift-nightly-arm64-v8a.apk` (`x86_64` for emulators). Package id
@@ -409,7 +406,7 @@ jobs:
             build-essential ninja-build pkg-config git xvfb ccache fonts-noto-core \
             libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
             libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
-            libpulse-dev libasound2-dev \
+            libpulse-dev libasound2-dev libpipewire-0.3-dev \
             libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
             clang-20 libclang-rt-20-dev lld-20 libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
@@ -553,7 +550,7 @@ jobs:
             build-essential ninja-build pkg-config git ccache \
             libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
             libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
-            libpulse-dev libasound2-dev \
+            libpulse-dev libasound2-dev libpipewire-0.3-dev \
             libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
             clang-20 libclang-rt-20-dev lld-20 libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \

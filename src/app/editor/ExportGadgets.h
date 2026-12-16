@@ -39,6 +39,8 @@ struct ExportOptions
     Q_PROPERTY(bool smartRender MEMBER smartRender FINAL)
     Q_PROPERTY(bool streamCopy MEMBER streamCopy FINAL)
     Q_PROPERTY(QString keyframeCutMode MEMBER keyframeCutMode FINAL)
+    Q_PROPERTY(bool embedChapters MEMBER embedChapters FINAL)
+    Q_PROPERTY(QString sequenceId MEMBER sequenceId FINAL)
 public:
     int targetHeight = 0;
     int fpsNum = 0;
@@ -65,6 +67,10 @@ public:
     bool smartRender = true;
     bool streamCopy = false;
     QString keyframeCutMode = QStringLiteral("previous");
+    // Timeline regions/bookmarks inside the exported range become container chapters.
+    bool embedChapters = true;
+    // The timeline to render: empty is the main one, else a composite's sequence id.
+    QString sequenceId;
     bool operator==(const ExportOptions &) const = default;
 };
 

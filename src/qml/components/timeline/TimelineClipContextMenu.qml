@@ -104,8 +104,11 @@ ThemedContextMenu {
         const sub = moveToTrackMenuComponent.createObject(null)
         for (let i = 0; i < targets.length; i++) {
             const label = targets[i].name || owner.panel.trackNameAt(targets[i].index)
+            // createObject is typed as QObject in qmllint; it is a ThemedContextMenu at runtime.
+            // qmllint disable missing-property
             sub.addItem(moveToTrackItemComponent.createObject(null,
                 { text: label, targetTrack: targets[i].index }))
+            // qmllint enable missing-property
         }
         more.addMenu(sub)
     }
@@ -787,6 +790,12 @@ ThemedContextMenu {
         onTriggered: owner.panel.requestRenameClip(owner.trackIndex, owner.clipIndex)
     }
     ThemedMenuItem {
+        text: qsTr("Save as title template…")
+        icon.name: Theme.icons.bookmark
+        visible: kind === "text" || kind === "shape"
+        onTriggered: owner.panel.requestSaveTitleTemplate(owner.trackIndex, owner.clipIndex)
+    }
+    ThemedMenuItem {
         id: replaceItem
         text: qsTr("Replace with…")
         icon.name: Theme.icons.repeat
@@ -1101,6 +1110,12 @@ ThemedContextMenu {
                 onTriggered: EditorState.setClipLoop(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex, !clipContextMenu.owner.loop)
             }
             ThemedMenuItem {
+                text: qsTr("Import chapters as bookmarks")
+                icon.name: Theme.icons.bookmark
+                visible: clipContextMenu.owner.kind === "video" || clipContextMenu.owner.kind === "audio"
+                onTriggered: EditorState.importClipChapters(clipContextMenu.owner.trackIndex, clipContextMenu.owner.clipIndex)
+            }
+            ThemedMenuItem {
                 text: qsTr("Split on beats")
                 icon.name: Theme.icons.scissors
                 visible: EditorState.beatsAvailable && clipContextMenu.owner.kind !== "subtitle"
@@ -1226,7 +1241,7 @@ ThemedContextMenu {
                 text: qsTr("Make composite")
                 icon.name: Theme.icons.layers
                 visible: EditorState.makeCompositeAvailable
-                onTriggered: EditorState.makeCompositeFromSelection()
+                onTriggered: EditorState.requestMakeComposite()
             }
             ThemedMenuItem {
                 text: EditorState.selection.length > 1 ? qsTr("Transform together")

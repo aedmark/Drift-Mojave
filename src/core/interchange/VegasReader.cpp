@@ -180,6 +180,17 @@ QString readUtf16String(const uint8_t *data, qsizetype size, qsizetype offset)
     return QString::fromUtf16(chars, len);
 }
 
+double readUnitDouble(const uint8_t *p)
+{
+    const double v = readDoubleLE(p);
+    return std::isnan(v) ? 0.0 : qBound(0.0, v, 1.0);
+}
+
+QColor readRgbaColor(const uint8_t *p)
+{
+    return QColor::fromRgbF(static_cast<float>(readUnitDouble(p)), static_cast<float>(readUnitDouble(p + 8)), static_cast<float>(readUnitDouble(p + 16)), static_cast<float>(readUnitDouble(p + 24)));
+}
+
 struct ParsedMarker
 {
     quint32 id = 0;
@@ -405,26 +416,26 @@ VegasParsedRtf parseVegasRtf(const QString &rtf)
     if (rtf.isEmpty())
         return res;
 
-    const int fontTblIdx = rtf.indexOf(QLatin1String("\\fonttbl"));
+    const qsizetype fontTblIdx = rtf.indexOf(QLatin1String("\\fonttbl"));
     if (fontTblIdx >= 0) {
-        const int endTbl = rtf.indexOf(QLatin1String("}}"), fontTblIdx);
+        const qsizetype endTbl = rtf.indexOf(QLatin1String("}}"), fontTblIdx);
         if (endTbl > fontTblIdx) {
             const QString tblStr = rtf.mid(fontTblIdx, endTbl - fontTblIdx);
-            const int fcIdx = tblStr.indexOf(QLatin1String("fcharset0"));
+            const qsizetype fcIdx = tblStr.indexOf(QLatin1String("fcharset0"));
             if (fcIdx >= 0) {
-                const int semi = tblStr.indexOf(QLatin1Char(';'), fcIdx);
+                const qsizetype semi = tblStr.indexOf(QLatin1Char(';'), fcIdx);
                 if (semi > fcIdx + 9) {
                     const QString font = tblStr.mid(fcIdx + 9, semi - (fcIdx + 9)).trimmed();
                     if (!font.isEmpty())
                         res.fontFamily = font;
                 }
             } else {
-                const int f0Idx = tblStr.indexOf(QLatin1String("\\f0"));
+                const qsizetype f0Idx = tblStr.indexOf(QLatin1String("\\f0"));
                 if (f0Idx >= 0) {
-                    const int semi = tblStr.indexOf(QLatin1Char(';'), f0Idx);
+                    const qsizetype semi = tblStr.indexOf(QLatin1Char(';'), f0Idx);
                     if (semi > f0Idx) {
                         const QString segment = tblStr.mid(f0Idx, semi - f0Idx);
-                        const int space = segment.lastIndexOf(QLatin1Char(' '));
+                        const qsizetype space = segment.lastIndexOf(QLatin1Char(' '));
                         if (space >= 0) {
                             const QString font = segment.mid(space + 1).trimmed();
                             if (!font.isEmpty())
@@ -459,8 +470,8 @@ VegasParsedRtf parseVegasRtf(const QString &rtf)
     int groupDepth = 0;
     bool skipGroup = false;
     int skipDepth = 0;
-    int i = 0;
-    const int len = rtf.size();
+    qsizetype i = 0;
+    const qsizetype len = rtf.size();
 
     while (i < len) {
         const QChar ch = rtf.at(i);
@@ -1495,8 +1506,8 @@ QString cleanMediaFilename(const QString &rawPath)
     s.replace(QLatin1Char('\\'), QLatin1Char('/'));
 
     // Handle META:\SubClip\{<path>}
-    const int openBrace = s.indexOf(QLatin1Char('{'));
-    const int closeBrace = s.indexOf(QLatin1Char('}'), openBrace + 1);
+    const qsizetype openBrace = s.indexOf(QLatin1Char('{'));
+    const qsizetype closeBrace = s.indexOf(QLatin1Char('}'), openBrace + 1);
     if (openBrace >= 0 && closeBrace > openBrace) {
         const QString inside = s.mid(openBrace + 1, closeBrace - openBrace - 1);
         if (inside.contains(QLatin1Char('/')) || inside.contains(QLatin1Char('.')))
@@ -1504,7 +1515,7 @@ QString cleanMediaFilename(const QString &rawPath)
     }
 
     QString diskName = QFileInfo(s).fileName();
-    const int braceIdx = diskName.indexOf(QLatin1Char('}'));
+    const qsizetype braceIdx = diskName.indexOf(QLatin1Char('}'));
     if (braceIdx > 0 && !diskName.startsWith(QLatin1Char('{')))
         diskName = diskName.left(braceIdx);
     return diskName;
@@ -2448,7 +2459,7 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                     // Extract embedded source markers from media payload if present
                     qsizetype mScan = 0;
                     while (mScan + 16 <= payloadSize) {
-                        const void *found = std::memchr(payload + mScan, kGuidMarker[0], payloadSize - mScan);
+                        const void *found = std::memchr(payload + mScan, kGuidMarker[0], static_cast<std::size_t>(payloadSize - mScan));
                         if (!found)
                             break;
                         const qsizetype midx = static_cast<const uint8_t *>(found) - payload;
@@ -3209,7 +3220,7 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
 
         qsizetype scanPos = 40;
         while (scanPos + 16 <= totalSize) {
-            const void *found = std::memchr(bytes + scanPos, kGuidMarker[0], totalSize - scanPos);
+            const void *found = std::memchr(bytes + scanPos, kGuidMarker[0], static_cast<std::size_t>(totalSize - scanPos));
             if (!found)
                 break;
             const qsizetype idx = static_cast<const uint8_t *>(found) - bytes;

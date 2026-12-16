@@ -2,9 +2,9 @@
 
 #include "core/base/Expected.h"
 
+#include <QByteArray>
 #include <QDateTime>
 #include <QHash>
-#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -40,7 +40,7 @@ namespace drift::bundle {
 // Bumped only by this file. Major is the compatibility gate: a reader refuses a larger major and
 // warns on a larger minor.
 inline constexpr int kFormatMajor = 1;
-inline constexpr int kFormatMinor = 2;
+inline constexpr int kFormatMinor = 4;
 inline constexpr int kFormatPatch = 0;
 
 QString formatVersionString();
@@ -53,11 +53,15 @@ struct AddonRef
     QString version;
     QString name;
     QStringList kinds;
+    // For an addon providing fonts: the families this project uses from it. The addon's own
+    // family list is not known when it is not installed, so this is how a project opened without
+    // it can still say which families it supplies. Empty in bundles written before 1.4.
+    QStringList fontFamilies;
 };
 
 // Source media is the only thing that can be referenced instead of embedded; derived artifacts are
 // always embedded, because they live in a volatile app-data cache the user never backs up.
-enum class MediaRole { Source, Matte, FaceTrack, Model3d, Depth, Stabilized };
+enum class MediaRole { Source, Matte, FaceTrack, Model3d, Depth, Stabilized, Font };
 
 QString mediaRoleToString(MediaRole role);
 MediaRole mediaRoleFromString(const QString &role);
@@ -74,6 +78,18 @@ struct MediaEntry
     MediaRole role = MediaRole::Source;
     bool embedded = false;
     int blob = -1; // index into the blob table, -1 when referenced. Assigned by write().
+
+    // Font only: one face a text style asked for. The file is held in `data` (a system font has no
+    // file of ours to point at) and lands under fonts/. originalPath is a stable key, not a path, and `fileName` is only an extension hint
+    // until write() names the file.
+    // `fontSource` is "user" or "system". A variable font serves every weight from one file, so
+    // several entries can share it.
+    QString family;
+    int weight = 400;
+    bool italic = false;
+    QString fontSource;
+    int ttcIndex = 0;
+    QByteArray data;
 };
 
 struct BundleInfo
@@ -90,13 +106,15 @@ struct BundleInfo
 
     QList<AddonRef> addons;
     QList<MediaEntry> media;
-    QJsonObject document; // exactly what AppController::serializeProjectJson() produced
+    // Raw JSON of the timeline: a save file from writeProjectFile, or a legacy flat document.
+    QByteArray document;
     quint64 embeddedBytes = 0;
 };
 
 struct WriteRequest
 {
-    QJsonObject document;
+    // Raw JSON object spliced into the manifest, so the writer's bytes are stored as-is.
+    QByteArray document;
 
     QString projectId;
     QString title;

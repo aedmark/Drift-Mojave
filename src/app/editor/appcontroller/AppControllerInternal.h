@@ -13,6 +13,7 @@
 #include "app/editor/TextStyleViews.h"
 
 struct StreamInfo;
+struct AnimationPresetEntry;
 namespace drift {
 struct EffectParamSpec;
 struct EffectPresetMeta;
@@ -57,6 +58,11 @@ inline QVariantList handlesToVariant(const drift::FadeShape &shape)
     return {shape.handle1().x(), shape.handle1().y(), shape.handle2().x(), shape.handle2().y()};
 }
 
+inline QList<double> handlesToList(const drift::FadeShape &shape)
+{
+    return {shape.handle1().x(), shape.handle1().y(), shape.handle2().x(), shape.handle2().y()};
+}
+
 // Packages the user brought themselves (an imported .driftfx, or a folder dropped in by hand) live
 // under <AppData>/<subdir>; signed addons install to their own roots, and the bundled ones sit
 // beside the binary. That location is what the "My effects" chip filters on.
@@ -86,12 +92,16 @@ drift::VectorSlotValue::Type guessSlotType(const QVariant &v);
 
 QList<drift::KeyValueEntry> paramsToEntries(const QMap<QString, drift::VectorSlotValue> &params);
 
-// Entries as the id-keyed map MCP has always written (GadgetJson alone would wrap each value).
+// Entries as the id-keyed map MCP has always written (drift::json::toVariant alone would wrap each value).
 QVariantMap entriesToMap(const QList<drift::KeyValueEntry> &entries);
 
 // Typed by the spec when the param is declared, guessed from the value otherwise.
 void mergeParamsFromMap(QMap<QString, drift::VectorSlotValue> *params, const QVariantMap &m,
                         const QList<drift::TextAnimParamSpec> &specs);
+
+// The controls a text slot offers for a GLSL animation package: duration (In/Out), period (Loop) and
+// ease (In/Out) in front of the package's own parameters; both timing controls when `slot` is empty.
+QList<drift::TextAnimParamSpec> shaderAnimationParamSpecs(const AnimationPresetEntry &def, const QString &slot);
 
 QList<drift::TextAnimParamSpec> specsForSlot(const drift::TextAnimationSlot &slot);
 
@@ -139,18 +149,28 @@ bool applyLayerStackPatch(QList<drift::TextShadingLayer> &stack, const QVariantM
 int naturalLayerIndex(const QList<drift::TextShadingLayer> &layers, drift::TextLayerKind kind);
 
 drift::TextHighlightView textHighlightToView(const drift::TextHighlight &h);
-
 void applyTextHighlightPatch(drift::TextHighlight *highlight, const QVariantMap &m);
 
 drift::WordAccentView wordAccentToView(const drift::WordAccent &a);
 
 // `timelineStart` places the keyframe times on the timeline for the inspector rows and the
 // keyframe graph, which read them the same way they read a mask's.
+QList<drift::KeyValueEntry> wordRolesToEntries(const QMap<int, int> &roles);
+drift::WordRoleView wordRoleToView(const drift::WordRoleStyle &r);
+drift::CaptionLayoutView captionLayoutToView(const drift::CaptionLayout &l);
+drift::TextSolidView textSolidToView(const drift::TextSolid &s);
 drift::TextStyleView textStyleToView(const drift::TextStyle &s, drift::TimeUs timelineStart);
 
 // The style as MCP and the clip map write it: scroll keys only on a scrolling style, keyframes
 // only when there are some, layers and slots as their own ...ToVariant write them.
 QVariantMap textStyleViewToVariant(const drift::TextStyleView &view);
+
+// The keys of the patch format (what applyTextStylePatch reads) that turn `before` into `after`;
+// empty when the views are equal. Nested groups are diffed per key, lists are replaced whole.
+QVariantMap textStyleViewPatch(const drift::TextStyleView &before, const drift::TextStyleView &after);
+QVariantMap shadingLayerViewPatch(const drift::ShadingLayerView &before, const drift::ShadingLayerView &after);
+QVariantMap textAnimationSlotViewPatch(const drift::TextAnimationSlotView &before,
+                                       const drift::TextAnimationSlotView &after);
 
 QVariant vectorSlotValueToVariant(const drift::VectorSlotValue &v);
 
@@ -227,6 +247,10 @@ bool parseProceduralProp(const drift::Clip &clip, const QString &prop, QString *
 QList<drift::EffectParamSpec> proceduralSpecsFor(const drift::Clip &clip);
 
 void clearClipPose3d(drift::Clip &clip);
+// Extruded text only reads as solid when it is turned a little. When a style has just become solid
+// (`wasSolid` was the state before) on a flat clip, makes the clip a 3D layer with a slight tilt, unless
+// it already is one. Part of the edit that turned the solid on, never run when a project loads.
+void tiltNewSolidText(drift::Clip &clip, bool wasSolid);
 
 drift::KeyframeTrack<double> *transformTrackForProp(drift::Clip &clip, const QString &prop);
 
@@ -256,7 +280,6 @@ bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs re
 
 QList<drift::KeyframePointView> keyframeListToPoints(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 
-QVariantMap keyframeTrackToMap(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 drift::KeyframeTrackView keyframeTrackToView(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 
 // A clip's effect stack as EffectView rows (app/editor/EffectViews.h), and their MCP form: the
@@ -270,6 +293,10 @@ QVariant effectViewToVariant(const EffectView &view);
 EffectView audioEffectToView(const drift::Effect &effect, int effectIndex, drift::TimeUs timelineStart);
 QVariant audioEffectViewToVariant(const EffectView &view);
 
+// The clip as MCP's inspect writes it: the serializer output with the nested views in their own
+// MCP form, the kind sections (vector, model3d, pdf, procedural, generator) only for that kind,
+// textScript only on a text clip that has one, and no caps.
+QVariantMap clipViewToVariant(const ClipView &view);
 // Catalog rows shared by the effect, audio effect and transition browsers.
 QList<EffectCatalogParam> catalogParams(const QList<drift::EffectParamSpec> &specs);
 QList<CatalogCategory> categoryList(const QList<QPair<QString, QString>> &categories);
@@ -279,7 +306,7 @@ void fitClipLayoutToCanvas(drift::Clip &clip, int mediaW, int mediaH, int canvas
 
 // A new model clip's rect is its bounding box's front face, with the largest rest extent half the
 // canvas height across, centred. Models are always 3D layers.
-void placeModelClipLayout(drift::Clip &clip, int canvasW, int canvasH);
+void placeModelClipLayout(drift::Clip &clip, int canvasH);
 
 // Fills what the inspector and the overlay need from the .glb (animation list, rest bounds) so
 // neither ever parses on the GUI thread; the loader's cache makes this a hit after the first.

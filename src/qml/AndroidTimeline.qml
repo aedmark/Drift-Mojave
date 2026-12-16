@@ -94,6 +94,12 @@ Item {
         effectPresetNameDialog.openWith(qsTr("Save effect preset"), name)
     }
 
+    function requestSaveTitleTemplate(trackIndex, clipIndex) {
+        if (!EditorState.selectionContains(trackIndex, clipIndex))
+            EditorState.selectClip(trackIndex, clipIndex)
+        titleTemplateNameDialog.openWith(qsTr("Save as title template"), "")
+    }
+
     // === Voiceover control bar (top-right of mobile timeline) ===
     VoiceoverControlBar {
         id: voiceoverBar
@@ -229,6 +235,40 @@ Item {
             bookmarkRenameDialog.bookmarkIndex = -1
         }
         onRejected: bookmarkRenameDialog.bookmarkIndex = -1
+
+        // A bookmark added from More tools is named straight away, as on desktop.
+        Connections {
+            target: EditorState
+            function onBookmarkNameEditRequested(index) {
+                const mark = EditorState.bookmarks[index]
+                if (!mark)
+                    return
+                bookmarkRenameDialog.bookmarkIndex = index
+                bookmarkRenameField.text = mark.label
+                bookmarkRenameDialog.open()
+            }
+        }
+    }
+
+    NameDialog {
+        id: compositeNameDialog
+        acceptText: qsTr("Create")
+        allowEmpty: true
+        placeholder: EditorState.nextCompositeName()
+        onSubmitted: function(name) { EditorState.makeCompositeFromSelection(name) }
+    }
+
+    Connections {
+        target: EditorState
+        function onCompositeNameRequested() {
+            compositeNameDialog.openWith(qsTr("Composite name"), EditorState.nextCompositeName())
+        }
+    }
+
+    NameDialog {
+        id: titleTemplateNameDialog
+        placeholder: qsTr("My lower third")
+        onSubmitted: function(name) { EditorState.saveSelectionAsTitleTemplate(name) }
     }
 
     NameDialog {
@@ -486,6 +526,7 @@ Item {
             "waveformBarBackground": Theme.c.androidTimeline.waveformBarBackground,
             "fadeFill": Theme.c.androidTimeline.fadeFill,
             "fadeStroke": Theme.c.androidTimeline.fadeStroke,
+            "volumeLine": Theme.c.timelineVolumeLine.line,
             "disabledChipForegroundOpacity": Theme.c.androidTimeline.disabledChipForegroundOpacity,
             "clipEdgeOpacity": Theme.c.androidTimeline.clipEdgeOpacity,
             "effectDropTintOpacity": Theme.c.androidTimeline.effectDropTintOpacity,

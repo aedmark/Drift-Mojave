@@ -34,7 +34,7 @@ void SnapTargets::build(const Project &project, TimeUs playheadUs,
                         bool includeClipEvents, bool includePlayhead)
 {
     sorted.clear();
-    sorted.reserve(2 + extraTargets.size() + 2 * project.tracks().size());
+    sorted.reserve(static_cast<std::size_t>(2 + extraTargets.size() + 2 * project.tracks().size()));
     sorted.push_back(0);
     if (includePlayhead)
         sorted.push_back(playheadUs);
@@ -464,7 +464,7 @@ void setLinkedMask(Project &project, int trackIndex, int clipIndex, const Mask &
     if (!existing.isEmpty()) {
         // Write into the first one and drop the rest, so repeated edits do not stack up rows.
         // Removals go back-to-front: each takeAt shifts the indices after it.
-        for (int i = existing.size() - 1; i >= 1; --i)
+        for (qsizetype i = existing.size() - 1; i >= 1; --i)
             project.tracks()[existing.at(i).trackIndex].clips.removeAt(existing.at(i).clipIndex);
 
         const ClipRef &first = existing.constFirst();
@@ -571,7 +571,7 @@ void setLinkedClipShape(Project &project, int trackIndex, int clipIndex, const Q
 
     QStringList emptiedLaneIds;
     const QList<ClipRef> existing = linkedMaskAdjustments(project, trackIndex, clipIndex);
-    for (int i = existing.size() - 1; i >= 0; --i) {
+    for (qsizetype i = existing.size() - 1; i >= 0; --i) {
         const ClipRef &ref = existing.at(i);
         if (project.tracks().at(ref.trackIndex).clips.at(ref.clipIndex).mask.cropShape.isEmpty())
             continue;
@@ -627,7 +627,7 @@ void moveLinkedAdjustmentsToHostTrack(Project &project, const QString &hostClipI
     for (Track &lane : project.tracks()) {
         if (!lane.isAdjustmentLane() || lane.parentTrackId == hostTrackId)
             continue;
-        for (int i = lane.clips.size() - 1; i >= 0; --i) {
+        for (qsizetype i = lane.clips.size() - 1; i >= 0; --i) {
             if (lane.clips.at(i).linkedClipId != hostClipId
                 || lane.clips.at(i).adjustmentKind == AdjustmentKind::Transform)
                 continue;
@@ -687,7 +687,7 @@ ClipRef addLaneMask(Project &project, int trackIndex, const Mask &mask, TimeUs s
 void clearLinkedMasks(Project &project, int trackIndex, int clipIndex, bool mediaOnly)
 {
     const QList<ClipRef> existing = linkedMaskAdjustments(project, trackIndex, clipIndex);
-    for (int i = existing.size() - 1; i >= 0; --i) {
+    for (qsizetype i = existing.size() - 1; i >= 0; --i) {
         const ClipRef &ref = existing.at(i);
         const Clip &adjustment = project.tracks().at(ref.trackIndex).clips.at(ref.clipIndex);
         if (mediaOnly && adjustment.mask.shape != MaskShape::Media)
@@ -719,7 +719,7 @@ void migrateClipMasksToAdjustmentLanes(Project &project)
     QList<Track> &tracks = project.tracks();
     // Bottom-to-top: setLinkedMask only ever inserts a lane below `i`, so every index the loop
     // still has to visit stays valid.
-    for (int i = tracks.size() - 1; i >= 0; --i) {
+    for (qsizetype i = tracks.size() - 1; i >= 0; --i) {
         if (tracks.at(i).isAdjustment())
             continue;
         for (int c = 0; c < tracks.at(i).clips.size(); ++c) {
@@ -729,7 +729,7 @@ void migrateClipMasksToAdjustmentLanes(Project &project)
             if (mask.shape == MaskShape::None)
                 continue;
             tracks[i].clips[c].mask = Mask();
-            setLinkedMask(project, i, c, mask);
+            setLinkedMask(project, static_cast<int>(i), c, mask);
         }
     }
 }
@@ -850,16 +850,16 @@ void normalizeTransformLayers(QList<Track> &tracks, const QList<Track> *before)
         return;
 
     // Pairing. Walk bottom-up so inserting above a track never shifts one still to visit.
-    for (int i = tracks.size() - 1; i >= 0; --i) {
+    for (qsizetype i = tracks.size() - 1; i >= 0; --i) {
         if (tracks.at(i).isTransformLayer()) {
             QList<Clip> strays;
-            for (int c = tracks[i].clips.size() - 1; c >= 0; --c) {
+            for (qsizetype c = tracks[i].clips.size() - 1; c >= 0; --c) {
                 if (!isTransformClip(tracks.at(i).clips.at(c)))
                     strays.prepend(tracks[i].clips.takeAt(c));
             }
             // Directly below the layer, which is inside its span, so a lifted clip keeps moving
             // with the group it sat in.
-            for (int c = strays.size() - 1; c >= 0; --c) {
+            for (qsizetype c = strays.size() - 1; c >= 0; --c) {
                 Track lifted;
                 lifted.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
                 lifted.type = trackTypeForClipType(strays.at(c).type);
@@ -868,7 +868,7 @@ void normalizeTransformLayers(QList<Track> &tracks, const QList<Track> *before)
             }
         } else if (tracks.at(i).isAdjustment()) {
             Track lifted;
-            for (int c = tracks[i].clips.size() - 1; c >= 0; --c) {
+            for (qsizetype c = tracks[i].clips.size() - 1; c >= 0; --c) {
                 if (isTransformClip(tracks.at(i).clips.at(c)))
                     lifted.clips.prepend(tracks[i].clips.takeAt(c));
             }
@@ -880,14 +880,14 @@ void normalizeTransformLayers(QList<Track> &tracks, const QList<Track> *before)
             if (tracks.at(i).isAdjustmentLane()) {
                 end = tracks.at(i).parentTrackId;
             } else {
-                for (int j = i + 1; j < tracks.size() && end.isEmpty(); ++j) {
+                for (qsizetype j = i + 1; j < tracks.size() && end.isEmpty(); ++j) {
                     if (isTransformableTrack(tracks.at(j)))
                         end = tracks.at(j).id;
                 }
             }
             const int layer = tracks.at(i).isAdjustmentLane()
                                   ? qMax(0, trackIndexIn(tracks, tracks.at(i).parentTrackId))
-                                  : i;
+                                  : static_cast<int>(i);
             insertTransformTrack(tracks, layer, end);
             tracks[layer].clips = lifted.clips;
             // Everything from `layer` down moved one; revisit the slot the next track now holds.
@@ -1004,7 +1004,7 @@ void normalizeCameraLayers(QList<Track> &tracks)
     // keeps the topmost — the one insertCameraTrack made — as the survivor.
     const int keep = cameraTrackIndex(tracks);
     if (keep >= 0) {
-        for (int i = tracks.size() - 1; i > keep; --i) {
+        for (qsizetype i = tracks.size() - 1; i > keep; --i) {
             if (!tracks.at(i).isCameraLayer())
                 continue;
             for (const Clip &clip : tracks.at(i).clips) {
@@ -1024,7 +1024,7 @@ void normalizeCameraLayers(QList<Track> &tracks)
     QList<Clip> evicted;  // non-camera clips found on the camera track
     for (int i = 0; i < tracks.size(); ++i) {
         const bool isCamera = tracks.at(i).isCameraLayer();
-        for (int c = tracks[i].clips.size() - 1; c >= 0; --c) {
+        for (qsizetype c = tracks[i].clips.size() - 1; c >= 0; --c) {
             if (isCameraClip(tracks.at(i).clips.at(c)) != isCamera)
                 (isCamera ? evicted : homeless).prepend(tracks[i].clips.takeAt(c));
         }
@@ -1095,7 +1095,7 @@ void liftAdjustmentClipsToOwnTracks(Project &project)
     if (!anyOnAVideoTrack)
         return;
 
-    for (int i = tracks.size() - 1; i >= 0; --i) {
+    for (qsizetype i = tracks.size() - 1; i >= 0; --i) {
         Track &track = tracks[i];
         if (track.type != TrackType::Video)
             continue;
@@ -1127,7 +1127,7 @@ void liftAdjustmentClipsToOwnTracks(Project &project)
         lifted.hidden = track.hidden;
         lifted.locked = track.locked;
         lifted.heightScale = track.heightScale;
-        for (int c = track.clips.size() - 1; c >= 0; --c) {
+        for (qsizetype c = track.clips.size() - 1; c >= 0; --c) {
             if (track.clips.at(c).type == ClipType::Adjustment)
                 lifted.clips.prepend(track.clips.takeAt(c));
         }
@@ -1200,7 +1200,7 @@ void hoistClipEffectsToAdjustmentLanes(Project &project)
     QList<Track> &tracks = project.tracks();
     // Bottom-to-top, inserting at `i`: every index below the cursor stays valid, so one pass
     // suffices even though the list grows underneath it.
-    for (int i = tracks.size() - 1; i >= 0; --i) {
+    for (qsizetype i = tracks.size() - 1; i >= 0; --i) {
         Track &track = tracks[i];
         if (track.isAdjustment())
             continue;
@@ -1209,11 +1209,11 @@ void hoistClipEffectsToAdjustmentLanes(Project &project)
         // adjustment reuses it instead of stacking up empty rows.
         QList<Track> lanes;
         QList<int> existingLaneIndexes;
-        for (const int laneIndex : adjustmentLaneIndexes(project, i)) {
+        for (const int laneIndex : adjustmentLaneIndexes(project, static_cast<int>(i))) {
             lanes.append(tracks.at(laneIndex));
             existingLaneIndexes.append(laneIndex);
         }
-        const int existingLaneCount = lanes.size();
+        const qsizetype existingLaneCount = lanes.size();
 
         bool moved = false;
         for (Clip &clip : track.clips) {
@@ -1270,9 +1270,9 @@ void hoistClipEffectsToAdjustmentLanes(Project &project)
         // indices untouched.
         for (int l = 0; l < existingLaneCount; ++l)
             tracks[existingLaneIndexes.at(l)] = lanes.at(l);
-        const int insertAt =
+        const qsizetype insertAt =
             existingLaneIndexes.isEmpty() ? i + 1 : existingLaneIndexes.constLast() + 1;
-        for (int l = lanes.size() - 1; l >= existingLaneCount; --l)
+        for (qsizetype l = lanes.size() - 1; l >= existingLaneCount; --l)
             tracks.insert(insertAt, lanes.at(l));
     }
 }
@@ -1283,12 +1283,13 @@ int ensureTrackForClipType(Project &project, ClipType type, bool insertAtTop)
     if (existing >= 0)
         return existing;
 
-    const Track track{.type = trackTypeForClipType(type)};
+    Track track;
+    track.type = trackTypeForClipType(type);
     if (insertAtTop)
         project.tracks().prepend(track);
     else
         project.tracks().append(track);
-    return insertAtTop ? 0 : project.tracks().size() - 1;
+    return insertAtTop ? 0 : static_cast<int>(project.tracks().size() - 1);
 }
 
 // Like ensureTrackForClipType, but it will not hand back a lane whose span is already taken.
@@ -1330,15 +1331,19 @@ int ensureFreeTrackForClipType(Project &project, ClipType type, TimeUs startUs, 
 
 int insertTrackAtTopForClipType(Project &project, ClipType type)
 {
-    project.tracks().prepend(Track{.type = trackTypeForClipType(type)});
+    Track track;
+    track.type = trackTypeForClipType(type);
+    project.tracks().prepend(track);
     return 0;
 }
 
 int insertTrackAboveForClipType(Project &project, int trackIndex, ClipType type)
 {
-    const int at = qBound(0, trackIndex, project.tracks().size());
-    project.tracks().insert(at, Track{.type = trackTypeForClipType(type)});
-    return at;
+    const qsizetype at = std::clamp(static_cast<qsizetype>(trackIndex), qsizetype{0}, project.tracks().size());
+    Track track;
+    track.type = trackTypeForClipType(type);
+    project.tracks().insert(at, track);
+    return static_cast<int>(at);
 }
 
 TimeUs clipDurationForAsset(const MediaAsset *asset)
@@ -1391,7 +1396,7 @@ bool splitPieceNumber(const QString &name, QString *base, int *number)
 {
     if (!name.endsWith(QLatin1Char(')')))
         return false;
-    const int open = name.lastIndexOf(QStringLiteral(" ("));
+    const qsizetype open = name.lastIndexOf(QStringLiteral(" ("));
     if (open <= 0)
         return false;
     bool ok = false;
@@ -1912,7 +1917,7 @@ bool closeGapOnEmptyTracks(Project &project, int origin, TimeUs s, TimeUs e, Emp
 
 QPair<QString, int> splitLabel(const QString &label)
 {
-    const int dot = label.lastIndexOf(QLatin1Char('.'));
+    const qsizetype dot = label.lastIndexOf(QLatin1Char('.'));
     if (dot > 0 && dot + 1 < label.size()) {
         bool ok = false;
         const int n = label.mid(dot + 1).toInt(&ok);
@@ -2049,7 +2054,7 @@ bool splitClipAtOffsetMin(Clip &head, Clip &tail, TimeUs offset, TimeUs minEdgeU
     // parent's ramp resampled onto its shorter range — copying it verbatim would stretch both
     // halves back over the full shape and change how they play.
     if (head.hasSpeedCurve()) {
-        const double cut = static_cast<double>(sourceOffset) / sourceSpan;
+        const double cut = static_cast<double>(sourceOffset) / static_cast<double>(sourceSpan);
         const SpeedCurve parent = head.speedCurve;
         head.speedCurve = parent.subRange(0.0, cut);
         tail.speedCurve = parent.subRange(cut, 1.0);
@@ -2090,14 +2095,36 @@ bool splitClipAtOffsetMin(Clip &head, Clip &tail, TimeUs offset, TimeUs minEdgeU
             if (cue.startUs < offset) {
                 SubtitleCue left = cue;
                 left.endUs = qMin(cue.endUs, offset);
-                if (left.endUs > left.startUs)
+                if (!cue.words.isEmpty()) {
+                    left.words.clear();
+                    for (const CueWord &w : cue.words) {
+                        if (cue.startUs + w.startUs < offset)
+                            left.words.append(w);
+                    }
+                    clampCueWords(left);
+                    left.text = cueWordsText(left.words);
+                }
+                if (left.endUs > left.startUs && (cue.words.isEmpty() || !left.words.isEmpty()))
                     headCues.append(left);
             }
             if (cue.endUs > offset) {
                 SubtitleCue right = cue;
                 right.startUs = qMax<TimeUs>(cue.startUs - offset, 0);
                 right.endUs = cue.endUs - offset;
-                if (right.endUs > right.startUs)
+                if (!cue.words.isEmpty()) {
+                    const TimeUs shift = (cue.startUs - offset) - right.startUs;
+                    right.words.clear();
+                    for (CueWord w : cue.words) {
+                        if (cue.startUs + w.endUs > offset) {
+                            w.startUs += shift;
+                            w.endUs += shift;
+                            right.words.append(w);
+                        }
+                    }
+                    clampCueWords(right);
+                    right.text = cueWordsText(right.words);
+                }
+                if (right.endUs > right.startUs && (cue.words.isEmpty() || !right.words.isEmpty()))
                     tailCues.append(right);
             }
         }
@@ -2262,8 +2289,11 @@ Clip mergeSubtitleClips(QList<Clip> clips)
     for (const Clip &clip : clips) {
         const TimeUs offset = clip.timelineStart - out.timelineStart;
         for (SubtitleCue cue : clip.subtitleCues) {
+            const TimeUs oldStart = cue.startUs;
+            const TimeUs oldEnd = cue.endUs;
             cue.startUs = qBound(TimeUs{0}, cue.startUs + offset, out.timelineDuration);
             cue.endUs = qBound(TimeUs{0}, cue.endUs + offset, out.timelineDuration);
+            retimeCueWords(cue, oldStart + offset, oldEnd + offset);
             cues.append(cue);
         }
     }
@@ -2294,7 +2324,7 @@ bool sameTiming(const Clip &a, const Clip &b)
 {
     return a.timelineStart == b.timelineStart && a.timelineDuration == b.timelineDuration
            && a.srcIn == b.srcIn && a.srcOut == b.srcOut && a.speed == b.speed && a.reverse == b.reverse
-           && a.speedCurve.toJson() == b.speedCurve.toJson();
+           && a.speedCurve == b.speedCurve;
 }
 
 struct RetimedClip
@@ -2367,8 +2397,14 @@ void retimeLinkedSubtitles(const Project &before, Project &project, const QHash<
                 // Reverse swaps which end comes first.
                 const TimeUs s = a.value_or(cue.startUs);
                 const TimeUs e = b.value_or(cue.endUs);
+                const TimeUs oldStart = cue.startUs;
+                const TimeUs oldEnd = cue.endUs;
                 cue.startUs = qMin(s, e);
                 cue.endUs = qMax(s, e);
+                if (s > e)
+                    cue.words.clear();
+                else
+                    retimeCueWords(cue, oldStart, oldEnd);
             }
             if (!touched)
                 continue;

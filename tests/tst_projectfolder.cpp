@@ -120,7 +120,7 @@ Project TestProjectFolder::sample(const QString &root)
     inner.id = QStringLiteral("inner");
     inner.type = ClipType::Shape;
     inner.timelineDuration = secondsToUs(4);
-    project.addSequence(TrackList{Track{.type = TrackType::Shape, .clips = {inner}}});
+    project.addSequence(TrackList{Track{.id = {}, .type = TrackType::Shape, .clips = {inner}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}});
     Bookmark mark;
     mark.timeUs = secondsToUs(3);
     mark.label = QStringLiteral("hit");
@@ -174,7 +174,7 @@ void TestProjectFolder::roundTripsBundleFixture()
 {
     const auto info = bundle::readManifest(QStringLiteral(DRIFT_TEST_DATA_DIR "/text-reel.drift"));
     QVERIFY2(info.has_value(), qPrintable(info.error_or(QString())));
-    QJsonObject doc = info->document;
+    QJsonObject doc = QJsonDocument::fromJson(info->document).object();
     for (const char *key : {"undoHistory", "playheadUs", "snapEnabled", "rippleEnabled", "allowClipOverlap",
                             "mediaViewMode", "mediaGridMode", "loopWorkArea", "undoHistorySettings"})
         doc.remove(QLatin1String(key));
@@ -346,21 +346,24 @@ void TestProjectFolder::schemaDescribesEveryKeyTheWriterEmits()
     for (auto it = files.constBegin(); it != files.constEnd(); ++it) {
         const QString kindName = kindForPath(it.key());
         QVERIFY2(!kindName.isEmpty(), qPrintable(it.key()));
-        const KindDesc *kind = kindDescription(kindName);
-        QVERIFY2(kind, qPrintable(kindName));
+        const QJsonObject schema = schemaFor(kindName);
+        QVERIFY2(!schema.isEmpty(), qPrintable(kindName));
+        const QJsonValue extra = schema.value(QStringLiteral("additionalProperties"));
+        const bool closed = extra.isBool() && !extra.toBool();
+        const QJsonObject properties = schema.value(QStringLiteral("properties")).toObject();
         QJsonValue value;
         Problem problem;
         QVERIFY(parseJsonFile(it.key(), it.value(), &value, &problem));
         const QJsonObject object = value.toObject();
         for (const QString &key : object.keys()) {
-            if (kind->closed && !kind->field(key) && key != QLatin1String("$schema"))
+            if (closed && !properties.contains(key) && key != QLatin1String("$schema"))
                 missing.append(it.key() + QLatin1Char(':') + key);
         }
         if (kindName == QLatin1String("track")) {
-            const KindDesc *clipKind = kindDescription(QStringLiteral("clip"));
+            const QJsonObject clipProps = schemaFor(QStringLiteral("clip")).value(QStringLiteral("properties")).toObject();
             for (const QJsonValue &c : object.value(QStringLiteral("clips")).toArray()) {
                 for (const QString &key : c.toObject().keys()) {
-                    if (!clipKind->field(key))
+                    if (!clipProps.contains(key))
                         missing.append(it.key() + QStringLiteral(":clip.") + key);
                 }
             }
@@ -583,7 +586,7 @@ void TestProjectFolder::generatedByRoundTripsThroughTheProject()
     QCOMPARE(loaded.tracks().first().generatedBy, QStringLiteral("scripts/a.lua"));
     QCOMPARE(loaded.tracks().first().clips.first().generatedBy, QStringLiteral("scripts/a.lua"));
     QCOMPARE(loaded.assets().begin()->generatedBy, QStringLiteral("scripts/a.lua"));
-    QCOMPARE(project.toJson().value(QStringLiteral("version")).toInt(), 35);
+    QCOMPARE(project.toJson().value(QStringLiteral("version")).toInt(), Project::kCurrentVersion);
     // And through the folder files.
     const FileMap files = splitProject(project.toJson(true));
     QCOMPARE(joinProject(files).doc, project.toJson(true));

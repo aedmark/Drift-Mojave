@@ -11,6 +11,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 
+#include <algorithm>
 #include <memory>
 
 #include "app/bin/AssetLibrary.h"
@@ -81,7 +82,7 @@ QJsonValue scrubbed(const QJsonValue &value, const QString &tmp = {})
 }
 
 // The verbose inspect row of one clip.
-QJsonObject verboseRow(const drift::mcp::McpDispatcher &d, const QString &id)
+QJsonObject verboseRow(drift::mcp::McpDispatcher &d, const QString &id)
 {
     const QJsonObject reply = d.inspect({{QStringLiteral("clip"), id}, {QStringLiteral("verbose"), true}});
     return reply.value(QStringLiteral("tracks")).toArray().at(0).toObject().value(QStringLiteral("items")).toArray().at(0).toObject();
@@ -198,7 +199,7 @@ QString GoldenFixture::build()
     drift::Project &project = *state.project();
     project.tracks().clear();
     for (int i = 0; i < 8; ++i)
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[6].type = drift::TrackType::Audio;
     addFreeAdjustment(drift::AdjustmentKind::VideoEffects, 0);
     addFreeAdjustment(drift::AdjustmentKind::AudioEffects, 1);
@@ -419,6 +420,7 @@ private slots:
     void history();
     void mediaBin();
     void marketDownloads();
+    void marketDownloadResults();
     void marketStatus();
     void addonDetailsUnknown();
     void duckUnder();
@@ -427,6 +429,7 @@ private slots:
     void exportPresets();
     void exportOptions();
     void timelineOps();
+    void captions();
 
 private:
     void expectGolden(const QString &name, const QJsonValue &value);
@@ -849,6 +852,8 @@ void McpGoldenTest::textScriptStatus()
     QVERIFY(!id.isEmpty());
     expectGolden(QStringLiteral("set_text_script_ok"),
                  d.applyOne(QStringLiteral("set_text_script"), {{QStringLiteral("clip"), id}, {QStringLiteral("script"), QStringLiteral("return \"a\" + \"b\"")}}));
+    // The inspect row carries the script only on a text clip that has one.
+    expectGolden(QStringLiteral("clip_detail_text_script_verbose"), scrubbed(verboseRow(d, id)));
     expectGolden(QStringLiteral("set_text_script_error"),
                  d.applyOne(QStringLiteral("set_text_script"), {{QStringLiteral("clip"), id}, {QStringLiteral("script"), QStringLiteral("return nope.x")}}));
 }
@@ -985,8 +990,7 @@ void McpGoldenTest::model3dClips()
     const QString cube = kTestData + QStringLiteral("/cube.glb");
     const QJsonObject added = d.applyOne(QStringLiteral("add_model3d"), {{QStringLiteral("path"), cube}, {QStringLiteral("at"), 0.0},
                                                                          {QStringLiteral("loop"), QStringLiteral("hold")},
-                                                                         {QStringLiteral("ambient"), 0.5},
-                                                                         {QStringLiteral("nope"), 1.0}});
+                                                                         {QStringLiteral("ambient"), 0.5}});
     expectGolden(QStringLiteral("add_model3d"), scrubbed(added));
     const QString id = added.value(QStringLiteral("id")).toString();
     d.applyOne(QStringLiteral("set_model3d_options"), {{QStringLiteral("clip"), id}, {QStringLiteral("light2_enabled"), true},
@@ -1031,6 +1035,10 @@ void McpGoldenTest::pdfClips()
     expectGolden(QStringLiteral("inspect_pdf_clip"),
                  scrubbed(d.applyOne(QStringLiteral("inspect_pdf"), {{QStringLiteral("clip"), id}}), dir.path()));
     expectGolden(QStringLiteral("pdf_source"), scrubbed(verboseRow(d, id).value(QStringLiteral("pdf")), dir.path()));
+    // The compact row: no thumbnail path, and only the pdf section of the kind sections.
+    expectGolden(QStringLiteral("clip_detail_pdf"),
+                 scrubbed(d.inspect({{QStringLiteral("clip"), id}}).value(QStringLiteral("tracks")).toArray().at(0).toObject()
+                              .value(QStringLiteral("items")).toArray().at(0).toObject(), dir.path()));
 }
 
 // A freeform mask with a keyed feather, on a fixture of its own so these edits stay out of the
@@ -1152,6 +1160,62 @@ void McpGoldenTest::marketDownloads()
                  m_fixture->dispatcher.applyOne(QStringLiteral("market_downloads"), {}));
     expectGolden(QStringLiteral("market_downloads_update"),
                  m_fixture->dispatcher.applyOne(QStringLiteral("market_downloads"), {{QStringLiteral("kind"), QStringLiteral("update")}}));
+    m_fixture->state.setMarketplace({});
+    center->clearFinished();
+}
+
+// Finished jobs carry the keys each producer puts in its result: a stock file (path, assetId,
+// destinationDir), a community install (kind, itemId, id) and an addon (addonId). A stock job
+// without an asset leaves assetId out.
+void McpGoldenTest::marketDownloadResults()
+{
+    QTemporaryDir cache;
+    StockInstaller stock;
+    stock.setAssetLibrary(&m_fixture->library);
+    DriftAssetStore assets;
+    SfxLibrary sfx;
+    CommunityInstaller community;
+    MarketplaceManifest manifest(nullptr, nullptr, cache.path());
+    MarketInstallRouter router(&stock, &assets, &sfx, &community, DownloadCenter::instance());
+    m_fixture->state.setMarketplace({&manifest, &router, DownloadCenter::instance(), &stock});
+
+    DownloadCenter *center = DownloadCenter::instance();
+    const auto push = [center](const QString &id, const QString &kind, const DownloadResult &result) {
+        DownloadCenter::Job job;
+        job.id = id;
+        job.kind = kind;
+        job.title = id;
+        job.status = QStringLiteral("done");
+        job.progress = 1;
+        job.result = result;
+        center->upsert(job);
+    };
+    push(QStringLiteral("stock:full"), QStringLiteral("stock"),
+         {.path = QStringLiteral("/tmp/a.mp4"), .assetId = QStringLiteral("asset-1"),
+          .destinationDir = QStringLiteral("/tmp"), .kind = {}, .itemId = {}, .id = {}, .addonId = {},
+          .hasDestinationDir = true});
+    push(QStringLiteral("stock:bare"), QStringLiteral("stock"),
+         {.path = {}, .assetId = {}, .destinationDir = {}, .kind = {}, .itemId = {}, .id = {}, .addonId = {},
+          .hasDestinationDir = true});
+    push(QStringLiteral("community:look"), QStringLiteral("community"),
+         {.path = {}, .assetId = {}, .destinationDir = {}, .kind = QStringLiteral("look"),
+          .itemId = QStringLiteral("item-1"), .id = QStringLiteral("look-1"), .addonId = {}});
+    push(QStringLiteral("addon:demo"), QStringLiteral("addon"),
+         {.path = {}, .assetId = {}, .destinationDir = {}, .kind = {}, .itemId = {}, .id = {},
+          .addonId = QStringLiteral("demo")});
+    push(QStringLiteral("sfx:none"), QStringLiteral("sfx"), {});
+
+    // DownloadCenter keeps jobs in a QHash, so the reply order changes between runs.
+    QJsonObject reply = m_fixture->dispatcher.applyOne(QStringLiteral("market_downloads"), {});
+    QList<QJsonValue> jobs;
+    for (const QJsonValue &job : reply.value(QStringLiteral("jobs")).toArray())
+        jobs.append(job);
+    std::ranges::sort(jobs, {}, [](const QJsonValue &job) { return job[QStringLiteral("id")].toString(); });
+    QJsonArray sorted;
+    for (const QJsonValue &job : jobs)
+        sorted.append(job);
+    reply.insert(QStringLiteral("jobs"), sorted);
+    expectGolden(QStringLiteral("market_download_results"), reply);
     m_fixture->state.setMarketplace({});
     center->clearFinished();
 }
@@ -1393,6 +1457,112 @@ void McpGoldenTest::timelineOps()
     expectGolden(QStringLiteral("setup_multicam"), d.applyOne(QStringLiteral("setup_multicam"), {}));
     expectGolden(QStringLiteral("multicam_state"),
                  d.inspect({{QStringLiteral("detail"), true}}).value(QStringLiteral("multicam")));
+}
+
+// Caption style cells, per-word cues with a cue style, text word roles, and the roles, caption and
+// solid3d groups of a text style, each on a clip of its own so the optional keys show.
+void McpGoldenTest::captions()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("list_caption_styles"), d.applyOne(QStringLiteral("list_caption_styles"), {}));
+    expectGolden(QStringLiteral("list_caption_styles_karaoke"),
+                 d.applyOne(QStringLiteral("list_caption_styles"), {{QStringLiteral("chip"), QStringLiteral("karaoke")}}));
+    expectGolden(QStringLiteral("list_caption_styles_q"),
+                 d.applyOne(QStringLiteral("list_caption_styles"), {{QStringLiteral("q"), QStringLiteral("pop")}}));
+    expectGolden(QStringLiteral("list_caption_styles_mine"),
+                 d.applyOne(QStringLiteral("list_caption_styles"), {{QStringLiteral("chip"), QStringLiteral("mine")}}));
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher p(&state);
+    const auto row = [&p](const QString &id, bool verbose) {
+        return p.inspect({{QStringLiteral("clip"), id}, {QStringLiteral("verbose"), verbose}})
+            .value(QStringLiteral("tracks")).toArray().at(0).toObject()
+            .value(QStringLiteral("items")).toArray().at(0).toObject();
+    };
+
+    const QString sub = p.applyOne(QStringLiteral("add_subtitle_clip"), {{QStringLiteral("at"), 0.0}})
+                            .value(QStringLiteral("id")).toString();
+    QVERIFY(!sub.isEmpty());
+    const QJsonArray words{
+        QJsonObject{{QStringLiteral("start"), 0.0}, {QStringLiteral("end"), 0.4}, {QStringLiteral("text"), QStringLiteral("Hello")}},
+        QJsonObject{{QStringLiteral("start"), 0.5}, {QStringLiteral("end"), 1.0}, {QStringLiteral("text"), QStringLiteral("bright")},
+                    {QStringLiteral("role"), 2}, {QStringLiteral("emoji"), QStringLiteral("x")}, {QStringLiteral("hidden"), true},
+                    {QStringLiteral("locked"), true}, {QStringLiteral("confidence"), 0.75},
+                    {QStringLiteral("style"), QJsonObject{{QStringLiteral("color"), QStringLiteral("#ff0000ff")},
+                                                          {QStringLiteral("scale"), 1.5}, {QStringLiteral("bold"), true},
+                                                          {QStringLiteral("italic"), true}}}},
+        QJsonObject{{QStringLiteral("start"), 1.1}, {QStringLiteral("end"), 1.5}, {QStringLiteral("text"), QStringLiteral("world")},
+                    {QStringLiteral("role"), 0},
+                    {QStringLiteral("style"), QJsonObject{{QStringLiteral("color"), QStringLiteral("#ff112233")},
+                                                          {QStringLiteral("scale"), 1.0}}}}};
+    const QJsonObject override{{QStringLiteral("pixelSize"), 120},
+                               {QStringLiteral("fontFamily"), QStringLiteral("Golden Sans")},
+                               {QStringLiteral("nested"), QJsonObject{{QStringLiteral("a"), 1}, {QStringLiteral("b"), QJsonArray{1, 2}}}}};
+    expectGolden(QStringLiteral("set_subtitle_cues_words"),
+                 scrubbed(p.applyOne(QStringLiteral("set_subtitle_cues"),
+                                     {{QStringLiteral("clip"), sub},
+                                      {QStringLiteral("cues"),
+                                       QJsonArray{QJsonObject{{QStringLiteral("start"), 0.5}, {QStringLiteral("end"), 2.0},
+                                                              {QStringLiteral("text"), QStringLiteral("Hello bright world")},
+                                                              {QStringLiteral("words"), words},
+                                                              {QStringLiteral("styleId"), QStringLiteral("golden-style")},
+                                                              {QStringLiteral("styleOverride"), override}},
+                                                  QJsonObject{{QStringLiteral("start"), 2.5}, {QStringLiteral("end"), 4.0},
+                                                              {QStringLiteral("text"), QStringLiteral("Plain")}}}}})));
+    expectGolden(QStringLiteral("subtitle_cue_words_verbose"), scrubbed(row(sub, true)));
+    expectGolden(QStringLiteral("subtitle_cue_words_detail"), scrubbed(row(sub, false)));
+    // Cues sent without words, styleId or styleOverride keep the ones the cue at the same index had.
+    p.applyOne(QStringLiteral("set_subtitle_cues"),
+               {{QStringLiteral("clip"), sub},
+                {QStringLiteral("cues"),
+                 QJsonArray{QJsonObject{{QStringLiteral("start"), 0.5}, {QStringLiteral("end"), 2.0}, {QStringLiteral("text"), QStringLiteral("Hello bright world")}},
+                            QJsonObject{{QStringLiteral("start"), 2.5}, {QStringLiteral("end"), 4.0}, {QStringLiteral("text"), QStringLiteral("Plain")}}}}});
+    expectGolden(QStringLiteral("subtitle_cue_words_kept"), scrubbed(row(sub, true)));
+
+    const QString styled = p.applyOne(QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("Roles here now")},
+                                                                   {QStringLiteral("at"), 10.0}})
+                               .value(QStringLiteral("id")).toString();
+    QVERIFY(!styled.isEmpty());
+    const QJsonArray roles{
+        QJsonObject{{QStringLiteral("colorEnabled"), true}, {QStringLiteral("color"), QStringLiteral("#ffff0000")},
+                    {QStringLiteral("scale"), 1.2}, {QStringLiteral("weight"), 800}, {QStringLiteral("italic"), true},
+                    {QStringLiteral("fontFamily"), QStringLiteral("Golden Sans")}, {QStringLiteral("strokeEnabled"), true},
+                    {QStringLiteral("strokeColor"), QStringLiteral("#ff000000")}, {QStringLiteral("strokeWidth"), 3.0},
+                    {QStringLiteral("highlight"), QJsonObject{{QStringLiteral("enabled"), true}}},
+                    {QStringLiteral("underline"), QJsonObject{{QStringLiteral("enabled"), true}, {QStringLiteral("sweep"), true}}},
+                    {QStringLiteral("emphasisAnimation"), QStringLiteral("golden-anim")}},
+        QJsonObject{{QStringLiteral("scale"), 0.9}, {QStringLiteral("italic"), false}}};
+    const QJsonObject caption{{QStringLiteral("chunking"), QStringLiteral("page")}, {QStringLiteral("wordsPerLine"), 3},
+                              {QStringLiteral("linesPerPage"), 3}, {QStringLiteral("maxChars"), 30},
+                              {QStringLiteral("pauseBreakMs"), 1500}, {QStringLiteral("positionY"), 0.8},
+                              {QStringLiteral("caseOverride"), QStringLiteral("upper")}, {QStringLiteral("hidePunctuation"), true},
+                              {QStringLiteral("emoji"), QStringLiteral("above")}, {QStringLiteral("autoEmphasis"), true}};
+    const QJsonObject solid{{QStringLiteral("enabled"), true}, {QStringLiteral("depth"), 0.5}, {QStringLiteral("bevelSize"), 0.05},
+                            {QStringLiteral("bevelSegments"), 4}, {QStringLiteral("bevelProfile"), QStringLiteral("chamfer")},
+                            {QStringLiteral("sideColor"), QStringLiteral("#ff112233")}, {QStringLiteral("bevelColor"), QStringLiteral("#ff445566")},
+                            {QStringLiteral("metallic"), 0.5}, {QStringLiteral("roughness"), 0.3}, {QStringLiteral("lightYaw"), -20.0},
+                            {QStringLiteral("lightPitch"), 10.0}, {QStringLiteral("lightIntensity"), 2.0}, {QStringLiteral("ambient"), 0.5}};
+    const QJsonObject setReply = p.applyOne(
+        QStringLiteral("set_text"),
+        {{QStringLiteral("clip"), styled},
+         {QStringLiteral("wordRoles"), QJsonObject{{QStringLiteral("0"), -1}, {QStringLiteral("1"), 3}, {QStringLiteral("2"), 2}}},
+         {QStringLiteral("style"), QJsonObject{{QStringLiteral("roles"), roles}, {QStringLiteral("caption"), caption},
+                                               {QStringLiteral("solid3d"), solid}}}});
+    QVERIFY2(setReply.value(QStringLiteral("ok")).toBool(true), qPrintable(dump(setReply)));
+    expectGolden(QStringLiteral("text_roles_caption_solid3d"), scrubbed(row(styled, false)));
+    expectGolden(QStringLiteral("text_roles_caption_solid3d_verbose"), scrubbed(row(styled, true)));
+
+    // Only some keys of the groups set: the solid with its two colours left unset.
+    const QString plain = p.applyOne(QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("Plain solid")},
+                                                                  {QStringLiteral("at"), 20.0}})
+                              .value(QStringLiteral("id")).toString();
+    QVERIFY(!plain.isEmpty());
+    p.applyOne(QStringLiteral("set_text"),
+               {{QStringLiteral("clip"), plain},
+                {QStringLiteral("style"), QJsonObject{{QStringLiteral("solid3d"), QJsonObject{{QStringLiteral("enabled"), true}}},
+                                                      {QStringLiteral("caption"), QJsonObject{{QStringLiteral("maxChars"), 20}}}}}});
+    expectGolden(QStringLiteral("text_solid3d_defaults_verbose"), scrubbed(row(plain, true)));
 }
 
 int main(int argc, char **argv)

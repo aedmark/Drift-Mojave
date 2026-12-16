@@ -2,14 +2,17 @@
 
 #include "app/farm/TemplateBatch.h"
 #include "app/farm/WorkerProcess.h"
-#include "app/mcp/GadgetJson.h"
+#include "app/mcp/ViewJson.h"
+#include "core/interchange/TimelineExporter.h"
+#include "core/project/Project.h"
+#include "core/project/SaveFileJson.h"
+#include "engine/encode/export/Exporter.h"
 
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QSettings>
@@ -232,7 +235,7 @@ QString RenderQueue::addCurrent(const QUrl &output, const drift::ExportOptions &
         return {};
     }
     file.close();
-    const QString id = addProjectFile(staging, path, drift::mcp::gadgetToVariant(settings).toMap(),
+    const QString id = addProjectFile(staging, path, drift::json::toVariant(settings).toMap(),
                                       target == QLatin1String("farm") ? JobTarget::Farm : JobTarget::Local, hold);
     QFile::remove(staging);
     return id;
@@ -254,6 +257,81 @@ TemplateBatchSummary RenderQueue::addTemplateBatch(const QString &folder, const 
         .failures = result.failures,
         .error = result.error,
     };
+}
+
+ChapterBatchSummary RenderQueue::addChapterBatch(const QUrl &outputDir, const drift::ExportOptions &settings,
+                                                 const QString &target, bool hold)
+{
+    const auto failed = [](const QString &error) { return ChapterBatchSummary{.jobIds = {}, .error = error}; };
+
+    if (!m_snapshot)
+        return failed(tr("There is no project to queue"));
+
+    const QString dirPath = outputDir.isLocalFile() ? outputDir.toLocalFile() : outputDir.toString();
+    if (dirPath.isEmpty())
+        return failed(tr("That folder isn’t valid"));
+
+    const QByteArray bytes = m_snapshot();
+    const auto loaded = drift::readProjectFile(bytes);
+    if (!loaded)
+        return failed(loaded.error());
+
+    const QList<drift::interchange::ChapterSpan> spans = drift::interchange::chapterSpans(loaded->project);
+    if (spans.isEmpty()) {
+        const QString err = tr("No bookmarks to export as chapters");
+        emit message(err, QStringLiteral("warning"));
+        return failed(err);
+    }
+
+    if (!QDir().mkpath(dirPath))
+        return failed(tr("Couldn’t create the output folder"));
+
+    const QString staging = m_directory + QStringLiteral("/staging-")
+        + QUuid::createUuid().toString(QUuid::Id128) + QStringLiteral(".json");
+    QFile file(staging);
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) < 0) {
+        emit message(tr("Couldn’t write the render queue"), QStringLiteral("error"));
+        return failed(tr("Couldn’t write the render queue"));
+    }
+    file.close();
+
+    const QString container = settings.gifExport
+        ? QStringLiteral("gif")
+        : settings.audioOnly
+            ? Exporter::preferredAudioOnlyContainer(settings.audioCodecId)
+            : Exporter::preferredContainer(settings.videoCodecId, settings.audioCodecId);
+    const QString suffix = settings.gifExport
+        ? QStringLiteral("gif")
+        : Exporter::defaultSuffix(container, settings.audioOnly);
+
+    const JobTarget jobTarget = target == QLatin1String("farm") ? JobTarget::Farm : JobTarget::Local;
+    const QDir outDir(dirPath);
+    ChapterBatchSummary summary;
+    summary.jobIds.reserve(spans.size());
+    for (const drift::interchange::ChapterSpan &span : spans) {
+        drift::ExportOptions chapterSettings = settings;
+        chapterSettings.startUs = span.startUs;
+        chapterSettings.endUs = span.endUs;
+        chapterSettings.exportWorkAreaOnly = false;
+        chapterSettings.embedChapters = false;
+
+        const QString baseName = drift::interchange::sanitizeChapterFilename(
+            span.index, static_cast<int>(spans.size()), span.title);
+        // Append the container extension unconditionally: chapter titles like "1.2 Setup" carry a
+        // dot that QFileInfo::suffix() would misread as an existing extension.
+        const QString outPath = outDir.filePath(suffix.isEmpty() ? baseName : baseName + QLatin1Char('.') + suffix);
+        const QJsonObject sourceMeta{{QStringLiteral("kind"), QStringLiteral("chapter")},
+                                     {QStringLiteral("chapterIndex"), span.index},
+                                     {QStringLiteral("chapterTitle"), span.title}};
+        const QString id = addProjectFile(staging, outPath, drift::json::toVariant(chapterSettings).toMap(),
+                                          jobTarget, hold, sourceMeta);
+        if (!id.isEmpty())
+            summary.jobIds.append(id);
+    }
+    QFile::remove(staging);
+
+    summary.queued = static_cast<int>(summary.jobIds.size());
+    return summary;
 }
 
 void RenderQueue::start(const QString &id)
@@ -376,9 +454,12 @@ void RenderQueue::load()
     QFile file(m_directory + QStringLiteral("/queue.json"));
     if (!file.open(QIODevice::ReadOnly))
         return;
-    const QJsonArray array = QJsonDocument::fromJson(file.readAll()).array();
-    for (const QJsonValue &value : array) {
-        RenderJob job = RenderJob::fromJson(value.toObject());
+    const auto stored = readJobs(file.readAll());
+    if (!stored) {
+        qWarning() << "RenderQueue: queue.json unreadable:" << stored.error();
+        return;
+    }
+    for (RenderJob job : *stored) {
         if (job.id.isEmpty() || !QFileInfo::exists(job.projectPath))
             continue;
         // A render cut short by quitting did not finish: it goes back to waiting, never to "running".
@@ -394,12 +475,9 @@ void RenderQueue::load()
 void RenderQueue::save()
 {
     m_saveTimer.stop();
-    QJsonArray array;
-    for (const RenderJob &job : m_jobs)
-        array.append(job.toJson());
     QSaveFile file(m_directory + QStringLiteral("/queue.json"));
     if (file.open(QIODevice::WriteOnly)) {
-        file.write(QJsonDocument(array).toJson(QJsonDocument::Compact));
+        file.write(writeJobs(m_jobs));
         file.commit();
     }
 }

@@ -60,19 +60,28 @@ void AppController::addTextClip(const QString &text, double atSeconds, const QSt
     clip.timelineDuration = drift::kTextClipDurationUs;
     clip.srcIn = 0;
     clip.srcOut = drift::kTextClipDurationUs;
+    QList<drift::TextPresetEffect> styleEffects;
     if (!presetId.isEmpty()) {
-        if (const std::optional<drift::TextStyle> preset = drift::textStyleForPresetId(presetId)) {
-            clip.textStyle = *preset;
+        if (const std::optional<drift::TextPreset> preset = drift::textPresetForId(presetId)) {
+            clip.textStyle = preset->style;
             clip.textStyle.packId = presetId;
+            styleEffects = preset->effects;
         }
     }
     applyDefaultVisualLayout(clip, m_project.width(), m_project.height());
 
     track.clips.append(clip);
-    const int newClipIndex = track.clips.size() - 1;
+    int clipTrack = trackIndex;
+    int newClipIndex = track.clips.size() - 1;
+    QStringList missingStyleEffects;
+    if (!styleEffects.isEmpty()) {
+        missingStyleEffects = replaceStyleEffects(clip.id, styleEffects);
+        findClipById(m_project, clip.id, &clipTrack, &newClipIndex);
+    }
     pushProjectEdit(before, tr("Text clip added"));
     finishEdit(tr("Text clip added"));
-    selectClip(trackIndex, newClipIndex);
+    warnMissingStyleEffects(missingStyleEffects);
+    selectClip(clipTrack, newClipIndex);
 
     if (placeholder) {
         // resolveClipStart pushes the clip past anything already occupying the
@@ -80,7 +89,7 @@ void AppController::addTextClip(const QString &text, double atSeconds, const QSt
         // edit) a clip that spans the current time.
         if (m_playheadUs < start || m_playheadUs >= start + drift::kTextClipDurationUs)
             setPlayheadSeconds(drift::usToSeconds(start));
-        emit inlineTextEditRequested(trackIndex, newClipIndex);
+        emit inlineTextEditRequested(clipTrack, newClipIndex);
     }
 }
 
@@ -343,19 +352,21 @@ void AppController::generateSubtitlesForClip(int trackIndex, int clipIndex, cons
         setLastMessage(tr("Select a video or audio clip to create captions"), QStringLiteral("warning"));
         return;
     }
+    m_generateEmphasis = m_generateEmoji = false;
     generateSubtitlesForSources({subtitleSourceFromClip(clip)}, language, maxWordsPerCue);
 }
 
-bool AppController::generateSubtitlesForSelection(const QString &language, int maxWordsPerCue)
+bool AppController::generateSubtitlesForSelection(const QString &language, int maxWordsPerCue, bool emphasis,
+                                                  bool emoji)
 {
     QList<QPair<int, int>> pairs = m_selection;
     if (pairs.isEmpty() && m_selectedTrack >= 0 && m_selectedClip >= 0)
         pairs.append(qMakePair(m_selectedTrack, m_selectedClip));
-    return generateSubtitlesForClips(pairs, language, maxWordsPerCue);
+    return generateSubtitlesForClips(pairs, language, maxWordsPerCue, emphasis, emoji);
 }
 
 bool AppController::generateSubtitlesForClips(const QList<QPair<int, int>> &pairs, const QString &language,
-                                              int maxWordsPerCue)
+                                              int maxWordsPerCue, bool emphasis, bool emoji)
 {
     // Selecting a clip pulls in its linked A/V partner, which carries the same speech over the
     // same span. Keep one per link, the audio side when there is one, since that is what plays.
@@ -384,6 +395,8 @@ bool AppController::generateSubtitlesForClips(const QList<QPair<int, int>> &pair
     QList<SubtitleSource> sources;
     for (const drift::Clip &clip : clips)
         sources.append(subtitleSourceFromClip(clip));
+    m_generateEmphasis = emphasis;
+    m_generateEmoji = emoji;
     return generateSubtitlesForSources(sources, language, maxWordsPerCue);
 }
 
@@ -420,6 +433,7 @@ bool AppController::generateSubtitlesForRange(int trackIndex, double startSec, d
         setLastMessage(tr("No video or audio clips in that range"), QStringLiteral("warning"));
         return false;
     }
+    m_generateEmphasis = m_generateEmoji = false;
     return generateSubtitlesForSources(sources, language, maxWordsPerCue);
 }
 
@@ -451,6 +465,14 @@ std::optional<QList<drift::SubtitleCue>> AppController::cuesFromStoredTranscript
             m.endUs = offset + qBound<drift::TimeUs>(0, drift::secondsToUs(tlEnd), source.timelineDuration);
             m.text = cue.text;
             m.source = source.assetId.isEmpty() ? source.path : source.assetId;
+            if (!source.reverse) {
+                for (drift::CueWord w : cue.words) {
+                    w.startUs = std::llround(w.startUs / speed);
+                    w.endUs = std::llround(w.endUs / speed);
+                    m.words.append(w);
+                }
+                drift::clampCueWords(m);
+            }
             if (m.endUs > m.startUs)
                 mapped.append(m);
         }
@@ -659,7 +681,7 @@ bool AppController::generateSubtitlesForSources(QList<SubtitleSource> sources, c
 
         setProgress(0.96, tr("Building caption track…"));
 
-        auto sampleToUs = [rate](size_t sample) {
+        auto sampleToUs = [](size_t sample) {
             return static_cast<drift::TimeUs>((static_cast<int64_t>(sample) * drift::kUsPerSecond) / rate);
         };
 

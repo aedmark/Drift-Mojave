@@ -104,6 +104,7 @@ QHash<QString, QStringList> driftChords()
         // TimelinePanel they were neither.
         {QStringLiteral("selectTool"), {QStringLiteral("V")}},
         {QStringLiteral("bladeTool"), {QStringLiteral("B")}},
+        {QStringLiteral("slipTool"), {QStringLiteral("Y")}},
         // Timeline zoom is QML state too, so these take the same route as the tool modes.
         {QStringLiteral("zoomIn"), {QStringLiteral("Ctrl+=")}},
         {QStringLiteral("zoomOut"), {QStringLiteral("Ctrl+-")}},
@@ -238,6 +239,10 @@ QHash<QString, QStringList> driftChords()
         {QStringLiteral("subtitles.nudgeLeftCoarse"), {QStringLiteral("Alt+Shift+Left")}},
         {QStringLiteral("subtitles.nudgeRightCoarse"), {QStringLiteral("Alt+Shift+Right")}},
         {QStringLiteral("subtitles.findCues"), {QStringLiteral("Ctrl+F")}},
+        {QStringLiteral("subtitles.addLineAfter"), {QStringLiteral("Alt+N")}},
+        {QStringLiteral("subtitles.mergeWithNext"), {QStringLiteral("Alt+J")}},
+        {QStringLiteral("subtitles.splitAtPlayheadWord"), {QStringLiteral("Alt+S")}},
+        {QStringLiteral("subtitles.lineBreakAtPlayheadWord"), {QStringLiteral("Alt+B")}},
         {QStringLiteral("sourceLab.shuttleStop"), {QStringLiteral("K")}},
         {QStringLiteral("sourceLab.toggleCompare"), {QStringLiteral("\\")}},
         {QStringLiteral("sourceLabRanges.favoriteRange"), {QStringLiteral("F")}},

@@ -59,9 +59,9 @@ snap::Targets canvasTargets(const QSizeF &canvas, const QList<double> &guidesX,
         t.y << r.top() << r.center().y() << r.bottom();
     }
     if (gridStep > 0.0) {
-        for (double x = gridStep; x < canvas.width(); x += gridStep) // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+        for (double x = gridStep; x < canvas.width(); x += gridStep)
             t.x << x;
-        for (double y = gridStep; y < canvas.height(); y += gridStep) // NOLINT(clang-analyzer-security.FloatLoopCounter): bounded coordinate sweep, not a counter
+        for (double y = gridStep; y < canvas.height(); y += gridStep)
             t.y << y;
     }
     return t;
@@ -120,6 +120,15 @@ QPointF constrain45(const QPointF &origin, const QPointF &p)
 double constrainAngle(double degrees, double stepDeg)
 {
     return stepDeg > 0.0 ? std::round(degrees / stepDeg) * stepDeg : degrees;
+}
+
+double rotationTurns(double degrees)
+{
+    if (degrees > 180.0)
+        return std::ceil((degrees - 180.0) / 360.0);
+    if (degrees < -180.0)
+        return -std::ceil((-degrees - 180.0) / 360.0);
+    return 0.0;
 }
 
 AxisHit snapAngle(double degrees, double stepDeg, double toleranceDeg, bool noSnap)

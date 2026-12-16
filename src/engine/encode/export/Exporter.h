@@ -61,6 +61,7 @@ struct ExportSettings
     bool smartRender = true;
     bool normalizeLoudness = false;
     double targetLufs = -14.0;
+    // Write timeline regions/bookmarks inside the exported range as container chapters (when the container supports them).
     bool embedChapters = true;
     QString metadataTitle;
     QString metadataArtist;

@@ -2348,7 +2348,14 @@ void AppController::addTrack(const QString &type)
     }
 
     const drift::Project before = m_project;
-    m_project.tracks().prepend(drift::Track{.type = drift::trackTypeFromString(normalized)});
+    m_project.tracks().prepend(drift::Track{.id = {},
+                         .type = drift::trackTypeFromString(normalized),
+                         .clips = {},
+                         .transitions = {},
+                         .name = {},
+                         .generatedBy = {},
+                         .parentTrackId = {},
+                         .spanEndTrackId = {}});
     pushProjectEdit(before, tr("Add track"));
     finishEdit(tr("Track added"));
 }
@@ -2368,7 +2375,14 @@ void AppController::insertTrack(const QString &type, int index)
     const QString transitionTrackId = trackIdAt(m_selectedTransitionTrack);
 
     m_project.tracks().insert(qBound(0, index, int(m_project.tracks().size())),
-                              drift::Track{.type = drift::trackTypeFromString(normalized)});
+                              drift::Track{.id = {},
+                         .type = drift::trackTypeFromString(normalized),
+                         .clips = {},
+                         .transitions = {},
+                         .name = {},
+                         .generatedBy = {},
+                         .parentTrackId = {},
+                         .spanEndTrackId = {}});
     normalizeAdjustmentLanes(m_project);
 
     restoreSelectionByTrackId(selection);
@@ -2482,6 +2496,7 @@ void AppController::addBookmark(double seconds, const QString &label)
     m_project.bookmarks().append({
         .timeUs = qMax<drift::TimeUs>(0, drift::secondsToUs(seconds)),
         .label = label.isEmpty() ? QStringLiteral("Bookmark") : label,
+        .color = {},
     });
     pushProjectEdit(before, tr("Add bookmark"));
     finishEdit(tr("Bookmark added"));
@@ -2812,8 +2827,14 @@ void AppController::toggleBookmarkAtPlayhead()
         }
     }
 
-    const int markNumber = m_project.bookmarks().size() + 1;
-    addBookmark(playheadSeconds(), QStringLiteral("Mark %1").arg(markNumber));
+    int markNumber = marks.size() + 1;
+    QString label = tr("Bookmark %1").arg(markNumber);
+    while (std::any_of(marks.cbegin(), marks.cend(), [&label](const drift::Bookmark &mark) {
+        return mark.label == label;
+    }))
+        label = tr("Bookmark %1").arg(++markNumber);
+    addBookmark(playheadSeconds(), label);
+    emit bookmarkNameEditRequested(m_project.bookmarks().size() - 1);
 }
 
 void AppController::removeBookmarkNearPlayhead()
@@ -2866,7 +2887,7 @@ void AppController::clearPreviewRange()
     m_playback.clearPreviewRange();
 }
 
-QVariantMap AppController::clipTimelineRange(int track, int clip) const
+ClipTimeRange AppController::clipTimelineRange(int track, int clip) const
 {
     if (track < 0 || track >= m_project.tracks().size())
         return {};
@@ -2874,8 +2895,7 @@ QVariantMap AppController::clipTimelineRange(int track, int clip) const
     if (clip < 0 || clip >= t.clips.size())
         return {};
     const drift::Clip &c = t.clips.at(clip);
-    return {{QStringLiteral("startSeconds"), drift::usToSeconds(c.timelineStart)},
-            {QStringLiteral("endSeconds"), drift::usToSeconds(c.timelineStart + c.timelineDuration)}};
+    return {drift::usToSeconds(c.timelineStart), drift::usToSeconds(c.timelineStart + c.timelineDuration)};
 }
 
 void AppController::freezeFrameAtPlayhead()
@@ -2883,7 +2903,7 @@ void AppController::freezeFrameAtPlayhead()
     if (!m_assetLibrary)
         return;
 
-    if (activeVideoClipAtPlayhead().isEmpty()) {
+    if (activeVideoClipAtPlayhead().kind.isEmpty()) {
         setLastMessage(tr("No video at the current time"), QStringLiteral("warning"));
         return;
     }
@@ -3484,8 +3504,7 @@ void AppController::triggerAction(const QString &actionId)
     if (actionId == QStringLiteral("swapWithPrevious")) { swapWithNeighbour(m_selectedTrack, m_selectedClip, false); return; }
     if (actionId == QStringLiteral("swapWithNext")) { swapWithNeighbour(m_selectedTrack, m_selectedClip, true); return; }
     if (actionId == QStringLiteral("makeComposite")) {
-        if (canMakeCompositeFromSelection())
-            makeCompositeFromSelection();
+        requestMakeComposite();
         return;
     }
     if (actionId == QStringLiteral("openComposite")) {
@@ -3982,7 +4001,7 @@ QList<double> AppController::subtitleWaveformPeaks(double startSeconds, double d
                 // readers decode forward instead of re-seeking.
                 peaks = MediaWaveform::voicePeaks(
                     frames, rate, peakBuckets,
-                    [&mixer, startUs, rate](float *out, qint64 frameOffset, int maxFrames) {
+                    [&mixer, startUs](float *out, qint64 frameOffset, int maxFrames) {
                         const drift::TimeUs at =
                             startUs + frameOffset * drift::kUsPerSecond / rate;
                         mixer.mix(at, maxFrames, rate, out);
@@ -4030,6 +4049,7 @@ QByteArray AppController::audioLayoutFingerprint() const
                     || next.timelineStart != clip.timelineStart + runDuration
                     || next.srcIn != runSrcOut || next.speed != clip.speed
                     || next.lockPitchToStretch != clip.lockPitchToStretch
+                    || next.preservePitch != clip.preservePitch
                     || next.suppressEmbeddedAudio != clip.suppressEmbeddedAudio
                     || next.audioEffects.size() != clip.audioEffects.size() || next.pan != clip.pan) {
                     break;
@@ -4050,7 +4070,7 @@ QByteArray AppController::audioLayoutFingerprint() const
                                     .arg(clip.audioEffects.size())
                                     .arg(clip.pan);
             hash.addData(row.toUtf8());
-            if (clip.lockPitchToStretch)
+            if (clip.lockPitchToStretch || !clip.preservePitch)
                 hash.addData("|varispeed");
             // Tangents shape the volume ramp, so they belong in the digest alongside the values.
             for (const auto &kv : clip.volume.keyframes().asKeyValueRange()) {

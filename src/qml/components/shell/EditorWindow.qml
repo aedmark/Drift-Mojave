@@ -75,6 +75,7 @@ AppWindow {
     function openLayoutChooser(): void {}
     function openMarketplace(pageOrTab: var, source: var, itemId: var): void {}
     function openMediaPreview(assetIndex: int): void {}
+    function openMediaRepair(assetId: string, path: string): void {}
     function openMulticam(): void {}
     function openPasteAttributes(): void {}
     function openProjectProperties(): void {}
@@ -92,6 +93,7 @@ AppWindow {
     function requestOpenRecentProject(path: string): void {}
     function rerunQuickSetup(): void {}
     function restartToApplyShell(): void {}
+    function saveCurrentFrame(): void {}
     function saveProject(): bool { return false }
     function showHome(): void {}
     function switchShell(target: string): void {}

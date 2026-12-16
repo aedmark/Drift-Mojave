@@ -27,9 +27,9 @@ QJniObject javaString(const char *value)
 // survived would hand back the same clip and import it again on every rotation. VIEW got away
 // with setData(null) alone because its payload *is* the data URI; SEND carries its payload in the
 // extras, and the action has to go too or the next read still routes down the send branch.
-LaunchIntent describeIntent(const QJniObject &intent)
+drift::LaunchIntent describeIntent(const QJniObject &intent)
 {
-    LaunchIntent out;
+    drift::LaunchIntent out;
     if (!intent.isValid())
         return out;
 
@@ -122,7 +122,7 @@ public:
         // No action filter here any more. Sharing into an already-running Drift arrives through
         // this path and nowhere else, so rejecting everything but VIEW meant a share to a warm
         // process silently did nothing at all.
-        const LaunchIntent described = describeIntent(QJniObject(intent));
+        const drift::LaunchIntent described = describeIntent(QJniObject(intent));
         if (described.kind.isEmpty())
             return false;
 
@@ -336,8 +336,14 @@ QUrl FileDialogs::openDirectory(const QString &title, const QUrl &startDir) cons
 #else
     QFileDialog dialog;
     dialog.setWindowTitle(title);
-    if (startDir.isValid() && !startDir.isEmpty())
-        dialog.setDirectoryUrl(startDir);
+    if (startDir.isValid() && !startDir.isEmpty()) {
+        // QML callers may pass a plain local path string (e.g. EditorState.lastExportFolder()).
+        const QString raw = startDir.toString();
+        const QUrl resolved = (!startDir.isLocalFile() && QDir::isAbsolutePath(raw))
+            ? QUrl::fromLocalFile(raw)
+            : startDir;
+        dialog.setDirectoryUrl(resolved);
+    }
     dialog.setAcceptMode(QFileDialog::AcceptOpen);
     dialog.setFileMode(QFileDialog::Directory);
     dialog.setOption(QFileDialog::ShowDirsOnly, true);
@@ -579,7 +585,7 @@ QUrl FileDialogs::takeLaunchUrl()
 {
     // Kept so the desktop path and anything still asking only about a launched .drift do not have
     // to learn the intent map. Consuming form, as before.
-    const auto intent = takeLaunchIntent();
+    const drift::LaunchIntent intent = takeLaunchIntent();
     if (intent.kind != QLatin1String("view"))
         return {};
     return intent.urls.isEmpty() ? QUrl() : intent.urls.first();
