@@ -22846,10 +22846,10 @@ void EditorStateTest::topEdgeClipHandlesUndoAndValues()
     QCOMPARE(state.undoHistory().size(), initialUndo + 1);
     QCOMPARE(vModel->data(vModel->index(0), TimelineClipsModel::BaseOpacityRole).toDouble(), 0.6);
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).opacity.evaluateAt(0), 0.6);
-    const QVariantList opacityPts =
-        state.clipAt(0, 0).value(QStringLiteral("keyframes")).toMap().value(QStringLiteral("opacity")).toMap().value(QStringLiteral("points")).toList();
+    const QList<drift::KeyframePointView> opacityPts =
+        state.clipAt(0, 0).keyframes.opacity.points;
     QVERIFY(!opacityPts.isEmpty());
-    QCOMPARE(opacityPts.first().toMap().value(QStringLiteral("value")).toDouble(), 0.6);
+    QCOMPARE(opacityPts.first().value, 0.6);
 
     state.undo();
     QCOMPARE(vModel->data(vModel->index(0), TimelineClipsModel::BaseOpacityRole).toDouble(), 1.0);
@@ -23201,8 +23201,8 @@ void EditorStateTest::inlineMulticamCreateFromSelectionAndPunchTakesUndo()
     state.project()->tracks()[1].clips.append(c2);
 
     state.setSelection({
-        QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}},
-        QVariantMap{{QStringLiteral("track"), 1}, {QStringLiteral("clip"), 0}},
+        ClipRefView{0, 0},
+        ClipRefView{1, 0},
     });
     QVERIFY(state.createMulticamTrackFromSelection());
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 1);
@@ -23698,7 +23698,7 @@ void EditorStateTest::tier5KeymapPresetsAudioEnvelopeAndNestedProjectImport()
     const QString childJsonPath = dir.filePath(QStringLiteral("subscene.json"));
     QFile outJson(childJsonPath);
     QVERIFY(outJson.open(QIODevice::WriteOnly));
-    outJson.write(childProj.toCompactJson());
+    outJson.write(QJsonDocument(childProj.toJson(false)).toJson(QJsonDocument::Compact));
     outJson.close();
 
     const QString nestedClipId = state.importNestedProject(QUrl::fromLocalFile(childJsonPath), 1.0);
@@ -24024,7 +24024,7 @@ void EditorStateTest::syncByAudioMultiClipGroupsAndMutesScratch()
     controller.project()->tracks().append(a2);
 
     auto clipPair = [](int t, int c) {
-        return QVariantMap{{QStringLiteral("track"), t}, {QStringLiteral("clip"), c}};
+        return ClipRefView{t, c};
     };
     controller.setSelection({clipPair(0, 0), clipPair(1, 0), clipPair(2, 0)});
     QVERIFY(controller.audioAlign()->canSyncByAudio());
@@ -24129,24 +24129,24 @@ void EditorStateTest::pasteEventAttributesAndBatchFxChainPreset()
     state.selectClip(0, 0);
     state.copySelection();
 
-    const QVariantMap attrs = state.clipboardAttributes();
-    QVERIFY(attrs.value(QStringLiteral("hasClip")).toBool());
-    QVERIFY(attrs.value(QStringLiteral("hasColorGrade")).toBool());
-    QVERIFY(attrs.value(QStringLiteral("hasVelocity")).toBool());
-    QVERIFY(attrs.value(QStringLiteral("hasAudioSwitches")).toBool());
-    QVERIFY(attrs.value(QStringLiteral("hasEventSwitches")).toBool());
+    const ClipboardAttributes attrs = state.clipboardAttributes();
+    QVERIFY(attrs.hasClip);
+    QVERIFY(attrs.hasColorGrade);
+    QVERIFY(attrs.hasVelocity);
+    QVERIFY(attrs.hasAudioSwitches);
+    QVERIFY(attrs.hasEventSwitches);
 
     auto clipPair = [](int t, int c) {
-        return QVariantMap{{QStringLiteral("track"), t}, {QStringLiteral("clip"), c}};
+        return ClipRefView{t, c};
     };
     state.setSelection({clipPair(0, 1), clipPair(0, 2)});
-    state.pasteAttributes({
-        {QStringLiteral("colorGrade"), true},
-        {QStringLiteral("velocity"), true},
-        {QStringLiteral("audioSwitches"), true},
-        {QStringLiteral("eventSwitches"), true},
-        {QStringLiteral("replaceEffects"), true},
-    });
+    PasteAttributeOptions opts;
+    opts.colorGrade = true;
+    opts.velocity = true;
+    opts.audioSwitches = true;
+    opts.eventSwitches = true;
+    opts.replaceEffects = true;
+    state.pasteAttributes(opts);
 
     for (int ci : {1, 2}) {
         const drift::Clip &c = mediaClip(*state.project(), 0, ci);

@@ -726,7 +726,7 @@ EffectParamRow paramSpecToRow(const drift::EffectParamSpec &paramDef, const QMap
     return param;
 }
 
-} // namespace
+} // namespace drift::appcontroller_detail
 
 namespace drift::appcontroller_detail {
 
@@ -926,7 +926,6 @@ QVariantList velocityPointsToVariant(const drift::VelocityEnvelope &env)
     return list;
 }
 } // namespace
-} // namespace drift::appcontroller_detail
 
 namespace drift::appdetail {
 

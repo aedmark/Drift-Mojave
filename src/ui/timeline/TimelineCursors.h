@@ -23,7 +23,6 @@ enum class TimelineCursorKind {
     TrackResizeH,
     TrackResizeV,
     Pan,
-    Slip,
 };
 
 // QML-facing names: "move", "moveActive", "blade", "trimStartTool", "trimEndTool", "trimIn",

@@ -745,22 +745,22 @@ target_link_libraries(tst_commandbar PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::
 target_compile_definitions(tst_commandbar PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data" DRIFT_VERSION="${PROJECT_VERSION}")
 add_test(NAME CommandBar COMMAND tst_commandbar)
 
-qt_add_executable(tst_controlsurfaces tst_controlsurfaces.cpp ../src/app/qmldata/KeyValueEntry.h)
+qt_add_executable(tst_controlsurfaces tst_controlsurfaces.cpp)
 target_include_directories(tst_controlsurfaces PRIVATE ../src)
 target_link_libraries(tst_controlsurfaces PRIVATE Qt6::Test Qt6::Core driftsurfaces)
 add_test(NAME ControlSurfaces COMMAND tst_controlsurfaces)
 
-qt_add_executable(tst_midisurfaces tst_midisurfaces.cpp ../src/app/qmldata/KeyValueEntry.h)
+qt_add_executable(tst_midisurfaces tst_midisurfaces.cpp)
 target_include_directories(tst_midisurfaces PRIVATE ../src)
 target_link_libraries(tst_midisurfaces PRIVATE Qt6::Test Qt6::Core driftsurfaces)
 add_test(NAME MidiSurfaces COMMAND tst_midisurfaces)
 
-qt_add_executable(tst_osc tst_osc.cpp ../src/app/qmldata/KeyValueEntry.h)
+qt_add_executable(tst_osc tst_osc.cpp)
 target_include_directories(tst_osc PRIVATE ../src)
 target_link_libraries(tst_osc PRIVATE Qt6::Test Qt6::Core Qt6::Network driftsurfaces)
 add_test(NAME Osc COMMAND tst_osc)
 
-qt_add_executable(tst_remote tst_remote.cpp ../src/app/qmldata/KeyValueEntry.h)
+qt_add_executable(tst_remote tst_remote.cpp)
 target_include_directories(tst_remote PRIVATE ../src)
 target_link_libraries(tst_remote PRIVATE Qt6::Test Qt6::Core Qt6::Network driftsurfaces)
 add_test(NAME Remote COMMAND tst_remote)

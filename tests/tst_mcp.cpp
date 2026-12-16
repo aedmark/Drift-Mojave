@@ -2,6 +2,7 @@
 #include "app/jobs/vision/SceneDetectController.h"
 #include "app/editor/PreferencesController.h"
 #include "app/editor/ProjectFileController.h"
+#include "core/project/SaveFileJson.h"
 #include "app/editor/sessions/MaskingController.h"
 #include "app/mcp/McpController.h"
 #include "app/editor/AppControllerDetail.h"
@@ -17266,9 +17267,9 @@ void McpTest::extractSequenceAndProjectTools()
     QCOMPARE(bundleInfo->media.size(), 1);
     QCOMPARE(bundleInfo->media.at(0).embedded, false); // external ref kept by default
 
-    const auto reloadedRes = drift::Project::fromJson(bundleInfo->document);
+    const auto reloadedRes = drift::readProjectFile(bundleInfo->document);
     QVERIFY2(reloadedRes.has_value(), reloadedRes ? "" : qPrintable(reloadedRes.error()));
-    const drift::Project &reloaded = *reloadedRes;
+    const drift::Project &reloaded = reloadedRes->project;
     QCOMPARE(reloaded.assets().size(), 1);
     QCOMPARE(reloaded.tracks().at(0).clips.size(), 1);
     QCOMPARE(reloaded.tracks().at(0).clips.at(0).timelineStart, drift::TimeUs(0));

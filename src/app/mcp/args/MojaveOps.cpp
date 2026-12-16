@@ -3,6 +3,13 @@
 #include "app/mcp/tools/McpDispatcher.h"
 
 template <>
+struct glz::meta<drift::mcp::KeyframeCutMode>
+{
+    using enum drift::mcp::KeyframeCutMode;
+    static constexpr auto value = glz::enumerate(previous, next, strict);
+};
+
+template <>
 struct glz::meta<drift::mcp::ImportChaptersMode>
 {
     using enum drift::mcp::ImportChaptersMode;
@@ -49,13 +56,7 @@ template <>
 struct glz::meta<drift::mcp::QueueBatchExportArgs>
 {
     using T = drift::mcp::QueueBatchExportArgs;
-    static constexpr auto value = glz::object(
-        "source", &T::source,
-        "output_dir", &T::output_dir,
-        "template", &T::template_,
-        "ids", &T::ids,
-        "settings", &T::settings,
-        "run", &T::run);
+    static constexpr auto modify = glz::object("template", &T::template_);
 };
 
 template <>

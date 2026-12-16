@@ -308,16 +308,6 @@ QString mediaSrcUrl(const QString &path)
     return QUrl::fromLocalFile(path).toString();
 }
 
-QString csvEscape(const QString &value)
-{
-    if (!value.contains(QLatin1Char(',')) && !value.contains(QLatin1Char('"'))
-        && !value.contains(QLatin1Char('\n')) && !value.contains(QLatin1Char('\r')))
-        return value;
-    QString escaped = value;
-    escaped.replace(QLatin1Char('"'), QStringLiteral("\"\""));
-    return QLatin1Char('"') + escaped + QLatin1Char('"');
-}
-
 } // namespace
 
 QList<ChapterSpan> chapterSpans(const Project &project, TimeUs rangeStartUs, TimeUs rangeEndUs)

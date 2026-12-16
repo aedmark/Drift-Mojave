@@ -185,20 +185,17 @@ void migrateClipFadeLayers(Clip &clip, int version)
     edge(clip.animOut, clip.fadeOutUs, clip.fadeOutCurve, clip.fadeOutShape);
 }
 
-void normalizeClipAfterRead(Clip &clip)
+QJsonObject transitionToJson(const Transition &t)
 {
-    // Only meaningful with a 3D pose, so a file that somehow carries it without one is read as
-    // off rather than trusted: the compositor enforces the same rule.
-    clip.depthOcclude = clip.layer3d && clip.depthOcclude;
-    clip.pitchSemitones = qBound(-24.0, clip.pitchSemitones, 24.0);
-    clip.normalizeGain = qBound(0.01, clip.normalizeGain, 16.0);
-    if (!clip.preservePitch)
-        clip.lockPitchToStretch = true;
-    else if (clip.lockPitchToStretch)
-        clip.preservePitch = false;
-    if (clip.activeTakeIndex < 0 || clip.activeTakeIndex >= clip.takes.size())
-        clip.activeTakeIndex = 0;
+    return toObject(t);
 }
+
+QJsonObject assetToJson(const MediaAsset &asset)
+{
+    return toObject(AssetEntry{asset, {}});
+}
+
+} // namespace
 
 void migrateClipV1Json(json::Generic &clip, const QList<QString> &assetOrder)
 {
@@ -434,19 +431,20 @@ void migrateTransitionJson(json::Generic &transition)
         put(transition, "easingShape", emptyArray());
 }
 
-namespace {
-
-QJsonObject transitionToJson(const Transition &t)
+void normalizeClipAfterRead(Clip &clip)
 {
-    return toObject(t);
+    // Only meaningful with a 3D pose, so a file that somehow carries it without one is read as
+    // off rather than trusted: the compositor enforces the same rule.
+    clip.depthOcclude = clip.layer3d && clip.depthOcclude;
+    clip.pitchSemitones = qBound(-24.0, clip.pitchSemitones, 24.0);
+    clip.normalizeGain = qBound(0.01, clip.normalizeGain, 16.0);
+    if (!clip.preservePitch)
+        clip.lockPitchToStretch = true;
+    else if (clip.lockPitchToStretch)
+        clip.preservePitch = false;
+    if (clip.activeTakeIndex < 0 || clip.activeTakeIndex >= clip.takes.size())
+        clip.activeTakeIndex = 0;
 }
-
-QJsonObject assetToJson(const MediaAsset &asset)
-{
-    return toObject(AssetEntry{asset, {}});
-}
-
-} // namespace
 
 QJsonObject clipJson(const Clip &clip)
 {
@@ -726,138 +724,6 @@ void detachClip(Clip &clip)
     clip.audioEffects.detach();
     for (Effect &effect : clip.audioEffects)
         detachEffect(effect);
-}
-
-QJsonArray audioSendsToJson(const QList<AudioSend> &sends)
-{
-    QJsonArray array;
-    for (const AudioSend &send : sends) {
-        if (send.busId.isEmpty())
-            continue;
-        array.append(QJsonObject{
-            {QStringLiteral("busId"), send.busId},
-            {QStringLiteral("level"), send.level},
-            {QStringLiteral("preFader"), send.preFader},
-            {QStringLiteral("enabled"), send.enabled},
-        });
-    }
-    return array;
-}
-
-QList<AudioSend> audioSendsFromJson(const QJsonArray &array)
-{
-    QList<AudioSend> sends;
-    for (const QJsonValue &val : array) {
-        const QJsonObject obj = val.toObject();
-        AudioSend send;
-        send.busId = obj.value(QStringLiteral("busId")).toString();
-        if (send.busId.isEmpty())
-            continue;
-        send.level = qBound(0.0, obj.value(QStringLiteral("level")).toDouble(0.0), 2.0);
-        send.preFader = obj.value(QStringLiteral("preFader")).toBool(false);
-        send.enabled = obj.value(QStringLiteral("enabled")).toBool(true);
-        sends.append(send);
-    }
-    return sends;
-}
-
-QJsonArray audioBusesToJson(const QList<AudioBus> &buses)
-{
-    QJsonArray array;
-    for (const AudioBus &bus : buses) {
-        QJsonObject obj{
-            {QStringLiteral("id"), bus.id},
-            {QStringLiteral("name"), bus.name},
-            {QStringLiteral("volume"), bus.volume},
-            {QStringLiteral("pan"), bus.pan},
-            {QStringLiteral("muted"), bus.muted},
-            {QStringLiteral("solo"), bus.solo},
-        };
-        if (!bus.outputBusId.isEmpty())
-            obj.insert(QStringLiteral("outputBusId"), bus.outputBusId);
-        if (!bus.audioEffects.isEmpty())
-            obj.insert(QStringLiteral("audioEffects"), effectsToJson(bus.audioEffects));
-        array.append(obj);
-    }
-    return array;
-}
-
-QList<AudioBus> audioBusesFromJson(const QJsonArray &array)
-{
-    QList<AudioBus> buses;
-    for (const QJsonValue &val : array) {
-        const QJsonObject obj = val.toObject();
-        AudioBus bus;
-        bus.id = obj.value(QStringLiteral("id")).toString();
-        if (bus.id.isEmpty())
-            continue;
-        bus.name = obj.value(QStringLiteral("name")).toString();
-        bus.volume = qBound(0.0, obj.value(QStringLiteral("volume")).toDouble(1.0), 2.0);
-        bus.pan = qBound(-1.0, obj.value(QStringLiteral("pan")).toDouble(0.0), 1.0);
-        bus.muted = obj.value(QStringLiteral("muted")).toBool(false);
-        bus.solo = obj.value(QStringLiteral("solo")).toBool(false);
-        bus.outputBusId = obj.value(QStringLiteral("outputBusId")).toString();
-        bus.audioEffects = effectsFromJson(obj.value(QStringLiteral("audioEffects")).toArray());
-        buses.append(bus);
-    }
-    return buses;
-}
-
-QJsonObject trackMotionToJson(const TrackMotion &motion)
-{
-    QJsonObject obj{
-        {QStringLiteral("enabled"), motion.enabled},
-        {QStringLiteral("posX"), motion.posX},
-        {QStringLiteral("posY"), motion.posY},
-        {QStringLiteral("scaleX"), motion.scaleX},
-        {QStringLiteral("scaleY"), motion.scaleY},
-        {QStringLiteral("rotationDeg"), motion.rotationDeg},
-        {QStringLiteral("rotationXDeg"), motion.rotationXDeg},
-        {QStringLiteral("rotationYDeg"), motion.rotationYDeg},
-        {QStringLiteral("zOffset"), motion.zOffset},
-        {QStringLiteral("opacity"), motion.opacity},
-    };
-    if (!motion.posXTrack.isEmpty())
-        obj.insert(QStringLiteral("posXTrack"), keyframesToJson(motion.posXTrack));
-    if (!motion.posYTrack.isEmpty())
-        obj.insert(QStringLiteral("posYTrack"), keyframesToJson(motion.posYTrack));
-    if (!motion.scaleXTrack.isEmpty())
-        obj.insert(QStringLiteral("scaleXTrack"), keyframesToJson(motion.scaleXTrack));
-    if (!motion.scaleYTrack.isEmpty())
-        obj.insert(QStringLiteral("scaleYTrack"), keyframesToJson(motion.scaleYTrack));
-    if (!motion.rotationTrack.isEmpty())
-        obj.insert(QStringLiteral("rotationTrack"), keyframesToJson(motion.rotationTrack));
-    if (!motion.opacityTrack.isEmpty())
-        obj.insert(QStringLiteral("opacityTrack"), keyframesToJson(motion.opacityTrack));
-    return obj;
-}
-
-TrackMotion trackMotionFromJson(const QJsonObject &obj)
-{
-    TrackMotion motion;
-    motion.enabled = obj.value(QStringLiteral("enabled")).toBool(false);
-    motion.posX = obj.value(QStringLiteral("posX")).toDouble(0.0);
-    motion.posY = obj.value(QStringLiteral("posY")).toDouble(0.0);
-    motion.scaleX = obj.value(QStringLiteral("scaleX")).toDouble(1.0);
-    motion.scaleY = obj.value(QStringLiteral("scaleY")).toDouble(1.0);
-    motion.rotationDeg = obj.value(QStringLiteral("rotationDeg")).toDouble(0.0);
-    motion.rotationXDeg = obj.value(QStringLiteral("rotationXDeg")).toDouble(0.0);
-    motion.rotationYDeg = obj.value(QStringLiteral("rotationYDeg")).toDouble(0.0);
-    motion.zOffset = obj.value(QStringLiteral("zOffset")).toDouble(0.0);
-    motion.opacity = qBound(0.0, obj.value(QStringLiteral("opacity")).toDouble(1.0), 1.0);
-    if (obj.contains(QStringLiteral("posXTrack")))
-        motion.posXTrack = keyframesFromJson(obj.value(QStringLiteral("posXTrack")).toObject());
-    if (obj.contains(QStringLiteral("posYTrack")))
-        motion.posYTrack = keyframesFromJson(obj.value(QStringLiteral("posYTrack")).toObject());
-    if (obj.contains(QStringLiteral("scaleXTrack")))
-        motion.scaleXTrack = keyframesFromJson(obj.value(QStringLiteral("scaleXTrack")).toObject());
-    if (obj.contains(QStringLiteral("scaleYTrack")))
-        motion.scaleYTrack = keyframesFromJson(obj.value(QStringLiteral("scaleYTrack")).toObject());
-    if (obj.contains(QStringLiteral("rotationTrack")))
-        motion.rotationTrack = keyframesFromJson(obj.value(QStringLiteral("rotationTrack")).toObject());
-    if (obj.contains(QStringLiteral("opacityTrack")))
-        motion.opacityTrack = keyframesFromJson(obj.value(QStringLiteral("opacityTrack")).toObject());
-    return motion;
 }
 
 void detachTrack(Track &track)
@@ -1687,6 +1553,7 @@ ProjectDoc Project::toDoc(bool includeTranscripts) const
     doc.id = m_id;
     doc.author = m_author;
     doc.description = m_description;
+    doc.notes = m_description;
     doc.teleprompterScript = m_teleprompterScript;
     doc.createdAt = m_createdAt;
     doc.modifiedAt = m_modifiedAt;

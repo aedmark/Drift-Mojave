@@ -3401,10 +3401,10 @@ bool AppController::commitStretchClip(int trackIndex, int clipIndex, int side, d
     return true;
 }
 
-AppController::SlipComputation AppController::computeSlipClip(int trackIndex, int clipIndex,
-                                                             double deltaSeconds) const
+AppController::SlipEditComputation AppController::computeSlipEdit(int trackIndex, int clipIndex,
+                                                                 double deltaSeconds) const
 {
-    SlipComputation out;
+    SlipEditComputation out;
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return out;
     const drift::Track &track = m_project.tracks().at(trackIndex);
@@ -3468,7 +3468,7 @@ AppController::SlipComputation AppController::computeSlipClip(int trackIndex, in
 
 QVariantMap AppController::previewSlipEdit(int trackIndex, int clipIndex, double deltaSeconds)
 {
-    const SlipComputation c = computeSlipClip(trackIndex, clipIndex, deltaSeconds);
+    const SlipEditComputation c = computeSlipEdit(trackIndex, clipIndex, deltaSeconds);
     if (!c.ok) {
         endSlipPreview();
         return {{QStringLiteral("ok"), false}};
@@ -3495,7 +3495,7 @@ bool AppController::commitSlipEdit(int trackIndex, int clipIndex, double deltaSe
     if (clipIndex < 0 || clipIndex >= track.clips.size())
         return false;
 
-    const SlipComputation c = computeSlipClip(trackIndex, clipIndex, deltaSeconds);
+    const SlipEditComputation c = computeSlipEdit(trackIndex, clipIndex, deltaSeconds);
     if (!c.ok || !c.changed) {
         if (m_previewDragActive)
             cancelPreviewDrag();
@@ -3613,7 +3613,7 @@ constexpr double kSlipTileScale = 0.35;
 
 } // namespace
 
-void AppController::updateSlipPreview(int trackIndex, int clipIndex, const SlipComputation &c)
+void AppController::updateSlipPreview(int trackIndex, int clipIndex, const SlipEditComputation &c)
 {
     if (!c.ok || trackIndex < 0 || trackIndex >= m_project.tracks().size()) {
         endSlipPreview();
@@ -6255,7 +6255,6 @@ bool AppController::applyMoveClipToTrack(const drift::Project &before, int track
     m_selectedTransitionLeftClip = -1;
 
     return true;
-<<<<<<< HEAD
 }
 
 // --- Trimmer Subclip Insert / Overwrite (Tier 3B) ----------------------------
@@ -6895,71 +6894,6 @@ void AppController::addMarkersAtBeats(const QString &unit)
         setLastMessage(tr("Added %n marker(s)", nullptr, added));
     else
         setLastMessage(tr("No new markers to add"), QStringLiteral("warning"));
-}
-
-int AppController::importClipChapters(int trackIndex, int clipIndex)
-{
-    if (!isValidClipIndex(trackIndex, clipIndex))
-        return 0;
-
-    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
-    if ((clip.type != drift::ClipType::Video && clip.type != drift::ClipType::Audio)
-        || clip.path.isEmpty()) {
-        setLastMessage(tr("Clip has no media file"), QStringLiteral("warning"));
-        return 0;
-    }
-
-    const MediaInfo info = MediaProbe::probe(clip.path);
-    if (!info.ok) {
-        const QString displayName = QFileInfo(clip.path).fileName();
-        setLastMessage(tr("Could not read chapters from %1")
-                           .arg(displayName.isEmpty() ? clip.path : displayName),
-                       QStringLiteral("warning"));
-        return 0;
-    }
-
-    if (info.chapters.isEmpty()) {
-        setLastMessage(tr("No embedded chapters found in this clip"), QStringLiteral("warning"));
-        return 0;
-    }
-
-    const drift::Project before = m_project;
-    QList<drift::Bookmark> marks = m_project.bookmarks();
-    const bool hasSrcOut = clip.srcOut > clip.srcIn;
-    int added = 0;
-
-    for (int i = 0; i < info.chapters.size(); ++i) {
-        const ChapterInfo &ch = info.chapters.at(i);
-        if (ch.startUs < clip.srcIn || (hasSrcOut && ch.startUs >= clip.srcOut))
-            continue;
-
-        const double timelineSec =
-            SceneDetectController::sourceToTimeline(clip, drift::usToSeconds(ch.startUs));
-        const drift::TimeUs at = qMax<drift::TimeUs>(0, drift::secondsToUs(timelineSec));
-        const bool crowded = std::any_of(marks.cbegin(), marks.cend(),
-                                         [at](const drift::Bookmark &b) {
-                                             return qAbs(b.timeUs - at) < drift::kSnapThresholdUs;
-                                         });
-        if (crowded)
-            continue;
-
-        const QString title = ch.title.trimmed();
-        marks.append(drift::Bookmark{at, title.isEmpty() ? tr("Chapter %1").arg(i + 1) : title, {}});
-        ++added;
-    }
-
-    if (added == 0) {
-        setLastMessage(tr("No new chapter markers to add"), QStringLiteral("warning"));
-        return 0;
-    }
-
-    std::sort(marks.begin(), marks.end(),
-              [](const drift::Bookmark &a, const drift::Bookmark &b) { return a.timeUs < b.timeUs; });
-    m_project.bookmarks() = marks;
-    pushProjectEdit(before, tr("Import chapters"));
-    finishEdit(tr("Import chapters"));
-    setLastMessage(tr("Imported %n chapter(s)", nullptr, added));
-    return added;
 }
 
 QStringList AppController::clipIdsForAction(int trackIndex, int clipIndex) const

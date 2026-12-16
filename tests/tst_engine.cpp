@@ -22006,7 +22006,6 @@ void EngineTest::compositorServesBakedFramesAndReportsTheBake()
     QCOMPARE(tex.bakeId, bakeId);
 }
 
-<<<<<<< HEAD
 void EngineTest::audioMixerBusToBusRoutingAndCycleGuard()
 {
     QTemporaryDir dir;

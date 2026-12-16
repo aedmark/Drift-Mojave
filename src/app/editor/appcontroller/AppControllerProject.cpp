@@ -224,6 +224,7 @@ Expected<AppController::ParsedProject> AppController::parseProjectJson(const QBy
         if (const auto &doc = loaded->session) {
             session.snapEnabled = doc->snapEnabled;
             session.rippleEnabled = doc->rippleEnabled;
+            session.rippleMode = doc->rippleMode;
             session.allowClipOverlap = doc->allowClipOverlap;
             session.mediaViewMode = doc->mediaViewMode;
             session.loopWorkArea = doc->loopWorkArea;
@@ -323,7 +324,7 @@ void AppController::applyParsedProject(ParsedProject parsed)
     m_rippleEnabled = session ? session->rippleEnabled : false;
     m_rippleMode = (session && session->rippleMode)
                        ? drift::rippleModeFromString(*session->rippleMode)
-                       : drift::RippleMode::None;
+                       : drift::RippleMode::AffectedTracks;
     m_allowClipOverlap = session ? session->allowClipOverlap : false;
 
     if (session && session->mediaViewMode)
@@ -4004,10 +4005,10 @@ QString AppController::importNestedProject(const QUrl &url, double atSeconds)
         QDir().mkpath(extractDir);
         if (const auto extracted = drift::bundle::extract(path, extractDir, {}, &pathRemap); !extracted)
             err = extracted.error();
-        if (const auto parsed = drift::Project::fromJson(bundle->document); !parsed)
+        if (const auto parsed = drift::readProjectFile(bundle->document); !parsed)
             err = parsed.error();
         else
-            loaded = *parsed;
+            loaded = parsed->project;
     } else {
         err.clear();
         QFile f(path);

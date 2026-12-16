@@ -613,6 +613,7 @@ public:
     struct ParsedSession {
         bool snapEnabled = true;
         bool rippleEnabled = false;
+        std::optional<QString> rippleMode;
         bool allowClipOverlap = false;
         std::optional<QString> mediaViewMode;
         std::optional<bool> loopWorkArea;
@@ -1322,9 +1323,6 @@ public:
     Q_INVOKABLE void splitSelectionOnBeats(int trackIndex, int clipIndex, const QString &unit);
     Q_INVOKABLE void snapSelectionToBeats(int trackIndex, int clipIndex, const QString &unit);
     Q_INVOKABLE void addMarkersAtBeats(const QString &unit);
-    // Imports embedded container chapters from a video/audio clip as timeline bookmarks in one undo
-    // step. Returns the number of bookmarks added, or 0 on error / when none were added.
-    Q_INVOKABLE int importClipChapters(int trackIndex, int clipIndex);
     // Beat tracking on one clip's own audio, ignoring the rest of the mix. A failure comes back as
     // {error, message} in `failure`; the analysis is empty then. Blocks in a nested event loop.
     AudioBeatAnalysis analyzeClipBeats(const QString &clipId, QVariantMap *failure);
@@ -3014,7 +3012,7 @@ protected:
     StretchComputation computeStretchClip(int trackIndex, int clipIndex, int side,
                                           double targetSeconds, bool snap = true) const;
 
-    struct SlipComputation {
+    struct SlipEditComputation {
         bool ok = false;
         bool changed = false;
         drift::TimeUs newSrcIn = 0;
@@ -3022,8 +3020,8 @@ protected:
         drift::TimeUs newLoopOffsetUs = 0;
         drift::TimeUs sourceDeltaUs = 0;
     };
-    SlipComputation computeSlipClip(int trackIndex, int clipIndex, double deltaSeconds) const;
-    void updateSlipPreview(int trackIndex, int clipIndex, const SlipComputation &c);
+    SlipEditComputation computeSlipEdit(int trackIndex, int clipIndex, double deltaSeconds) const;
+    void updateSlipPreview(int trackIndex, int clipIndex, const SlipEditComputation &c);
 
     struct RollPartnerPair {
         int trackIndex = -1;

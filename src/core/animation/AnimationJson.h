@@ -247,7 +247,8 @@ struct glz::meta<drift::FadeCurve>
 {
     using enum drift::FadeCurve;
     static constexpr auto value =
-        glz::enumerate("linear", Linear, "smooth", Smooth, "equalPower", EqualPower, "custom", Custom, "bezier", Bezier);
+        glz::enumerate("linear", Linear, "smooth", Smooth, "equalPower", EqualPower, "fast", Fast, "slow", Slow,
+                       "sharp", Sharp, "custom", Custom, "bezier", Bezier);
 };
 
 template <>

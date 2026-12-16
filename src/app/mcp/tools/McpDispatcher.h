@@ -108,6 +108,7 @@ private:
     friend void addVoiceOps(QList<RegisteredOp> &ops);
     friend void addProceduralOps(QList<RegisteredOp> &ops);
     friend void addGeneratorsOps(QList<RegisteredOp> &ops);
+    friend void addMojaveOps(QList<RegisteredOp> &ops);
     friend const QList<RegisteredOp> &homepageOps();
     struct ClipRef {
         int track = -1;

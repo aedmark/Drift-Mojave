@@ -497,14 +497,6 @@ PanelFrame {
         dropCreatesNewTrack = true
     }
 
-    property string moveDropKind: ""
-
-    function showNewTrackLanding(insertIndex, desiredStart, duration, excludeClipId) {
-        showLandingPreview(-1, desiredStart, duration, excludeClipId)
-        dropNewTrackIndex = insertIndex
-        dropCreatesNewTrack = true
-    }
-
     // Drops only the landing outline. dropCreatesNewTrack belongs to the
     // panel-level drop area: a track row leaving the drag must not clear it,
     // since reaching the new-track slop always fires a leave on row 0.

@@ -1339,11 +1339,12 @@ bool AppController::projectHasNoClips(const drift::Project &project) const
     return true;
 }
 
-int AppController::appendAssetChaptersToProject(drift::Project &project, const drift::Clip &clip,
-                                                bool asRegions) const
+namespace {
+
+int appendChapterListToProject(drift::Project &project, const drift::Clip &clip,
+                               const QList<drift::MediaChapter> &chapters, bool asRegions)
 {
-    const drift::MediaAsset *asset = project.asset(clip.assetId);
-    if (!asset || asset->chapters.isEmpty() || clip.timelineDuration <= 0)
+    if (chapters.isEmpty() || clip.timelineDuration <= 0)
         return 0;
 
     const drift::TimeUs clipEndUs = clip.timelineEnd();
@@ -1360,13 +1361,13 @@ int AppController::appendAssetChaptersToProject(drift::Project &project, const d
     int added = 0;
     if (asRegions) {
         QList<drift::Region> &regions = project.regions();
-        for (int i = 0; i < asset->chapters.size(); ++i) {
-            const drift::MediaChapter &ch = asset->chapters.at(i);
+        for (int i = 0; i < chapters.size(); ++i) {
+            const drift::MediaChapter &ch = chapters.at(i);
             const drift::TimeUs chEndSrc =
                 (ch.endUs > ch.startUs)
                     ? ch.endUs
-                    : ((i + 1 < asset->chapters.size() && asset->chapters.at(i + 1).startUs > ch.startUs)
-                           ? asset->chapters.at(i + 1).startUs
+                    : ((i + 1 < chapters.size() && chapters.at(i + 1).startUs > ch.startUs)
+                           ? chapters.at(i + 1).startUs
                            : clipSrcSpanEnd);
             if (chEndSrc <= clip.srcIn || ch.startUs >= clipSrcSpanEnd)
                 continue;
@@ -1383,7 +1384,7 @@ int AppController::appendAssetChaptersToProject(drift::Project &project, const d
             r.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
             r.startUs = tlStart;
             r.endUs = tlEnd;
-            r.label = ch.title.trimmed().isEmpty() ? tr("Chapter %1").arg(i + 1) : ch.title.trimmed();
+            r.label = ch.title.trimmed().isEmpty() ? AppController::tr("Chapter %1").arg(i + 1) : ch.title.trimmed();
             regions.append(r);
             ++added;
         }
@@ -1395,8 +1396,8 @@ int AppController::appendAssetChaptersToProject(drift::Project &project, const d
     }
 
     QList<drift::Bookmark> &marks = project.bookmarks();
-    for (int i = 0; i < asset->chapters.size(); ++i) {
-        const drift::MediaChapter &ch = asset->chapters.at(i);
+    for (int i = 0; i < chapters.size(); ++i) {
+        const drift::MediaChapter &ch = chapters.at(i);
         if (ch.startUs < clip.srcIn - 1000 || ch.startUs >= clipSrcSpanEnd - 1000)
             continue;
         const drift::TimeUs tlTime = mapSrcToTimelineUs(ch.startUs);
@@ -1409,7 +1410,7 @@ int AppController::appendAssetChaptersToProject(drift::Project &project, const d
             continue;
         drift::Bookmark bm;
         bm.timeUs = tlTime;
-        bm.label = ch.title.trimmed().isEmpty() ? tr("Chapter %1").arg(i + 1) : ch.title.trimmed();
+        bm.label = ch.title.trimmed().isEmpty() ? AppController::tr("Chapter %1").arg(i + 1) : ch.title.trimmed();
         marks.append(bm);
         ++added;
     }
@@ -1418,6 +1419,17 @@ int AppController::appendAssetChaptersToProject(drift::Project &project, const d
                          return a.timeUs < b.timeUs;
                      });
     return added;
+}
+
+} // namespace
+
+int AppController::appendAssetChaptersToProject(drift::Project &project, const drift::Clip &clip,
+                                                bool asRegions) const
+{
+    const drift::MediaAsset *asset = project.asset(clip.assetId);
+    if (!asset || asset->chapters.isEmpty())
+        return 0;
+    return appendChapterListToProject(project, clip, asset->chapters, asRegions);
 }
 
 void AppController::maybeAutoImportChaptersOnEmptyTimeline(const drift::Project &before,
@@ -1447,13 +1459,33 @@ int AppController::importClipChapters(int trackIndex, int clipIndex, bool asRegi
         return 0;
     const drift::Clip clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
     const drift::MediaAsset *asset = m_project.asset(clip.assetId);
-    if (!asset || asset->chapters.isEmpty()) {
-        setLastMessage(tr("Clip contains no embedded chapters"), QStringLiteral("info"));
+    QList<drift::MediaChapter> chapters = asset ? asset->chapters : QList<drift::MediaChapter>{};
+    if (chapters.isEmpty() && (clip.type == drift::ClipType::Video || clip.type == drift::ClipType::Audio)
+        && !clip.path.isEmpty()) {
+        const MediaInfo info = MediaProbe::probe(clip.path);
+        if (!info.ok) {
+            const QString displayName = QFileInfo(clip.path).fileName();
+            setLastMessage(tr("Could not read chapters from %1")
+                               .arg(displayName.isEmpty() ? clip.path : displayName),
+                           QStringLiteral("warning"));
+            return 0;
+        }
+        chapters.reserve(info.chapters.size());
+        for (const ChapterInfo &ch : info.chapters) {
+            drift::MediaChapter mc;
+            mc.title = ch.title;
+            mc.startUs = ch.startUs;
+            mc.endUs = ch.endUs;
+            chapters.append(mc);
+        }
+    }
+    if (chapters.isEmpty()) {
+        setLastMessage(tr("No embedded chapters found in this clip"), QStringLiteral("info"));
         return 0;
     }
 
     const drift::Project before = m_project;
-    const int added = appendAssetChaptersToProject(m_project, clip, asRegions);
+    const int added = appendChapterListToProject(m_project, clip, chapters, asRegions);
     if (added <= 0) {
         setLastMessage(tr("All embedded chapters already exist on the timeline"), QStringLiteral("info"));
         return 0;
