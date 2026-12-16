@@ -3276,7 +3276,7 @@ void AppController::resetShortcuts()
     m_keymap->resetAll();
 }
 
-QVariantList AppController::keymapPresets() const
+QList<drift::KeymapPreset> AppController::keymapPresets() const
 {
     return m_keymap->presets();
 }

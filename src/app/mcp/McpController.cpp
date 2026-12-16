@@ -1152,7 +1152,7 @@ void McpController::rememberExportSettings(const drift::ExportOptions &settings)
 {
     QSettings store;
     store.beginGroup(QStringLiteral("export-agent"));
-    const QVariantMap map = mcp::gadgetToVariant(settings).toMap();
+    const QVariantMap map = drift::mcp::gadgetToVariant(settings).toMap();
     for (auto it = map.begin(); it != map.end(); ++it)
         store.setValue(it.key(), it.value());
     store.endGroup();
@@ -1168,7 +1168,7 @@ drift::ExportOptions McpController::lastExportSettings() const
     store.endGroup();
     // Keys the agent never stored keep the dialog's defaults.
     drift::ExportOptions out = m_app->exportDefaultSettings();
-    mcp::gadgetPatchFromJson(&drift::ExportOptions::staticMetaObject, &out, QJsonObject::fromVariantMap(map));
+    drift::mcp::gadgetPatchFromJson(&drift::ExportOptions::staticMetaObject, &out, QJsonObject::fromVariantMap(map));
     return out;
 }
 
@@ -2830,8 +2830,8 @@ QJsonObject McpController::adjustScene(const QJsonObject &args)
         return err("bad_args", QStringLiteral("Scene index or boundary adjustment invalid"));
 
     QJsonArray updated;
-    for (const QVariant &v : scenes->list())
-        updated.append(QJsonObject::fromVariantMap(v.toMap()));
+    for (const drift::SceneRow &row : scenes->list())
+        updated.append(QJsonObject::fromVariantMap(drift::mcp::gadgetToVariant(row).toMap()));
     return ok({
         {QStringLiteral("scene_count"), int(scenes->list().size())},
         {QStringLiteral("selected_count"), scenes->selectedSceneCount()},
@@ -2848,7 +2848,7 @@ QJsonObject McpController::queueBatchExport(const QJsonObject &args)
         return err("bad_args", QStringLiteral("output_dir is required"));
     const QString tmpl = args.value(QStringLiteral("template")).toString(QStringLiteral("{Project}_{Region}_{Index}.{ext}"));
 
-    QVariantMap settings = m_app->exportDefaultSettings();
+    QVariantMap settings = drift::mcp::gadgetToVariant(m_app->exportDefaultSettings()).toMap();
     const QJsonObject rawSettings = args.value(QStringLiteral("settings")).toObject();
     auto mapBool = [&](const char *snake, const char *camel) {
         if (rawSettings.contains(QLatin1String(snake)))
@@ -2913,7 +2913,7 @@ QJsonObject McpController::renderQueueStatus() const
 QJsonObject McpController::smartRenderPlan(const QJsonObject &args) const
 {
     using namespace drift::mcp;
-    QVariantMap settings = m_app->lastExportSettings();
+    QVariantMap settings = drift::mcp::gadgetToVariant(m_app->lastExportSettings()).toMap();
     settings.insert(QStringLiteral("streamCopy"), false);
     settings.insert(QStringLiteral("audioOnly"), false);
     settings.insert(QStringLiteral("gifExport"), false);

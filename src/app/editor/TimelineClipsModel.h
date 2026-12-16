@@ -36,6 +36,7 @@ struct TransitionRegion
     Q_PROPERTY(QString transitionId MEMBER transitionId FINAL)
     Q_PROPERTY(QString label MEMBER label FINAL)
     Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString easingCurve MEMBER easingCurve FINAL)
 public:
     int leftClip = -1;
     int rightClip = -1;
@@ -52,6 +53,7 @@ public:
     QString transitionId;
     QString label;
     QString kind;
+    QString easingCurve;
     bool operator==(const TransitionRegion &) const = default;
 };
 

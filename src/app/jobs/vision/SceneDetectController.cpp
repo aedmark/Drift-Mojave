@@ -282,16 +282,14 @@ void SceneDetectController::detect(int trackIndex, int clipIndex, bool withObjec
 }
 
 namespace {
-QList<drift::TimeUs> sceneTimelinePositions(const drift::Clip &clip, const QVariantList &scenes)
+QList<drift::TimeUs> sceneTimelinePositions(const drift::Clip &clip, const QList<drift::SceneRow> &scenes)
 {
     QList<drift::TimeUs> positions;
     const drift::TimeUs span = clip.sourceSpanUs();
     if (span <= 0 || clip.timelineDuration <= 0)
         return positions;
-    for (const QVariant &entry : scenes) {
-        const QVariantMap scene = entry.toMap();
-        const drift::TimeUs sourceUs =
-            drift::secondsToUs(scene.value(QStringLiteral("sourceStart")).toDouble());
+    for (const drift::SceneRow &scene : scenes) {
+        const drift::TimeUs sourceUs = drift::secondsToUs(scene.sourceStart);
         const double through = double(sourceUs - clip.srcIn) / double(span);
         if (through < -0.001 || through > 1.001)
             continue;

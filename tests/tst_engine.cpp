@@ -8281,7 +8281,7 @@ void EngineTest::diagnosticsReportTextIsPinned()
         "| --- | --- | --- | --- | --- |\n"
         "| H264 | Supported | Supported | libx264 | h264_nvenc, h264_vaapi |\n"
         "| VP8 | Not supported | Not supported |  |  |\n");
-    const QString debugHead = QStringLiteral("CutWire Drift debug report\n\n"
+    const QString debugHead = QStringLiteral("Drift Mojave debug report\n\n"
                                              "## System\n"
                                              "- OS: Test Linux\n"
                                              "- CPU: Test CPU\n");

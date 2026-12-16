@@ -94,6 +94,7 @@ class AddonManager;
 class JobRegistry;
 
 namespace drift {
+struct AssetView;
 struct MediaEditSpec;
 struct EffectStackPreset;
 struct TextAnimationPreset;
@@ -2524,7 +2525,7 @@ public:
     Q_INVOKABLE QString setShortcut(const QString &actionId, const QString &keys);
     // Drops every override and returns to the current preset.
     Q_INVOKABLE void resetShortcuts();
-    Q_INVOKABLE QVariantList keymapPresets() const;
+    Q_INVOKABLE QList<drift::KeymapPreset> keymapPresets() const;
     QString activeKeymapPreset() const;
     Q_INVOKABLE bool applyKeymapPreset(const QString &presetId);
     // Canonical chord string for a key event (Ctrl+Shift+Left, …); see Keymap::chordFromKey.

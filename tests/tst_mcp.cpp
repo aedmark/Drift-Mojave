@@ -6140,8 +6140,8 @@ void McpTest::newProjectWithCanvas()
     state.addTextClip(QStringLiteral("Keep"), 0.0);
     auto clipCount = [](AppController &s) {
         int n = 0;
-        for (const QVariant &t : s.tracks())
-            n += t.toMap().value(QStringLiteral("clips")).toList().size();
+        for (const TrackView &t : s.tracks())
+            n += t.clips.size();
         return n;
     };
 
@@ -6210,8 +6210,8 @@ void McpTest::captureDoesNotInsertClip()
     state.addTextClip(QStringLiteral("Hello"), 0.0);
     auto clipCount = [](AppController &s) {
         int n = 0;
-        for (const QVariant &t : s.tracks())
-            n += t.toMap().value(QStringLiteral("clips")).toList().size();
+        for (const TrackView &t : s.tracks())
+            n += t.clips.size();
         return n;
     };
     const int before = clipCount(state);
@@ -8892,8 +8892,8 @@ QString lottieFixture()
 int totalClips(AppController &s)
 {
     int n = 0;
-    for (const QVariant &t : s.tracks())
-        n += t.toMap().value(QStringLiteral("clips")).toList().size();
+    for (const TrackView &t : s.tracks())
+        n += t.clips.size();
     return n;
 }
 

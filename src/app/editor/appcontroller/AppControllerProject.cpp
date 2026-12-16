@@ -10,6 +10,7 @@
 #include "app/jobs/vision/StabilizeController.h"
 #include "app/editor/sessions/SpeedCurveController.h"
 #include "app/editor/ProjectFileController.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/McpController.h"
 #include "app/mcp/protocol/McpJson.h"
 #include "ui/preview/PreviewController.h"
@@ -2810,7 +2811,7 @@ QVariantList AppController::filterMediaAssets(const QString &filterMode) const
         if (!match)
             continue;
 
-        QVariantMap row = m_assetLibrary->assetAt(i);
+        QVariantMap row = drift::mcp::gadgetToVariant(m_assetLibrary->assetAt(i)).toMap();
         row.insert(QStringLiteral("assetIndex"), i);
         row.insert(QStringLiteral("useCount"), uses);
         row.insert(QStringLiteral("isSubclip"), subclip);
@@ -2874,7 +2875,7 @@ int AppController::removeUnusedMedia()
         const int idx = m_assetLibrary->indexOfId(id);
         if (idx < 0)
             continue;
-        const QString removedPath = m_assetLibrary->assetAt(idx).value(QStringLiteral("path")).toString();
+        const QString removedPath = m_assetLibrary->assetAt(idx).path;
         if (m_assetLibrary->removeAssetAt(idx)) {
             ++removed;
             if (!removedPath.isEmpty())

@@ -11,6 +11,7 @@
 #include "app/jobs/audio/AudioAlignController.h"
 #include "app/jobs/vision/DepthController.h"
 #include "app/jobs/vision/FaceTrackingController.h"
+#include "app/mcp/GadgetJson.h"
 #include "app/mcp/McpController.h"
 #include "app/jobs/vision/RestoreController.h"
 #include "app/jobs/vision/SceneDetectController.h"
@@ -5185,7 +5186,7 @@ void EditorStateTest::sourceLabRangeCrudUndoRedo()
     QCOMPARE(lab->ranges().size(), 2);
     QCOMPARE(lab->ranges().at(0).id, early);
     // Clamped to the asset's length.
-    QCOMPARE(lab->ranges().at(0).out, 10.0);
+    QCOMPARE(drift::usToSeconds(lab->ranges().at(0).outUs), 10.0);
 
     QVERIFY(lab->updateRange(late, 0, 2));
     QCOMPARE(lab->ranges().at(0).id, late);
@@ -5221,10 +5222,10 @@ void EditorStateTest::sourceLabRangeCrudUndoRedo()
     };
     QVERIFY(lab->replaceRanges({span(6, 7), span(1, 2), span(3, 3)}));
     QCOMPARE(lab->ranges().size(), 2);
-    QCOMPARE(lab->ranges().at(0).in, 1.0);
+    QCOMPARE(drift::usToSeconds(lab->ranges().at(0).inUs), 1.0);
     state.undo();
     QCOMPARE(lab->ranges().size(), 2);
-    QCOMPARE(lab->ranges().at(0).in, 1.0);
+    QCOMPARE(drift::usToSeconds(lab->ranges().at(0).inUs), 1.0);
 }
 
 void EditorStateTest::sourceLabMakeSubclipsIsOneUndoStep()
@@ -7501,7 +7502,7 @@ void EditorStateTest::behindSubjectTargetsAChosenClip()
     // One undo step back to automatic.
     state.undo();
     target = state.effectClipTarget(0, 0, 0, QStringLiteral("target"));
-    QCOMPARE(target.value(QStringLiteral("id")).toString(), QStringLiteral("near"));
+    QCOMPARE(target.id, QStringLiteral("near"));
 }
 
 void EditorStateTest::effectRemovalRemapsGraphSelection()
@@ -8581,8 +8582,7 @@ void EditorStateTest::vegasFadeAndTransitionCurvesSupport()
     QVERIFY(clipsModel != nullptr);
     const auto regions = clipsModel->transitionRegions();
     QVERIFY(!regions.isEmpty());
-    QCOMPARE(regions.first().toMap().value(QStringLiteral("easingCurve")).toString(),
-             QStringLiteral("sharp"));
+    QCOMPARE(regions.first().easingCurve, QStringLiteral("sharp"));
 }
 
 void EditorStateTest::elasticTimeStretchCtrlDrag()
@@ -9141,10 +9141,9 @@ void EditorStateTest::projectNotesAndMetadataRoundTrip()
     QCOMPARE(state.project()->notes(), QStringLiteral("Vegas RIFF INFO notes test"));
     QCOMPARE(state.project()->description(), QStringLiteral("Vegas RIFF INFO notes test"));
 
-    // Check projectMetadata map
-    const QVariantMap meta = state.projectFile()->projectMetadata();
-    QCOMPARE(meta.value(QStringLiteral("notes")).toString(), QStringLiteral("Vegas RIFF INFO notes test"));
-    QCOMPARE(meta.value(QStringLiteral("description")).toString(), QStringLiteral("Vegas RIFF INFO notes test"));
+    // Check projectMetadata struct
+    const drift::ProjectMetadata meta = state.projectFile()->projectMetadata();
+    QCOMPARE(meta.description, QStringLiteral("Vegas RIFF INFO notes test"));
 
     // Set metadata with author and title
     state.projectFile()->setProjectMetadata(QStringLiteral("Episode 3"), QStringLiteral("Gordon K"),
@@ -18474,7 +18473,7 @@ void EditorStateTest::clipsModelInsertsAndRemovesWithoutReset()
     QCOMPARE(insertSpy.count(), 1);
     QCOMPARE(insertSpy.at(0).at(1).toInt(), 1);
     QCOMPARE(model->rowCount(), 3);
-    QCOMPARE(model->index(1, 0).data(TimelineClipsModel::IdRole).toString(), QStringLiteral("clip-mid"));
+    QCOMPARE(model->index(1, 0).data(TimelineClipsModel::ClipIdRole).toString(), QStringLiteral("clip-mid"));
 
     state.project()->tracks()[0].clips.removeAt(0);
     state.notifyTracksChanged();
@@ -18482,7 +18481,7 @@ void EditorStateTest::clipsModelInsertsAndRemovesWithoutReset()
     QCOMPARE(removeSpy.count(), 1);
     QCOMPARE(removeSpy.at(0).at(1).toInt(), 0);
     QCOMPARE(model->rowCount(), 2);
-    QCOMPARE(model->index(0, 0).data(TimelineClipsModel::IdRole).toString(), QStringLiteral("clip-mid"));
+    QCOMPARE(model->index(0, 0).data(TimelineClipsModel::ClipIdRole).toString(), QStringLiteral("clip-mid"));
 
     // A reorder cannot be expressed as inserts and removes around fixed rows.
     auto &clips = state.project()->tracks()[0].clips;
@@ -18780,7 +18779,7 @@ void EditorStateTest::clipsModelDerivesGapsAndOverlaps()
     QCOMPARE(decorationsSpy.count(), 1);
     QVERIFY(model->decorations().gaps.isEmpty());
     QCOMPARE(model->decorations().transitions.size(), 1);
-    const TimelineClipsModel::TransitionRegion region = model->decorations().transitions.at(0);
+    const TransitionRegion region = model->decorations().transitions.at(0);
     QCOMPARE(region.leftClip, 0);
     QCOMPARE(region.start, 1.5);
     QCOMPARE(region.end, 2.0);
@@ -18858,7 +18857,7 @@ void EditorStateTest::trackItemOverlaysFollowSelection()
     state.notifyTracksChanged();
     QVERIFY(changed.count() > 0);
     QCOMPARE(active->rowCount(), 1);
-    const QString activeId = active->index(0, 0).data(TimelineClipsModel::IdRole).toString();
+    const QString activeId = active->index(0, 0).data(TimelineClipsModel::ClipIdRole).toString();
     const int sourceIndex = active->index(0, 0).data(ActiveClipsModel::SourceIndexRole).toInt();
     QCOMPARE(state.project()->tracks().at(0).clips.at(sourceIndex).id, activeId);
 }
@@ -21726,9 +21725,9 @@ void EditorStateTest::vegasMediaPoolFxPreTimelineProcessing()
 
     // 2. Add video Media Pool FX ("adjust.contrast") and audio Media Pool FX
     state.addAssetEffect(QStringLiteral("asset_v1"), QStringLiteral("adjust.contrast"));
-    const QVariantList audioCatalog = state.audioEffectCatalog();
+    const auto audioCatalog = state.audioEffectCatalog();
     QVERIFY(!audioCatalog.isEmpty());
-    const QString audioFxId = audioCatalog.first().toMap().value(QStringLiteral("id")).toString();
+    const QString audioFxId = audioCatalog.first().id;
     QVERIFY(!audioFxId.isEmpty());
     state.addAssetAudioEffect(QStringLiteral("asset_a1"), audioFxId);
 
@@ -21889,8 +21888,8 @@ void EditorStateTest::trackEnvelopesCrudUndoAndRoundTrip()
     appendLinkedVideoAudioPair(*state.project());
 
     state.toggleTrackEnvelope(1, QStringLiteral("volume"));
-    QVERIFY(state.tracks().at(1).toMap().value(QStringLiteral("showVolumeEnvelope")).toBool());
-    QCOMPARE(state.tracks().at(1).toMap().value(QStringLiteral("volumeEnvelopePoints")).toList().size(), 1);
+    QVERIFY(state.tracks().at(1).showVolumeEnvelope);
+    QCOMPARE(state.tracks().at(1).volumeEnvelopePoints.size(), 1);
 
     state.addTrackEnvelopePoint(1, QStringLiteral("volume"), 1.5, 0.5);
     QCOMPARE(state.project()->tracks().at(1).volumeEnvelope.keyframes().size(), 2);
@@ -22140,9 +22139,9 @@ void EditorStateTest::audioBusesSendsCrudUndoAndRoundTrip()
     state.setAudioBusMuted(busId, true);
     state.setAudioBusSolo(busId, true);
 
-    const QVariantList audioCat = state.audioEffectCatalog();
+    const auto audioCat = state.audioEffectCatalog();
     QVERIFY(!audioCat.isEmpty());
-    const QString fxId = audioCat.first().toMap().value(QStringLiteral("id")).toString();
+    const QString fxId = audioCat.first().id;
     state.addBusAudioEffect(busId, fxId);
     QCOMPARE(state.busAudioEffects(busId).size(), 1);
     state.setBusAudioEffectEnabled(busId, 0, false);
@@ -22201,9 +22200,9 @@ void EditorStateTest::videoTrackFxMasterFxTrackMotionAndParentCompositeRoundTrip
     state.project()->tracks().append(drift::Track{.id = QStringLiteral("v1"), .type = drift::TrackType::Video});
     state.project()->tracks().append(drift::Track{.id = QStringLiteral("v2"), .type = drift::TrackType::Video});
 
-    const QVariantList fxCat = state.effectCatalog();
+    const auto fxCat = state.effectCatalog();
     QVERIFY(!fxCat.isEmpty());
-    const QString fxId = fxCat.first().toMap().value(QStringLiteral("id")).toString();
+    const QString fxId = fxCat.first().id;
 
     state.addTrackVideoEffect(0, fxId);
     QCOMPARE(state.trackVideoEffects(0).size(), 1);
@@ -22407,7 +22406,7 @@ void EditorStateTest::regionsCrudTemplateFormattingAndBatchExportUndoRoundTrip()
     // Real Batch Render of both regions to audio-only WAV files
     const QString outDir = dir.filePath(QStringLiteral("batch_out"));
     QSignalSpy spy(&state, &AppController::batchExportFinished);
-    QVariantMap settings = state.exportDefaultSettings();
+    QVariantMap settings = drift::mcp::gadgetToVariant(state.exportDefaultSettings()).toMap();
     settings.insert(QStringLiteral("audioOnly"), true);
     settings.insert(QStringLiteral("audioCodecId"), QStringLiteral("flac"));
     settings.insert(QStringLiteral("useBakes"), false);
@@ -22746,7 +22745,7 @@ void EditorStateTest::tier5KeymapPresetsAudioEnvelopeAndNestedProjectImport()
     AppController state(&library);
 
     // 1. NLE keymap presets (VEGAS default + Premiere + Resolve + ...)
-    const QVariantList presets = state.keymapPresets();
+    const auto presets = state.keymapPresets();
     QCOMPARE(presets.size(), 8);
     QVERIFY(state.applyKeymapPreset(QStringLiteral("premiere")));
     QCOMPARE(state.activeKeymapPreset(), QStringLiteral("premiere"));

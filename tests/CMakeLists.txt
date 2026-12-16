@@ -553,6 +553,37 @@ qt_add_executable(tst_mcp
     ../src/app/editor/CatalogViews.h
     ../src/app/editor/GraphicClipViews.h
     ../src/app/editor/ClipRefView.h
+    ../src/app/bin/AssetView.h
+    ../src/app/bin/ImageSequenceView.h
+    ../src/app/bin/MediaBinHealth.h
+    ../src/app/editor/AssetDropViews.h
+    ../src/app/editor/AudioDeviceGadgets.h
+    ../src/app/editor/CameraState.h
+    ../src/app/editor/EffectCatalogViews.h
+    ../src/app/editor/EffectViews.h
+    ../src/app/editor/ExportGadgets.h
+    ../src/app/editor/GuideViews.h
+    ../src/app/editor/LoudnessOutcome.h
+    ../src/app/editor/TextCatalogViews.h
+    ../src/app/editor/TextStyleViews.h
+    ../src/app/editor/TimelineViews.h
+    ../src/app/editor/WaveformChannelPeaks.h
+    ../src/app/editor/sessions/KeyframePointView.h
+    ../src/app/editor/sessions/KeyframeViews.h
+    ../src/app/forge/ForgeViews.h
+    ../src/app/jobs/audio/DuckValues.h
+    ../src/app/jobs/render/BakeValues.h
+    ../src/app/jobs/vision/SceneValues.h
+    ../src/app/jobs/vision/TrackingValues.h
+    ../src/app/mcp/AudioResultViews.h
+    ../src/app/mcp/ToolLogEntry.h
+    ../src/app/platform/LaunchIntent.h
+    ../src/app/qmldata/EasingViews.h
+    ../src/app/qmldata/KeyframePropDef.h
+    ../src/ui/manip/ManipModifiers.h
+    ../src/ui/nodes/NodeListModel.h
+    ../src/ui/nodes/NodeListModel.cpp
+    ../src/ui/preview/PreviewBox.h
 )
 target_include_directories(tst_mcp PRIVATE ../src)
 target_link_libraries(tst_mcp PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Network Qt6::Multimedia Qt6::Concurrent driftcore driftengine driftsurfaces)
@@ -693,7 +724,9 @@ qt_add_resources(tst_workspacestore "workspace_presets"
 )
 add_test(NAME WorkspaceStore COMMAND tst_workspacestore)
 
-qt_add_executable(tst_searchindex tst_searchindex.cpp ../src/app/editor/SearchIndex.cpp ../src/app/mcp/GadgetJson.cpp)
+qt_add_executable(tst_searchindex tst_searchindex.cpp ../src/app/editor/SearchIndex.cpp ../src/app/mcp/GadgetJson.cpp
+    ../src/app/editor/EffectCatalogViews.h ../src/app/editor/CatalogViews.h ../src/app/editor/TimelineViews.h
+    ../src/app/editor/EffectViews.h ../src/app/editor/MaskView.h ../src/app/editor/sessions/KeyframePointView.h)
 target_include_directories(tst_searchindex PRIVATE ../src)
 target_link_libraries(tst_searchindex PRIVATE Qt6::Test Qt6::Core)
 target_compile_definitions(tst_searchindex PRIVATE DRIFT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
@@ -841,22 +874,22 @@ target_link_libraries(tst_commandbar PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::
 target_compile_definitions(tst_commandbar PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data" DRIFT_VERSION="${PROJECT_VERSION}")
 add_test(NAME CommandBar COMMAND tst_commandbar)
 
-qt_add_executable(tst_controlsurfaces tst_controlsurfaces.cpp)
+qt_add_executable(tst_controlsurfaces tst_controlsurfaces.cpp ../src/app/qmldata/KeyValueEntry.h)
 target_include_directories(tst_controlsurfaces PRIVATE ../src)
 target_link_libraries(tst_controlsurfaces PRIVATE Qt6::Test Qt6::Core driftsurfaces)
 add_test(NAME ControlSurfaces COMMAND tst_controlsurfaces)
 
-qt_add_executable(tst_midisurfaces tst_midisurfaces.cpp)
+qt_add_executable(tst_midisurfaces tst_midisurfaces.cpp ../src/app/qmldata/KeyValueEntry.h)
 target_include_directories(tst_midisurfaces PRIVATE ../src)
 target_link_libraries(tst_midisurfaces PRIVATE Qt6::Test Qt6::Core driftsurfaces)
 add_test(NAME MidiSurfaces COMMAND tst_midisurfaces)
 
-qt_add_executable(tst_osc tst_osc.cpp)
+qt_add_executable(tst_osc tst_osc.cpp ../src/app/qmldata/KeyValueEntry.h)
 target_include_directories(tst_osc PRIVATE ../src)
 target_link_libraries(tst_osc PRIVATE Qt6::Test Qt6::Core Qt6::Network driftsurfaces)
 add_test(NAME Osc COMMAND tst_osc)
 
-qt_add_executable(tst_remote tst_remote.cpp)
+qt_add_executable(tst_remote tst_remote.cpp ../src/app/qmldata/KeyValueEntry.h)
 target_include_directories(tst_remote PRIVATE ../src)
 target_link_libraries(tst_remote PRIVATE Qt6::Test Qt6::Core Qt6::Network driftsurfaces)
 add_test(NAME Remote COMMAND tst_remote)

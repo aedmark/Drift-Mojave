@@ -1866,7 +1866,7 @@ QVariantList AppController::trackAudioEffects(int trackIndex) const
     QVariantList list;
     list.reserve(track.audioEffects.size());
     for (int i = 0; i < track.audioEffects.size(); ++i)
-        list.append(audioEffectToMap(track.audioEffects.at(i), i, 0));
+        list.append(audioEffectViewToVariant(audioEffectToView(track.audioEffects.at(i), i, 0)));
     return list;
 }
 
@@ -1962,7 +1962,7 @@ QVariantList AppController::masterAudioEffects() const
     const QList<drift::Effect> &fx = m_project.masterAudioEffects();
     list.reserve(fx.size());
     for (int i = 0; i < fx.size(); ++i)
-        list.append(audioEffectToMap(fx.at(i), i, 0));
+        list.append(audioEffectViewToVariant(audioEffectToView(fx.at(i), i, 0)));
     return list;
 }
 
@@ -1996,7 +1996,7 @@ QVariantList AppController::busAudioEffects(const QString &busId) const
     QVariantList list;
     list.reserve(bus->audioEffects.size());
     for (int i = 0; i < bus->audioEffects.size(); ++i)
-        list.append(audioEffectToMap(bus->audioEffects.at(i), i, 0));
+        list.append(audioEffectViewToVariant(audioEffectToView(bus->audioEffects.at(i), i, 0)));
     return list;
 }
 
@@ -2068,7 +2068,7 @@ QVariantList videoEffectsToVariantList(const QList<drift::Effect> &effects)
     QVariantList list;
     list.reserve(effects.size());
     for (int i = 0; i < effects.size(); ++i)
-        list.append(effectToMap(effects.at(i), i, 0));
+        list.append(effectViewToVariant(effectToView(effects.at(i), i, 0)));
     return list;
 }
 } // namespace
@@ -2205,7 +2205,7 @@ QVariantList AppController::assetEffects(const QString &assetId) const
     QVariantList list;
     list.reserve(asset->effects.size());
     for (int i = 0; i < asset->effects.size(); ++i)
-        list.append(effectToMap(asset->effects.at(i), i, 0));
+        list.append(effectViewToVariant(effectToView(asset->effects.at(i), i, 0)));
     return list;
 }
 
@@ -2381,7 +2381,7 @@ QVariantList AppController::assetAudioEffects(const QString &assetId) const
     QVariantList list;
     list.reserve(asset->audioEffects.size());
     for (int i = 0; i < asset->audioEffects.size(); ++i)
-        list.append(audioEffectToMap(asset->audioEffects.at(i), i, 0));
+        list.append(audioEffectViewToVariant(audioEffectToView(asset->audioEffects.at(i), i, 0)));
     return list;
 }
 

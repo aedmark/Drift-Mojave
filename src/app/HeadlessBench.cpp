@@ -1,5 +1,7 @@
 #include "app/HeadlessBench.h"
 
+#include "app/mcp/GadgetJson.h"
+
 #include "core/effects/BlendMode.h"
 #include "core/effects/Effect.h"
 #include "core/project/Project.h"
@@ -49,8 +51,8 @@ int runHeadlessBench(const QString &jsonOutPath)
     report.insert(QStringLiteral("gpu_available"), GpuCompositor::isAvailable());
 
     // 1. Decode benchmark using bundled 1080p60 clip when present
-    const QVariantMap decodeBench = PlaybackDiagnostics::benchmarkClip(QString(), QSize(1920, 1080));
-    QJsonObject decodeJson = QJsonObject::fromVariantMap(decodeBench);
+    const BenchmarkResult decodeBench = PlaybackDiagnostics::benchmarkClip(QString(), QSize(1920, 1080));
+    const QJsonObject decodeJson = mcp::gadgetToJson(decodeBench);
     report.insert(QStringLiteral("decode_1080p"), decodeJson);
 
     // 2. 3-layer 1080p GPU compositor stack benchmark (blend modes + grade + vignette)
@@ -193,11 +195,11 @@ int runHeadlessBench(const QString &jsonOutPath)
 
     std::printf("Drift Mojave Headless Benchmark\n");
     std::printf("  GPU available       : %s\n", GpuCompositor::isAvailable() ? "yes" : "no");
-    if (decodeBench.contains(QStringLiteral("decodePerFrameMs"))) {
+    if (decodeJson.contains(QStringLiteral("decodePerFrameMs"))) {
         std::printf("  Decode 1080p60      : %.2f ms/f (readback %.2f ms/f, %s)\n",
-                    decodeBench.value(QStringLiteral("decodePerFrameMs")).toDouble(),
-                    decodeBench.value(QStringLiteral("readbackPerFrameMs")).toDouble(),
-                    qPrintable(decodeBench.value(QStringLiteral("decoder")).toString()));
+                    decodeJson.value(QStringLiteral("decodePerFrameMs")).toDouble(),
+                    decodeJson.value(QStringLiteral("readbackPerFrameMs")).toDouble(),
+                    qPrintable(decodeJson.value(QStringLiteral("decoder")).toString()));
     }
     if (compJson.contains(QStringLiteral("p50_ms"))) {
         std::printf("  Composite 3x1080p   : p50=%.2f ms  p95=%.2f ms  (%.1f fps)\n",

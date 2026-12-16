@@ -8,6 +8,7 @@
 #include <QVariantList>
 
 class AppController;
+struct CameraState;
 
 namespace drift::mcp {
 

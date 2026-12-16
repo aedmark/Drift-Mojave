@@ -223,7 +223,8 @@ public:
     // C++ only: a group's rows, and a lane's keys per track.
     QList<KeyframeRow> children;
     QList<KeyframeTrackKeys> trackKeys;
-    bool operator==(const KeyframeRow &) const = default;
+    // Defined below the struct to break GCC 16 / Qt 6.12 recursive QList::operator== constraint check.
+    inline bool operator==(const KeyframeRow &other) const;
 
     bool isGroup() const { return type == QLatin1String("group"); }
     QString rowKey() const
@@ -231,6 +232,16 @@ public:
         return isGroup() ? QStringLiteral("g:") + group : QStringLiteral("p:") + group + QLatin1Char(':') + prop;
     }
 };
+
+inline bool KeyframeRow::operator==(const KeyframeRow &other) const
+{
+    return type == other.type && group == other.group && label == other.label && groupLabel == other.groupLabel
+           && prop == other.prop && keyProp == other.keyProp && kind == other.kind && tracks == other.tracks
+           && animated == other.animated && enabled == other.enabled && min == other.min && max == other.max
+           && hasRange == other.hasRange && decimals == other.decimals && step == other.step && base == other.base
+           && count == other.count && collapsed == other.collapsed && keys == other.keys
+           && children == other.children && trackKeys == other.trackKeys;
+}
 
 // One curve of the Keyframes curve view: a keyed track with its colour and the value range its axis
 // is drawn in (`valueMin`..`valueMax`; `ownMin`..`ownMax` is its own fitted range). A series QML

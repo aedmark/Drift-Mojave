@@ -1481,7 +1481,6 @@ qt_add_executable(drift
     src/app/jobs/vision/SegmentationPlan.h
     src/app/mcp/McpDetail.h
     src/app/editor/AppControllerDetail.h
-    src/app/editor/MaskView.h
     src/app/editor/EditorState.h
     src/app/editor/LayoutStore.h
     src/app/editor/LayoutStore.cpp
@@ -1604,6 +1603,7 @@ target_sources(driftapp PRIVATE
     src/app/online/assets/SfxLibrary.cpp
     src/app/editor/AppController.h
     src/app/editor/GuideViews.h
+    src/app/editor/MaskView.h
     src/app/editor/EffectCatalogViews.h
     src/app/editor/EffectViews.h
     src/app/editor/TimelineViews.h
