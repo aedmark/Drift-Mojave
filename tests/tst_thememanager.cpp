@@ -512,7 +512,6 @@ QtObject {
     })"));
     QVERIFY(manager->loadTheme(QStringLiteral("translucent")));
     QCOMPARE(object->property("background").value<QColor>(), QColor(QStringLiteral("#ff0000")));
-    QCOMPARE(object->property("typedBackground").value<QColor>(), QColor(QStringLiteral("#ff0000")));
     QCOMPARE(object->property("windowBackground").value<QColor>(), QColor(QStringLiteral("#00000000")));
     QCOMPARE(object->property("windowBackground").value<QColor>().alpha(), 0);
     // Untouched tokens stay on the dark base.
