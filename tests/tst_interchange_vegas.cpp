@@ -77,10 +77,9 @@ void TestInterchangeVegas::detectsVegasProject()
 
 void TestInterchangeVegas::invalidDataFailsGracefully()
 {
-    QString err;
-    const auto result = drift::vegas::readProjectData(QByteArray("random truncated junk"), QString(), &err);
+    const auto result = drift::vegas::readProjectData(QByteArray("random truncated junk"), QString());
     QVERIFY(!result.has_value());
-    QVERIFY(!err.isEmpty());
+    QVERIFY(!result.error().isEmpty());
 }
 
 void TestInterchangeVegas::readsFixtureVegasProject()
@@ -89,10 +88,8 @@ void TestInterchangeVegas::readsFixtureVegasProject()
     if (!QFile::exists(fixtureVeg)) {
         QSKIP("Fixture sample.veg not present");
     }
-
-    QString error;
-    const auto optProj = drift::vegas::readProject(fixtureVeg, &error);
-    QVERIFY2(optProj.has_value(), qPrintable(error));
+    const auto optProj = drift::vegas::readProject(fixtureVeg);
+    QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
 
     const drift::Project &proj = *optProj;
     QCOMPARE(proj.tracks().size(), 5);
@@ -130,10 +127,8 @@ void TestInterchangeVegas::readsRealVegasProject()
     if (realVeg.isEmpty()) {
         QSKIP("Extended test .veg file not present (set DRIFT_EXTENDED_VEGAS_TESTS_DIR to run)");
     }
-
-    QString error;
-    const auto optProj = drift::vegas::readProject(realVeg, &error);
-    QVERIFY2(optProj.has_value(), qPrintable(error));
+    const auto optProj = drift::vegas::readProject(realVeg);
+    QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
 
     const drift::Project &proj = *optProj;
     qDebug() << "Loaded VEGAS project:" << proj.name()
@@ -196,10 +191,8 @@ void TestInterchangeVegas::readsScene2VegasProjectWithMts()
     if (scene2Veg.isEmpty()) {
         QSKIP("Extended test .veg file not present (set DRIFT_EXTENDED_VEGAS_TESTS_DIR to run)");
     }
-
-    QString error;
-    const auto optProj = drift::vegas::readProject(scene2Veg, &error);
-    QVERIFY2(optProj.has_value(), qPrintable(error));
+    const auto optProj = drift::vegas::readProject(scene2Veg);
+    QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
 
     const drift::Project &proj = *optProj;
     qDebug() << "Loaded Scene 2 VEGAS project:" << proj.name()
@@ -238,10 +231,8 @@ void TestInterchangeVegas::readsEpisode4VegasProjectWithOffset96AndSubdirectorie
     if (ep4Veg.isEmpty()) {
         QSKIP("Extended test .veg file not present (set DRIFT_EXTENDED_VEGAS_TESTS_DIR to run)");
     }
-
-    QString error;
-    const auto optProj = drift::vegas::readProject(ep4Veg, &error);
-    QVERIFY2(optProj.has_value(), qPrintable(error));
+    const auto optProj = drift::vegas::readProject(ep4Veg);
+    QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
 
     const drift::Project &proj = *optProj;
     qDebug() << "Loaded Episode 4 VEGAS project:" << proj.name()
@@ -301,9 +292,8 @@ void TestInterchangeVegas::readsEpisode4WorkprintWithNestedTimelines()
 {
     const QString sceneVeg = findExtendedVeg(QStringLiteral("Episode 4/10.1b.veg"));
     if (!sceneVeg.isEmpty()) {
-        QString err;
-        auto optScene = drift::vegas::readProject(sceneVeg, &err);
-        QVERIFY2(optScene.has_value(), qPrintable(err));
+        auto optScene = drift::vegas::readProject(sceneVeg);
+        QVERIFY2(optScene.has_value(), optScene ? \"\" : qPrintable(optScene.error()));
         qDebug() << "10.1b.veg loaded! Tracks:" << optScene->tracks().size()
                  << "Assets:" << optScene->assets().size();
     }
@@ -312,10 +302,8 @@ void TestInterchangeVegas::readsEpisode4WorkprintWithNestedTimelines()
     if (workprintVeg.isEmpty()) {
         QSKIP("Extended test .veg file not present (set DRIFT_EXTENDED_VEGAS_TESTS_DIR to run)");
     }
-
-    QString error;
-    const auto optProj = drift::vegas::readProject(workprintVeg, &error);
-    QVERIFY2(optProj.has_value(), qPrintable(error));
+    const auto optProj = drift::vegas::readProject(workprintVeg);
+    QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
 
     const drift::Project &proj = *optProj;
     qDebug() << "Workprint loaded:" << proj.name()
@@ -364,9 +352,8 @@ void TestInterchangeVegas::readsTrackMetadataStateAndProperties()
     // 1. Test mute states, volume levels, and names on 6.1a.veg
     const QString veg61a = findExtendedVeg(QStringLiteral("Episode 4/OLD/6.1a.veg"));
     if (!veg61a.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(veg61a, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(veg61a);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
         QCOMPARE(proj.tracks().size(), 6);
 
@@ -396,9 +383,8 @@ void TestInterchangeVegas::readsTrackMetadataStateAndProperties()
     // 2. Test solo states on BEACH PARTY B.veg
     const QString vegBeach = findExtendedVeg(QStringLiteral("Episode 4/BEACH PARTY B.veg"));
     if (!vegBeach.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(vegBeach, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(vegBeach);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
         QVERIFY(proj.tracks().size() >= 9);
 
@@ -413,9 +399,8 @@ void TestInterchangeVegas::readsTrackMetadataStateAndProperties()
     // 3. Test stereo pan on 9.4c.veg
     const QString vegPan = findExtendedVeg(QStringLiteral("Episode 4/Intermediates/9.4c.veg"));
     if (!vegPan.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(vegPan, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(vegPan);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
         QCOMPARE(proj.tracks().size(), 3);
 
@@ -431,9 +416,8 @@ void TestInterchangeVegas::readsTimelineMarkersAndRegions()
     // 1. Test Previously On.veg for take region (Record Take 1)
     const QString vegPrev = findExtendedVeg(QStringLiteral("Episode 4/Previously On.veg"));
     if (!vegPrev.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(vegPrev, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(vegPrev);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         bool foundIn = false;
@@ -451,9 +435,8 @@ void TestInterchangeVegas::readsTimelineMarkersAndRegions()
     // 2. Test Acid's Story B.veg for marker (Marker 5) and source marker
     const QString vegAcid = findExtendedVeg(QStringLiteral("Episode 5 & 6/Episode 5/Acid's Story B.veg"));
     if (!vegAcid.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(vegAcid, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(vegAcid);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         bool foundMarker5 = false;
@@ -582,10 +565,8 @@ void TestInterchangeVegas::readsTimelineMarkersAndRegions()
         writeU64(synthData, 40 + body.size());
         writeGuid(synthData, kW64Wave);
         synthData.append(body);
-
-        QString err;
-        const auto optProj = drift::vegas::readProjectData(synthData, QString(), &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProjectData(synthData, QString());
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         QCOMPARE(proj.bookmarks().size(), 4);
@@ -612,9 +593,8 @@ void TestInterchangeVegas::detectsCrossfadesAndTransitions()
     // 1. Test e3s5.veg for track transitions
     const QString vegE3S5 = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Scene 5/e3s5.veg"));
     if (!vegE3S5.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(vegE3S5, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(vegE3S5);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         int totalTransitions = 0;
@@ -642,9 +622,8 @@ void TestInterchangeVegas::detectsCrossfadesAndTransitions()
     // 2. Test e3s8-9-10.veg for crossfades
     const QString vegE3S8 = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Scene 8,9,10/e3s8-9-10.veg"));
     if (!vegE3S8.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(vegE3S8, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(vegE3S8);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         int totalTransitions = 0;
@@ -737,10 +716,8 @@ void TestInterchangeVegas::detectsCrossfadesAndTransitions()
         writeU64(synthData, 40 + body.size());
         writeGuid(synthData, kW64Wave);
         synthData.append(body);
-
-        QString err;
-        const auto optProj = drift::vegas::readProjectData(synthData, QString(), &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProjectData(synthData, QString());
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         QCOMPARE(proj.tracks().size(), 1);
@@ -765,9 +742,8 @@ void TestInterchangeVegas::readsTitlesAndTextGenerators()
     // 1. Test Workprint.veg for Titles & Text generator clips
     const QString vegWorkprint = findExtendedVeg(QStringLiteral("Episode 4/Workprint.veg"));
     if (!vegWorkprint.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(vegWorkprint, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(vegWorkprint);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         QList<drift::Clip> textClips;
@@ -809,9 +785,8 @@ void TestInterchangeVegas::readsTitlesAndTextGenerators()
     // 2. Test Previously On.veg for "PREVIOUSLY ON" title card and solid color
     const QString vegPrev = findExtendedVeg(QStringLiteral("Episode 4/Previously On.veg"));
     if (!vegPrev.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(vegPrev, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(vegPrev);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         bool foundPreviouslyOn = false;
@@ -833,9 +808,8 @@ void TestInterchangeVegas::readsVideoEffectsLevelsAndColor()
     // Test e3s3.veg for media-level Video FX (Levels, Color Corrector, Sharpen)
     const QString vegScene3 = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Scene 3/e3s3.veg"));
     if (!vegScene3.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(vegScene3, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(vegScene3);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         int totalAssetsWithEffects = 0;
@@ -893,9 +867,8 @@ void TestInterchangeVegas::readsVignetteAndSoftlightEffects()
     // 1. Test BEACH PARTY B.veg for Media Pool Sony Vignette
     const QString vegBeach = findExtendedVeg(QStringLiteral("Episode 4/BEACH PARTY B.veg"));
     if (!vegBeach.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(vegBeach, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(vegBeach);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         bool foundVignette = false;
@@ -936,9 +909,8 @@ void TestInterchangeVegas::readsVignetteAndSoftlightEffects()
     // 2. Test Credits Episode 3.veg for Event-level Softlight XML and Levels
     const QString vegCredits = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Credits Episode 3.veg"));
     if (!vegCredits.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(vegCredits, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(vegCredits);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         bool foundSoftlightGlow = false;
@@ -981,9 +953,8 @@ void TestInterchangeVegas::readsEventPanCropAndKeyframes()
     // 1. Test BEACH PARTY B.veg for both static cropping and 2D pan/zoom keyframes
     const QString vegBeach = findExtendedVeg(QStringLiteral("Episode 4/BEACH PARTY B.veg"));
     if (!vegBeach.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(vegBeach, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(vegBeach);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         bool foundStaticCrop = false;
@@ -1055,9 +1026,8 @@ void TestInterchangeVegas::readsEventPanCropAndKeyframes()
     // 2. Test 3.1b.veg for 4-keyframe camera zoom out
     const QString veg31b = findExtendedVeg(QStringLiteral("Episode 4/3.1b.veg"));
     if (!veg31b.isEmpty()) {
-        QString err;
-        const auto optProj = drift::vegas::readProject(veg31b, &err);
-        QVERIFY2(optProj.has_value(), qPrintable(err));
+        const auto optProj = drift::vegas::readProject(veg31b);
+        QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
         const drift::Project &proj = *optProj;
 
         bool found4KeyframeZoom = false;
@@ -1224,9 +1194,8 @@ void TestInterchangeVegas::readsProjectSummaryRiffInfoChunks()
     QCOMPARE(summary.creationDate, QStringLiteral("2026-11-19"));
 
     // Test readProjectData imports summary into Project
-    QString readErr;
-    const auto optProj = drift::vegas::readProjectData(w64Data, QString(), &readErr);
-    QVERIFY2(optProj.has_value(), qPrintable(readErr));
+    const auto optProj = drift::vegas::readProjectData(w64Data, QString());
+    QVERIFY2(optProj.has_value(), optProj ? \"\" : qPrintable(optProj.error()));
     const drift::Project &proj = *optProj;
     QCOMPARE(proj.name(), QStringLiteral("Odds Episode 3 Remaster"));
     QCOMPARE(proj.author(), QStringLiteral("Gordon K"));
@@ -1440,10 +1409,8 @@ void TestInterchangeVegas::readsRegionsEnvelopesBezierMasksAndTrackAudioFx()
         makeList(kW64List, kTimeline, timelineBody)
         + makeList(kW64List, kMarkerList, paddedMarker);
     const QByteArray vegBytes = makeList(kW64Riff, kDummyForm, fileBody);
-
-    QString err;
-    const auto loaded = drift::vegas::readProjectData(vegBytes, QString(), &err);
-    QVERIFY2(loaded.has_value(), qPrintable(err));
+    const auto loaded = drift::vegas::readProjectData(vegBytes, QString());
+    QVERIFY2(loaded.has_value(), loaded ? \"\" : qPrintable(loaded.error()));
     QCOMPARE(loaded->tracks().size(), 2);
 
     const drift::Track &vt = loaded->tracks().at(0);
@@ -1521,34 +1488,34 @@ void TestInterchangeVegas::exportsFcpxmlEdlOtioAndVegasTsv()
 
     QString err;
     // 1. FCPXML round-trip via ResolveReader.
-    const QByteArray fcpxml = drift::interchange::exportToFcpxml(p, &err);
+    const QByteArray fcpxml = drift::interchange::exportToFcpxml(p);
     QVERIFY2(!fcpxml.isEmpty(), qPrintable(err));
     QVERIFY(fcpxml.contains("<marker "));
     QVERIFY(fcpxml.contains("<chapter-marker "));
     const auto parsedFcpxml = drift::resolve::readFcpxmlData(fcpxml, QString(), &err);
-    QVERIFY2(parsedFcpxml.has_value(), qPrintable(err));
+    QVERIFY2(parsedFcpxml.has_value(), parsedFcpxml ? \"\" : qPrintable(parsedFcpxml.error()));
     QVERIFY(!parsedFcpxml->tracks().isEmpty());
     QVERIFY(!parsedFcpxml->tracks().at(0).clips.isEmpty());
 
     // 2. CMX 3600 EDL round-trip via EdlReader.
-    const QByteArray edl = drift::interchange::exportToEdl(p, &err);
+    const QByteArray edl = drift::interchange::exportToEdl(p);
     QVERIFY2(!edl.isEmpty(), qPrintable(err));
     const auto parsedEdl = drift::edl::readProjectData(edl, QString(), &err);
-    QVERIFY2(parsedEdl.has_value(), qPrintable(err));
+    QVERIFY2(parsedEdl.has_value(), parsedEdl ? \"\" : qPrintable(parsedEdl.error()));
     QVERIFY(!parsedEdl->tracks().isEmpty());
     QVERIFY(!parsedEdl->tracks().at(0).clips.isEmpty());
 
     // 3. OpenTimelineIO JSON round-trip via OtioReader.
-    const QByteArray otio = drift::interchange::exportToOtio(p, &err);
+    const QByteArray otio = drift::interchange::exportToOtio(p);
     QVERIFY2(!otio.isEmpty(), qPrintable(err));
     const auto parsedOtio = drift::otio::readProjectData(otio, QString(), &err);
-    QVERIFY2(parsedOtio.has_value(), qPrintable(err));
+    QVERIFY2(parsedOtio.has_value(), parsedOtio ? \"\" : qPrintable(parsedOtio.error()));
     QCOMPARE(parsedOtio->tracks().size(), 2);
     QCOMPARE(parsedOtio->tracks().at(0).clips.size(), 1);
     QCOMPARE(parsedOtio->tracks().at(1).clips.size(), 1);
 
     // 4. VEGAS Markers/Regions TSV.
-    const QByteArray tsv = drift::interchange::exportToVegasMarkersTsv(p, &err);
+    const QByteArray tsv = drift::interchange::exportToVegasMarkersTsv(p);
     QVERIFY2(!tsv.isEmpty(), qPrintable(err));
     const QString tsvStr = QString::fromUtf8(tsv);
     QVERIFY(tsvStr.contains(QStringLiteral("Beat 1")));
@@ -1558,7 +1525,8 @@ void TestInterchangeVegas::exportsFcpxmlEdlOtioAndVegasTsv()
     QTemporaryDir tmpDir;
     QVERIFY(tmpDir.isValid());
     const QString outOtio = tmpDir.filePath(QStringLiteral("timeline.otio"));
-    QVERIFY(drift::interchange::exportProjectInterchange(p, outOtio, QString(), &err));
+    const auto exported = drift::interchange::exportProjectInterchange(p, outOtio);
+    QVERIFY2(exported.has_value(), exported ? \"\" : qPrintable(exported.error()));
     QVERIFY(QFileInfo::exists(outOtio));
 }
 
@@ -1629,10 +1597,8 @@ void TestInterchangeVegas::readsDeeperVegasEventTagsAndCompositeBlend()
     const QByteArray trackBody = makeChunk(kTrkHdr, trkHdr) + makeList(kW64List, kEvCont, evChunk);
     const QByteArray timelineBody = makeList(kW64List, kTrack, trackBody);
     const QByteArray vegBytes = makeList(kW64Riff, kDummyForm, makeList(kW64List, kTimeline, timelineBody));
-
-    QString err;
-    const auto loaded = drift::vegas::readProjectData(vegBytes, QString(), &err);
-    QVERIFY2(loaded.has_value(), qPrintable(err));
+    const auto loaded = drift::vegas::readProjectData(vegBytes, QString());
+    QVERIFY2(loaded.has_value(), loaded ? \"\" : qPrintable(loaded.error()));
     QCOMPARE(loaded->tracks().size(), 1);
     QCOMPARE(loaded->tracks().at(0).compositeBlendMode, drift::BlendMode::Multiply);
     QCOMPARE(loaded->tracks().at(0).clips.size(), 1);
@@ -1741,10 +1707,8 @@ void TestInterchangeVegas::readsImageMxfTrackFlagsAndLevelsToColorGrade()
         kW64Riff, kDummyForm,
         makeList(kW64List, kMediaPool, mpBody)
             + makeList(kW64List, kTimeline, makeTrack(0x00000001u, 1) + makeTrack(0x00020002u, 2)));
-
-    QString err;
-    const auto loaded = drift::vegas::readProjectData(vegBytes, QString(), &err);
-    QVERIFY2(loaded.has_value(), qPrintable(err));
+    const auto loaded = drift::vegas::readProjectData(vegBytes, QString());
+    QVERIFY2(loaded.has_value(), loaded ? \"\" : qPrintable(loaded.error()));
     QCOMPARE(loaded->tracks().size(), 2);
     QVERIFY(loaded->tracks().at(0).solo);
     QVERIFY(!loaded->tracks().at(0).muted);
@@ -1780,9 +1744,8 @@ void TestInterchangeVegas::readsImageMxfTrackFlagsAndLevelsToColorGrade()
 
     const QString realVeg = QStringLiteral("/mnt/Jellyfish/Videos/Odds/Episode 5 & 6/Bryan Enters Lair (Scene 1 & 8).veg");
     if (QFileInfo::exists(realVeg)) {
-        QString realErr;
-        const auto realProj = drift::vegas::readProject(realVeg, &realErr);
-        QVERIFY2(realProj.has_value(), qPrintable(realErr));
+        const auto realProj = drift::vegas::readProject(realVeg);
+        QVERIFY2(realProj.has_value(), realProj ? \"\" : qPrintable(realProj.error()));
         QVERIFY(realProj->tracks().size() >= 4);
         QVERIFY(!realProj->tracks().at(0).hidden);
         QVERIFY(!realProj->tracks().at(0).solo);
@@ -1896,10 +1859,8 @@ void TestInterchangeVegas::readsPlaybackRateAndActiveTakeSelection()
                                       makeChunk(kTrkHdr, trkHdr) + makeList(kW64List, kEvCont, ev1 + ev2));
     const QByteArray vegBytes = makeList(kW64Riff, kDummyForm,
                                          makeList(kW64List, kMediaPool, mpBody) + makeList(kW64List, kTimeline, track));
-
-    QString err;
-    const auto loaded = drift::vegas::readProjectData(vegBytes, QString(), &err);
-    QVERIFY2(loaded.has_value(), qPrintable(err));
+    const auto loaded = drift::vegas::readProjectData(vegBytes, QString());
+    QVERIFY2(loaded.has_value(), loaded ? \"\" : qPrintable(loaded.error()));
     QCOMPARE(loaded->tracks().size(), 1);
     QCOMPARE(loaded->fpsNum(), 24000);
     QCOMPARE(loaded->fpsDen(), 1001);
@@ -1922,9 +1883,8 @@ void TestInterchangeVegas::readsPlaybackRateAndActiveTakeSelection()
 
     const QString e3s8Veg = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Scene 8,9,10/e3s8-9-10.veg"));
     if (!e3s8Veg.isEmpty()) {
-        QString rErr;
-        const auto p = drift::vegas::readProject(e3s8Veg, &rErr);
-        QVERIFY2(p.has_value(), qPrintable(rErr));
+        const auto p = drift::vegas::readProject(e3s8Veg);
+        QVERIFY2(p.has_value(), p ? \"\" : qPrintable(p.error()));
         bool found25x = false;
         for (const auto &t : p->tracks()) {
             for (const auto &c : t.clips) {
@@ -1937,9 +1897,8 @@ void TestInterchangeVegas::readsPlaybackRateAndActiveTakeSelection()
 
     const QString e3s5Veg = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Scene 5/e3s5.veg"));
     if (!e3s5Veg.isEmpty()) {
-        QString rErr;
-        const auto p = drift::vegas::readProject(e3s5Veg, &rErr);
-        QVERIFY2(p.has_value(), qPrintable(rErr));
+        const auto p = drift::vegas::readProject(e3s5Veg);
+        QVERIFY2(p.has_value(), p ? \"\" : qPrintable(p.error()));
         bool foundActiveTake1 = false;
         for (const auto &t : p->tracks()) {
             for (const auto &c : t.clips) {
@@ -2123,10 +2082,8 @@ void TestInterchangeVegas::parsesDirectShowTrackAndEventAudioFxGraphs()
     appendU64(veg, static_cast<quint64>(40 + body.size()));
     veg.append(QByteArray(16, '\0'));
     veg.append(body);
-
-    QString err;
-    const auto loaded = drift::vegas::readProjectData(veg, QString(), &err);
-    QVERIFY2(loaded.has_value(), qPrintable(err));
+    const auto loaded = drift::vegas::readProjectData(veg, QString());
+    QVERIFY2(loaded.has_value(), loaded ? \"\" : qPrintable(loaded.error()));
     QCOMPARE(loaded->tracks().size(), 2);
 
     // Track 1: untouched defaults should NOT pollute audioEffects.
@@ -2152,9 +2109,8 @@ void TestInterchangeVegas::parsesDirectShowTrackAndEventAudioFxGraphs()
     // Also validate against real Odds 4.1b.veg if mounted.
     const QString veg41b = findExtendedVeg(QStringLiteral("Episode 4/OLD/4.1b.veg"));
     if (!veg41b.isEmpty()) {
-        QString rErr;
-        const auto p = drift::vegas::readProject(veg41b, &rErr);
-        QVERIFY2(p.has_value(), qPrintable(rErr));
+        const auto p = drift::vegas::readProject(veg41b);
+        QVERIFY2(p.has_value(), p ? \"\" : qPrintable(p.error()));
         bool foundCleanAudioTrack = false;
         bool foundTrackAudioFx = false;
         bool foundClipAudioFx = false;
@@ -2274,10 +2230,8 @@ void TestInterchangeVegas::parsesVideoTrackFxAndExplicitTransitionPlugins()
     appendU64(veg, static_cast<quint64>(40 + body.size()));
     veg.append(QByteArray(16, '\0'));
     veg.append(body);
-
-    QString err;
-    const auto loaded = drift::vegas::readProjectData(veg, QString(), &err);
-    QVERIFY2(loaded.has_value(), qPrintable(err));
+    const auto loaded = drift::vegas::readProjectData(veg, QString());
+    QVERIFY2(loaded.has_value(), loaded ? \"\" : qPrintable(loaded.error()));
     QCOMPARE(loaded->tracks().size(), 1);
     const auto &t = loaded->tracks().at(0);
     QCOMPARE(t.effects.size(), 1);
@@ -2289,9 +2243,8 @@ void TestInterchangeVegas::parsesVideoTrackFxAndExplicitTransitionPlugins()
     // Extended real .veg verification if Odds folder is mounted.
     const QString creditsVeg = findExtendedVeg(QStringLiteral("Episode 4/OLD/Credits.veg"));
     if (!creditsVeg.isEmpty()) {
-        QString rErr;
-        const auto p = drift::vegas::readProject(creditsVeg, &rErr);
-        QVERIFY2(p.has_value(), qPrintable(rErr));
+        const auto p = drift::vegas::readProject(creditsVeg);
+        QVERIFY2(p.has_value(), p ? \"\" : qPrintable(p.error()));
         bool foundTrackVignette = false;
         for (const auto &tr : p->tracks()) {
             for (const auto &fx : tr.effects) {
@@ -2304,9 +2257,8 @@ void TestInterchangeVegas::parsesVideoTrackFxAndExplicitTransitionPlugins()
 
     const QString veg11a = findExtendedVeg(QStringLiteral("Episode 4/OLD/1.1a.veg"));
     if (!veg11a.isEmpty()) {
-        QString rErr;
-        const auto p = drift::vegas::readProject(veg11a, &rErr);
-        QVERIFY2(p.has_value(), qPrintable(rErr));
+        const auto p = drift::vegas::readProject(veg11a);
+        QVERIFY2(p.has_value(), p ? \"\" : qPrintable(p.error()));
         bool foundDipWhite = false;
         for (const auto &tr : p->tracks()) {
             for (const auto &tItem : tr.transitions) {
@@ -2319,9 +2271,8 @@ void TestInterchangeVegas::parsesVideoTrackFxAndExplicitTransitionPlugins()
 
     const QString veg51 = findExtendedVeg(QStringLiteral("Episode 4/Backup/5.1.veg"));
     if (!veg51.isEmpty()) {
-        QString rErr;
-        const auto p = drift::vegas::readProject(veg51, &rErr);
-        QVERIFY2(p.has_value(), qPrintable(rErr));
+        const auto p = drift::vegas::readProject(veg51);
+        QVERIFY2(p.has_value(), p ? \"\" : qPrintable(p.error()));
         bool foundWipeRight = false;
         for (const auto &tr : p->tracks()) {
             for (const auto &tItem : tr.transitions) {
@@ -2433,10 +2384,8 @@ void TestInterchangeVegas::parsesSmartZoomSecondaryColorAndUnmappedFx()
     appendU64(veg, static_cast<quint64>(40 + body.size()));
     veg.append(QByteArray(16, '\0'));
     veg.append(body);
-
-    QString err;
-    const auto loaded = drift::vegas::readProjectData(veg, QString(), &err);
-    QVERIFY2(loaded.has_value(), qPrintable(err));
+    const auto loaded = drift::vegas::readProjectData(veg, QString());
+    QVERIFY2(loaded.has_value(), loaded ? \"\" : qPrintable(loaded.error()));
     QCOMPARE(loaded->tracks().size(), 1);
     QCOMPARE(loaded->tracks().at(0).clips.size(), 1);
     const auto &clip = loaded->tracks().at(0).clips.at(0);
@@ -2463,9 +2412,8 @@ void TestInterchangeVegas::parsesSmartZoomSecondaryColorAndUnmappedFx()
     // Extended real .veg checks if Odds folder is mounted.
     const QString veg91b = findExtendedVeg(QStringLiteral("Episode 4/OLD/9.1b.veg"));
     if (!veg91b.isEmpty()) {
-        QString rErr;
-        const auto p = drift::vegas::readProject(veg91b, &rErr);
-        QVERIFY2(p.has_value(), qPrintable(rErr));
+        const auto p = drift::vegas::readProject(veg91b);
+        QVERIFY2(p.has_value(), p ? \"\" : qPrintable(p.error()));
         bool foundZoom = false;
         for (const auto &tr : p->tracks()) {
             for (const auto &c : tr.clips) {
@@ -2604,10 +2552,8 @@ void TestInterchangeVegas::parsesAudioBusesMasterFxAndMediaPoolBins()
     appendU64(veg, static_cast<quint64>(40 + body.size()));
     veg.append(QByteArray(16, '\0'));
     veg.append(body);
-
-    QString err;
-    const auto loaded = drift::vegas::readProjectData(veg, QString(), &err);
-    QVERIFY2(loaded.has_value(), qPrintable(err));
+    const auto loaded = drift::vegas::readProjectData(veg, QString());
+    QVERIFY2(loaded.has_value(), loaded ? \"\" : qPrintable(loaded.error()));
 
     // Tier 9E: Master FX + Sub-Bus
     QCOMPARE(loaded->masterAudioEffects().size(), 1);
@@ -2639,9 +2585,8 @@ void TestInterchangeVegas::parsesAudioBusesMasterFxAndMediaPoolBins()
     // Real E3S2.veg verification if Odds folder is mounted.
     const QString e3s2Veg = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Scene 2/E3S2.veg"));
     if (!e3s2Veg.isEmpty()) {
-        QString rErr;
-        const auto p = drift::vegas::readProject(e3s2Veg, &rErr);
-        QVERIFY2(p.has_value(), qPrintable(rErr));
+        const auto p = drift::vegas::readProject(e3s2Veg);
+        QVERIFY2(p.has_value(), p ? \"\" : qPrintable(p.error()));
         bool hasMasterComp = false;
         for (const auto &fx : p->masterAudioEffects()) {
             if (fx.catalogId == QLatin1String("utility.compressor"))
@@ -2775,10 +2720,8 @@ void TestInterchangeVegas::parsesChromaKeyerInvertEqualizationAndPitchShift()
     appendU64(veg, static_cast<quint64>(40 + body.size()));
     veg.append(QByteArray(16, '\0'));
     veg.append(body);
-
-    QString err;
-    const auto loaded = drift::vegas::readProjectData(veg, QString(), &err);
-    QVERIFY2(loaded.has_value(), qPrintable(err));
+    const auto loaded = drift::vegas::readProjectData(veg, QString());
+    QVERIFY2(loaded.has_value(), loaded ? \"\" : qPrintable(loaded.error()));
     QCOMPARE(loaded->tracks().size(), 2);
 
     const auto &vClip = loaded->tracks().at(0).clips.at(0);

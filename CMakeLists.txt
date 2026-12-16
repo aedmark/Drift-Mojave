@@ -8,7 +8,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Oldest macOS release Drift 
 # and its CMake refuses to configure without it.
 project(Drift VERSION 2.1.0 LANGUAGES CXX C)
 
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -18,6 +18,7 @@ include(DriftBuildSpeed)
 include(DriftPinned)
 include(DriftSanitizers)
 include(DriftLint)
+include(DriftWarnings)
 
 option(DRIFT_PCH "Use a precompiled header for the core, engine and app targets" ON)
 option(DRIFT_QML_CACHEGEN "Compile QML to bytecode/C++ (slow); OFF for fast dev builds" ON)
@@ -575,6 +576,7 @@ add_library(driftcore STATIC
     src/core/project/clip/Stabilize.cpp
     src/core/base/Bezier.h
     src/core/base/CameraEuler.h
+    src/core/base/Expected.h
     src/core/animation/SpeedCurve.h
     src/core/animation/SpeedCurve.cpp
     src/core/animation/VelocityEnvelope.h
@@ -2121,7 +2123,7 @@ if(WIN32)
 elseif(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     # .mm sources are Objective-C++. The project() languages are CXX and C so
     # Linux configure does not ask for a language this host does not have.
-    set(CMAKE_OBJCXX_STANDARD 20)
+    set(CMAKE_OBJCXX_STANDARD 23)
     set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
     enable_language(OBJCXX)
     list(APPEND DRIFT_BACKDROP_PLATFORM_SOURCES src/ui/theme/backdrop/WindowBackdrop_mac.mm)
@@ -3318,6 +3320,9 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
             set(SDL_UNIX_CONSOLE_BUILD ON CACHE BOOL "" FORCE)
             set(SDL_RENDER OFF CACHE BOOL "" FORCE)
             set(SDL_GPU OFF CACHE BOOL "" FORCE)
+            # Without this, SDL's configure still demands X11 or Wayland dev libraries even
+            # though video is off, which breaks configure on headless CI images.
+            set(SDL_UNIX_CONSOLE_BUILD ON CACHE BOOL "" FORCE)
             set(SDL_AUDIO OFF CACHE BOOL "" FORCE)
             set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
             set(SDL_DIALOG OFF CACHE BOOL "" FORCE)
@@ -3746,6 +3751,17 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     endif()
     drift_bundle_onnxruntime(drift)
 endif()
+
+# Strict warnings and hardening, on the targets this tree owns only (not JUCE, libremidi, SDL3, Lua).
+drift_mark_third_party_system()
+drift_target_warnings(driftcore CONVERSION)
+drift_target_warnings(driftengine CONVERSION)
+drift_target_warnings(driftprocedural CONVERSION)
+drift_target_warnings(driftaudiodsp CONVERSION OWN_SOURCES)
+drift_target_warnings(driftforge)
+drift_target_warnings(driftsurfaces)
+drift_target_warnings(driftapp)
+drift_target_warnings(drift)
 
 # Desktop packaging, the headless CLI tools and the QTest binaries. None of it applies to an
 # APK or a browser tab, so the Android and wasm configures skip it wholesale.

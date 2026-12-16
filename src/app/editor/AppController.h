@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/edit/TimelineOps.h"
 #include "core/edit/commands/ProjectCommands.h"
 #include "engine/audio/analysis/AudioOnsets.h"
@@ -432,8 +433,8 @@ public:
         // restored in the "session" history mode too.
         bool fromRecovery = false;
     };
-    static std::optional<ParsedProject> parseProjectJson(const QByteArray &data, QString *error);
-    static std::optional<ParsedProject> parseProjectJson(const QJsonObject &root, QString *error);
+    [[nodiscard]] static Expected<ParsedProject> parseProjectJson(const QByteArray &data);
+    [[nodiscard]] static Expected<ParsedProject> parseProjectJson(const QJsonObject &root);
 
     AssetLibrary *assetLibrary() const { return m_assetLibrary; }
     CloudProviders *cloudProviders() const { return m_cloud; }
@@ -866,7 +867,7 @@ public:
     // False, with the reason, for an effect that reads one clip's face landmarks or depth map
     // aimed at a standalone adjustment layer (trackIndex < 0 means a new one): the canvas it
     // grades has neither, so the effect would silently do nothing.
-    bool effectFitsTrack(int trackIndex, const QString &effectId, QString *why = nullptr) const;
+    [[nodiscard]] Expected<> effectFitsTrack(int trackIndex, const QString &effectId) const;
     // Move an adjustment clip between the two placements. Both unlink it first: a pinned
     // adjustment belongs to its clip's track, so re-scoping it would leave the link meaningless.
     // `atSeconds` < 0 keeps the adjustment where it is on the timeline; a drag passes the
@@ -1188,7 +1189,7 @@ public:
     // (on its track and the tracks holding linked partners of those clips) move by the change in
     // length, whatever the project's ripple setting. Returns the ids of the clips that moved.
     Q_INVOKABLE void setClipTrim(int trackIndex, int clipIndex, double inPoint, double outPoint);
-    QStringList setClipTrimRippled(int trackIndex, int clipIndex, double inPoint, double outPoint, QString *error = nullptr);
+    [[nodiscard]] Expected<QStringList> setClipTrimRippled(int trackIndex, int clipIndex, double inPoint, double outPoint);
     // Closes the gaps on `trackIndex` that lie within [fromUs, toUs] (toUs < 0: no end): the one
     // before the first clip and those between clips, latest first, through closeRippleRanges so
     // tracks joined by linked clips close together. A gap a clip on such a track sits in is left
@@ -1279,8 +1280,8 @@ public:
     // insertClipFromAsset's clip, not yet placed: source, layout, the range (a negative end takes
     // the bin trim, else the media's) and a fresh id. False with errorCode/error when the asset or
     // range doesn't fit the track.
-    bool buildClipFromAsset(int assetIndex, int trackIndex, drift::TimeUs srcInUs, drift::TimeUs srcOutUs,
-                            drift::Clip *out, QString *errorCode, QString *error);
+    [[nodiscard]] Expected<> buildClipFromAsset(int assetIndex, int trackIndex, drift::TimeUs srcInUs,
+                                                drift::TimeUs srcOutUs, drift::Clip *out, QString *errorCode);
     // Makes a track exactly `entries`, end to end from startUs, in one undo step. An entry reuses
     // a clip already on the track (by id, keeping its settings; in/out retrim it) or makes one from
     // an asset. Clips on the track that are not listed are deleted with their linked partners and
@@ -1314,8 +1315,8 @@ public:
     // it on its ripple group move by the change (its synced partners aside); either way a new
     // overlap refuses. On refusal the project is restored to `before`, `error` names the clip in
     // the way (`verb` is the edit, for the hint) and false is returned.
-    bool rippleResizedClip(const drift::Project &before, int trackIndex, const QString &id, drift::TimeUs oldEnd,
-                           bool ripple, const QString &verb, QString *error);
+    [[nodiscard]] Expected<> rippleResizedClip(const drift::Project &before, int trackIndex, const QString &id,
+                                               drift::TimeUs oldEnd, bool ripple, const QString &verb);
     static QStringList movedClipIds(const drift::Project &before, const drift::Project &after);
     // Inserts a clip of `assetIndex` on `trackIndex` starting exactly at `atUs`, with source range
     // [srcInUs, srcOutUs), in one undo step. A negative srcInUs/srcOutUs takes the asset's bin
@@ -1337,7 +1338,7 @@ public:
     // Deletes these clips (and their linked A/V partners) in one undo step, closing the space they
     // leave when `ripple`, whatever the project's ripple setting. `withEffects` also removes the
     // adjustments pinned to them. Unknown ids are skipped; returns how many of `ids` were found.
-    int deleteClipsById(const QStringList &ids, bool withEffects, bool ripple, QString *error = nullptr);
+    [[nodiscard]] Expected<int> deleteClipsById(const QStringList &ids, bool withEffects, bool ripple);
     InsertResult insertClipFromAsset(int assetIndex, int trackIndex, drift::TimeUs atUs, drift::TimeUs srcInUs,
                                      drift::TimeUs srcOutUs, bool ripple);
     Q_INVOKABLE void setClipStart(int trackIndex, int clipIndex, double start);
@@ -3021,9 +3022,9 @@ protected:
     // Replaces the clip at (trackIndex, clipIndex) and each linked partner with the segments
     // `build` makes from it, keeping ids, links, transitions and pinned effects attached, then
     // ripples every track in the group. No undo step: the caller snapshots and pushes one.
-    bool replaceClipGroupWithSegments(int trackIndex, int clipIndex,
-                                      const std::function<QList<drift::Clip>(const drift::Clip &)> &build,
-                                      bool ripple, SegmentReplaceResult *out, QString *error);
+    [[nodiscard]] Expected<> replaceClipGroupWithSegments(
+        int trackIndex, int clipIndex, const std::function<QList<drift::Clip>(const drift::Clip &)> &build,
+        bool ripple, SegmentReplaceResult *out);
     void trimClipGroupAt(int trackIndex, int clipIndex, drift::TimeUs atUs, bool dropLeft);
     // Null splits every clip under the playhead.
     void splitClipsAtPlayhead(const QSet<QString> *onlyClipIds);
@@ -3032,8 +3033,7 @@ protected:
     // ops), true closes the cleared ranges with closeRippleRanges, linked tracks once, and refuses
     // (restoring the project, returning false with `error`) when a clip blocks a range or a track
     // it would move is locked.
-    bool deleteSelection(bool withPinnedAdjustments, std::optional<bool> ripple = std::nullopt,
-                         QString *error = nullptr);
+    [[nodiscard]] Expected<> deleteSelection(bool withPinnedAdjustments, std::optional<bool> ripple = std::nullopt);
     void applyRippleShift(drift::Track &track, int fromClipIndex, drift::TimeUs delta);
     bool projectHasNoClips(const drift::Project &project) const;
     int appendAssetChaptersToProject(drift::Project &project, const drift::Clip &clip,
@@ -3099,7 +3099,7 @@ protected:
     void restoreBeatState(const BeatState &state);
 
     QByteArray serializeProjectJson() const;
-    bool applyProjectJson(const QByteArray &data, QString *error);
+    [[nodiscard]] Expected<> applyProjectJson(const QByteArray &data);
     // Second half of applyProjectJson, on the GUI thread; parseProjectJson is the first.
     void applyParsedProject(ParsedProject parsed);
     // Persist the save-picker folder and encode/scale choices for the next Export dialog.

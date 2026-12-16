@@ -310,9 +310,8 @@ QString mediaSrcUrl(const QString &path)
 
 } // namespace
 
-QByteArray exportToFcpxml(const Project &project, QString *error)
+QByteArray exportToFcpxml(const Project &project)
 {
-    Q_UNUSED(error)
     const double fps = projectFpsOrDefault(project);
     const QString projName = project.name().isEmpty() ? QStringLiteral("Drift Project") : project.name();
 
@@ -561,9 +560,8 @@ QByteArray exportToFcpxml(const Project &project, QString *error)
     return out;
 }
 
-QByteArray exportToEdl(const Project &project, QString *error)
+QByteArray exportToEdl(const Project &project)
 {
-    Q_UNUSED(error)
     const double fps = projectFpsOrDefault(project);
     const QString projName = project.name().isEmpty() ? QStringLiteral("DRIFT_PROJECT") : project.name();
 
@@ -629,9 +627,8 @@ QByteArray exportToEdl(const Project &project, QString *error)
     return lines.join(QLatin1Char('\n')).toUtf8() + '\n';
 }
 
-QByteArray exportToOtio(const Project &project, QString *error)
+QByteArray exportToOtio(const Project &project)
 {
-    Q_UNUSED(error)
     const double fps = projectFpsOrDefault(project);
 
     QJsonArray markerArr;
@@ -719,9 +716,8 @@ QByteArray exportToOtio(const Project &project, QString *error)
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
 
-QByteArray exportToVegasMarkersTsv(const Project &project, QString *error)
+QByteArray exportToVegasMarkersTsv(const Project &project)
 {
-    Q_UNUSED(error)
     QStringList lines;
     lines << QStringLiteral("ID\tPosition\tLength\tName\tType");
 
@@ -1011,7 +1007,7 @@ QByteArray exportMetadataPayload(const Project &project, const QString &format,
     if (fmt == QLatin1String("youtube_txt") || fmt == QLatin1String("chapters_txt"))
         return exportToYoutubeChaptersTxt(project, scope, error);
     if (fmt == QLatin1String("vegas_tsv") || fmt == QLatin1String("tsv"))
-        return exportToVegasMarkersTsv(project, error);
+        return exportToVegasMarkersTsv(project);
 
     if (error)
         *error = QStringLiteral("Unsupported metadata export format: %1").arg(fmt);
@@ -1043,13 +1039,10 @@ bool exportProjectMetadata(const Project &project, const QString &filePath,
     return writePayloadToFile(filePath, payload, error);
 }
 
-bool exportProjectInterchange(const Project &project, const QString &filePath,
-                              const QString &format, QString *error)
+Expected<> exportProjectInterchange(const Project &project, const QString &filePath, const QString &format)
 {
     if (filePath.trimmed().isEmpty()) {
-        if (error)
-            *error = QStringLiteral("Output path is empty");
-        return false;
+        return std::unexpected(QStringLiteral("Output path is empty"));
     }
 
     QString fmt = format.trimmed().toLower();
@@ -1074,27 +1067,40 @@ bool exportProjectInterchange(const Project &project, const QString &filePath,
     }
 
     QByteArray payload;
+    QString metadataErr;
     if (fmt == QLatin1String("fcpxml")) {
-        payload = exportToFcpxml(project, error);
+        payload = exportToFcpxml(project);
     } else if (fmt == QLatin1String("edl")) {
-        payload = exportToEdl(project, error);
+        payload = exportToEdl(project);
     } else if (fmt == QLatin1String("otio")) {
-        payload = exportToOtio(project, error);
+        payload = exportToOtio(project);
     } else if (fmt == QLatin1String("txt") || fmt == QLatin1String("vegas_tsv") || fmt == QLatin1String("tsv")) {
-        payload = exportToVegasMarkersTsv(project, error);
+        payload = exportToVegasMarkersTsv(project);
     } else if (fmt == QLatin1String("csv") || fmt == QLatin1String("json")
                || fmt == QLatin1String("ffmetadata") || fmt == QLatin1String("ffmeta")
                || fmt == QLatin1String("matroska_xml") || fmt == QLatin1String("mkv_xml")
                || fmt == QLatin1String("ogm")
                || fmt == QLatin1String("youtube_txt") || fmt == QLatin1String("chapters_txt")) {
-        payload = exportMetadataPayload(project, fmt, MetadataScope::Auto, error);
+        payload = exportMetadataPayload(project, fmt, MetadataScope::Auto, &metadataErr);
     } else {
-        if (error)
-            *error = QStringLiteral("Unsupported timeline interchange format: %1").arg(fmt);
-        return false;
+        return std::unexpected(QStringLiteral("Unsupported timeline interchange format: %1").arg(fmt));
     }
 
-    return writePayloadToFile(filePath, payload, error);
+    if (payload.isEmpty()) {
+        return std::unexpected(metadataErr.isEmpty()
+                                   ? QStringLiteral("Failed to serialize timeline interchange data")
+                                   : metadataErr);
+    }
+
+    QFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        return std::unexpected(QStringLiteral("Could not write file: %1").arg(file.errorString()));
+    }
+    if (file.write(payload) != payload.size()) {
+        return std::unexpected(QStringLiteral("Incomplete write to %1").arg(filePath));
+    }
+    file.close();
+    return {};
 }
 
 } // namespace drift::interchange

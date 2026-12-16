@@ -819,8 +819,7 @@ bool MediaBinController::renderCopy(int assetIndex, double inSeconds, double out
     emit editChanged();
 
     (void)QtConcurrent::run(&m_workers, [this, spec, name, folderId]() {
-        QString error;
-        const bool ok = drift::editMedia(spec, &error, [this](double fraction) {
+        const auto edited = drift::editMedia(spec, [this](double fraction) {
             if (m_editCancel.loadRelaxed() != 0)
                 return false;
             QMetaObject::invokeMethod(
@@ -832,6 +831,8 @@ bool MediaBinController::renderCopy(int assetIndex, double inSeconds, double out
                 Qt::QueuedConnection);
             return true;
         });
+        const bool ok = edited.has_value();
+        const QString error = ok ? QString() : edited.error();
         const MediaInfo info = ok ? MediaProbe::probe(spec.outputPath) : MediaInfo();
 
         QMetaObject::invokeMethod(
@@ -939,8 +940,7 @@ void MediaBinController::startEditJob(const QString &assetId, const QString &nam
     }
 
     (void)QtConcurrent::run(&m_workers, [this, spec, assetId]() {
-        QString error;
-        const bool ok = drift::editMedia(spec, &error, [this](double fraction) {
+        const auto edited = drift::editMedia(spec, [this](double fraction) {
             if (m_editCancel.loadRelaxed() != 0)
                 return false;
             QMetaObject::invokeMethod(
@@ -954,6 +954,8 @@ void MediaBinController::startEditJob(const QString &assetId, const QString &nam
                 Qt::QueuedConnection);
             return true;
         });
+        const bool ok = edited.has_value();
+        const QString error = ok ? QString() : edited.error();
 
         QMetaObject::invokeMethod(
             this,

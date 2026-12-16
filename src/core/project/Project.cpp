@@ -1784,13 +1784,9 @@ void migrateClipLayoutTo31(const Project &project, Clip &clip)
 
 } // namespace
 
-Project Project::fromJson(const QJsonObject &object, QString *errorOut)
+Expected<Project> Project::fromJson(const QJsonObject &object)
 {
-    const auto fail = [errorOut](const QString &message) {
-        if (errorOut)
-            *errorOut = message;
-        return Project{};
-    };
+    const auto fail = [](const QString &message) { return std::unexpected(message); };
 
     // The earliest format did not write this key, hence the default rather than a required field.
     const int version = object.value(QStringLiteral("version")).toInt(1);
@@ -2136,8 +2132,6 @@ Project Project::fromJson(const QJsonObject &object, QString *errorOut)
         QDateTime::fromString(object.value(QStringLiteral("modifiedAt")).toString(), Qt::ISODate);
     project.m_modifiedAt = modified.isValid() ? modified : project.m_createdAt;
 
-    if (errorOut)
-        errorOut->clear();
     return project;
 }
 

@@ -3646,7 +3646,7 @@ void AppController::rippleDeleteSelection()
 {
     const bool ripple = m_rippleEnabled;
     m_rippleEnabled = true;
-    deleteSelection(/*withPinnedAdjustments=*/false);
+    (void)deleteSelection(/*withPinnedAdjustments=*/false);
     m_rippleEnabled = ripple;
 }
 

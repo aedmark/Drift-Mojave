@@ -1875,9 +1875,9 @@ bool isVegasProject(const QString &filePath)
     return isVegasData(header);
 }
 
-std::optional<Project> readProject(const QString &filePath, QString *error,
-                                   drift::interchange::InterchangeReport *report,
-                                   QSet<QString> visitedPaths, int depth)
+Expected<Project> readProject(const QString &filePath,
+                              drift::interchange::InterchangeReport *report,
+                              QSet<QString> visitedPaths, int depth)
 {
     const QString canon = QFileInfo(filePath).canonicalFilePath();
     if (!canon.isEmpty())
@@ -1885,13 +1885,11 @@ std::optional<Project> readProject(const QString &filePath, QString *error,
 
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QStringLiteral("Could not open file: ") + filePath;
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Could not open file: %1").arg(filePath));
     }
     const QByteArray data = file.readAll();
     const QString sourceDir = QFileInfo(filePath).canonicalPath();
-    return readProjectData(data, sourceDir, error, report, visitedPaths, depth);
+    return readProjectData(data, sourceDir, report, visitedPaths, depth);
 }
 
 ProjectSummary parseProjectSummary(const QByteArray &data)
@@ -2030,15 +2028,12 @@ ProjectSummary parseProjectSummary(const QByteArray &data)
     return summary;
 }
 
-std::optional<Project> readProjectData(const QByteArray &data, const QString &sourceDir,
-                                       QString *error,
-                                       drift::interchange::InterchangeReport *report,
-                                       QSet<QString> visitedPaths, int depth)
+Expected<Project> readProjectData(const QByteArray &data, const QString &sourceDir,
+                                  drift::interchange::InterchangeReport *report,
+                                  QSet<QString> visitedPaths, int depth)
 {
     if (data.size() < 64 || !isVegasData(data)) {
-        if (error)
-            *error = QStringLiteral("Not a valid Sony/MAGIX Wave64 RIFF project");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Not a valid VEGAS Pro project file"));
     }
 
     const auto *bytes = reinterpret_cast<const uint8_t *>(data.constData());
@@ -2047,9 +2042,7 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
     // Chunk 0: Project settings (starts at offset 40)
     const quint64 c0Size = readU64LE(bytes + 56);
     if (c0Size < 24 || 64 + c0Size - 24 > static_cast<quint64>(totalSize)) {
-        if (error)
-            *error = QStringLiteral("Corrupted Wave64 project header");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("The VEGAS Pro project header is corrupted"));
     }
 
     const uint8_t *c0Payload = bytes + 64;
@@ -2303,8 +2296,7 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
                         if (!canon.isEmpty() && !visitedPaths.contains(canon)) {
                             QSet<QString> childVisited = visitedPaths;
                             childVisited.insert(canon);
-                            QString nestedError;
-                            auto optNested = readProject(resolved, &nestedError, report, childVisited, depth + 1);
+                            auto optNested = readProject(resolved, report, childVisited, depth + 1);
                             if (!optNested.has_value() && report) {
                                 report->add(drift::interchange::InterchangeIssue::Severity::Dropped,
                                             QStringLiteral("nested"),
@@ -3100,9 +3092,7 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
     }
 
     if (project.tracks().isEmpty()) {
-        if (error)
-            *error = QStringLiteral("No timeline tracks found in VEGAS project");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("No timeline tracks found in the VEGAS Pro project"));
     }
 
     // Link clips via native VEGAS event groups (kTypeEventGroupList)

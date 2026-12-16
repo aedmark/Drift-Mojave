@@ -117,34 +117,26 @@ bool looksLikeZip(const QByteArray &head)
     return head.size() >= 4 && readU32(head.constData()) == kZipLocalHeaderMagic;
 }
 
-QList<Entry> readEntries(QFile &file, QString *error)
+Expected<QList<Entry>> readEntries(QFile &file)
 {
     const qint64 eocdPos = findEOCD(file);
     if (eocdPos < 0) {
-        if (error)
-            *error = QObject::tr("Not a valid ZIP archive");
-        return {};
+        return std::unexpected(QObject::tr("Not a valid ZIP archive"));
     }
 
-    auto fail = [&] -> QList<Entry> {
-        if (error)
-            *error = QObject::tr("Not a valid ZIP archive");
-        return {};
-    };
-
     if (!file.seek(eocdPos))
-        return fail();
+        return std::unexpected(QObject::tr("Not a valid ZIP archive"));
 
     const QByteArray eocdData = file.read(22);
     if (eocdData.size() < 22)
-        return fail();
+        return std::unexpected(QObject::tr("Not a valid ZIP archive"));
 
     const quint16 totalEntries = readU16(eocdData.constData() + 10);
     const quint32 cdOffset = readU32(eocdData.constData() + 16);
 
     // The central directory sits before the end record; QFile::seek() past the end succeeds.
     if (cdOffset > eocdPos || !file.seek(cdOffset))
-        return fail();
+        return std::unexpected(QObject::tr("Not a valid ZIP archive"));
 
     QList<Entry> entries;
     entries.reserve(totalEntries);

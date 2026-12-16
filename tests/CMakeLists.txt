@@ -832,3 +832,9 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     target_compile_definitions(tst_farm PRIVATE DRIFT_VERSION="${PROJECT_VERSION}")
     add_test(NAME Farm COMMAND tst_farm)
 endif()
+
+if(DRIFT_FUZZ)
+    add_subdirectory(fuzz)
+endif()
+
+drift_directory_warnings()

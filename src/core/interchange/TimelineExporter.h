@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QByteArray>
@@ -38,10 +39,10 @@ QList<MetadataEntry> collectMetadataEntries(const Project &project,
                                             MetadataScope scope = MetadataScope::Auto,
                                             bool chapterPreferred = false);
 
-QByteArray exportToFcpxml(const Project &project, QString *error = nullptr);
-QByteArray exportToEdl(const Project &project, QString *error = nullptr);
-QByteArray exportToOtio(const Project &project, QString *error = nullptr);
-QByteArray exportToVegasMarkersTsv(const Project &project, QString *error = nullptr);
+QByteArray exportToFcpxml(const Project &project);
+QByteArray exportToEdl(const Project &project);
+QByteArray exportToOtio(const Project &project);
+QByteArray exportToVegasMarkersTsv(const Project &project);
 
 QByteArray exportToCsv(const Project &project,
                        MetadataScope scope = MetadataScope::Auto,
@@ -76,8 +77,8 @@ bool exportProjectMetadata(const Project &project, const QString &filePath,
 
 // Exports the project to `.fcpxml`, `.edl`, `.otio`, `.txt` (VEGAS TSV), or any metadata format.
 // When `format` is empty, the format is inferred from `filePath`'s suffix.
-bool exportProjectInterchange(const Project &project, const QString &filePath,
-                              const QString &format = QString(), QString *error = nullptr);
+[[nodiscard]] Expected<> exportProjectInterchange(const Project &project, const QString &filePath,
+                                                  const QString &format = QString());
 
 } // namespace interchange
 } // namespace drift
