@@ -4651,9 +4651,9 @@ void CoreTest::velocityEnvelopeProjectJsonRoundTrip()
     project.tracks()[0].clips.append(clip);
 
     const QJsonObject json = project.toJson();
-    QString err;
-    const drift::Project loaded = drift::Project::fromJson(json, &err);
-    QVERIFY2(err.isEmpty(), qPrintable(err));
+    const auto loadedRes = drift::Project::fromJson(json);
+    QVERIFY2(loadedRes.has_value(), loadedRes ? "" : qPrintable(loadedRes.error()));
+    const drift::Project &loaded = *loadedRes;
 
     const drift::Clip &loadedClip = loaded.tracks()[0].clips[0];
     QVERIFY(loadedClip.hasVelocityEnvelope());
@@ -9747,9 +9747,9 @@ void CoreTest::clipLockedAndBusOutputBusRoundTrip()
     p.audioBuses().append(subBus);
 
     const QJsonObject json = p.toJson();
-    QString err;
-    const drift::Project loaded = drift::Project::fromJson(json, &err);
-    QVERIFY2(err.isEmpty(), qPrintable(err));
+    const auto loadedRes = drift::Project::fromJson(json);
+    QVERIFY2(loadedRes.has_value(), loadedRes ? "" : qPrintable(loadedRes.error()));
+    const drift::Project &loaded = *loadedRes;
     QCOMPARE(loaded.tracks().at(0).clips.at(0).locked, true);
     QCOMPARE(loaded.audioBuses().size(), 2);
     QCOMPARE(loaded.audioBuses().at(0).outputBusId, QStringLiteral("bus-master-sub"));
@@ -9780,9 +9780,9 @@ void CoreTest::projectRationalFpsAndSmpteTimecode()
 
     // Round-trip via JSON
     const QJsonObject json = p.toJson();
-    QString err;
-    const drift::Project loaded = drift::Project::fromJson(json, &err);
-    QVERIFY2(err.isEmpty(), qPrintable(err));
+    const auto loadedRes = drift::Project::fromJson(json);
+    QVERIFY2(loadedRes.has_value(), loadedRes ? "" : qPrintable(loadedRes.error()));
+    const drift::Project &loaded = *loadedRes;
     QCOMPARE(loaded.fpsNum(), 30000);
     QCOMPARE(loaded.fpsDen(), 1001);
     QVERIFY(loaded.dropFrame());
@@ -9793,8 +9793,9 @@ void CoreTest::projectRationalFpsAndSmpteTimecode()
     legacy.remove(QStringLiteral("fpsDen"));
     legacy.remove(QStringLiteral("dropFrame"));
     legacy[QStringLiteral("fps")] = 24;
-    const drift::Project legacyProj = drift::Project::fromJson(legacy, &err);
-    QVERIFY2(err.isEmpty(), qPrintable(err));
+    const auto legacyProjRes = drift::Project::fromJson(legacy);
+    QVERIFY2(legacyProjRes.has_value(), legacyProjRes ? "" : qPrintable(legacyProjRes.error()));
+    const drift::Project &legacyProj = *legacyProjRes;
     QCOMPARE(legacyProj.fpsNum(), 24);
     QCOMPARE(legacyProj.fpsDen(), 1);
     QVERIFY(!legacyProj.dropFrame());

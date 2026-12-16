@@ -310,15 +310,17 @@ void SmartRenderTest::h264MidGopSmartRenderDecodesCleanly()
 
     // Export to MKV and verify Matroska in-band SPS/PPS splicing.
     const QString outMkv = dir.filePath(QStringLiteral("out_smart.mkv"));
+    const auto mkvRes = Exporter::run(proj, settings, outMkv);
+    QVERIFY2(mkvRes.has_value(), mkvRes ? "" : qPrintable(mkvRes.error()));
     QString err;
-    QVERIFY2(Exporter::run(proj, settings, outMkv, &err), qPrintable(err));
     int vMkv = 0;
     QVERIFY2(verifyDecodesCleanly(outMkv, &vMkv, nullptr, &err), qPrintable(err));
     QCOMPARE(vMkv, 72);
 
     // Export to MP4 and verify every frame decodes cleanly.
     const QString outMp4 = dir.filePath(QStringLiteral("out_smart.mp4"));
-    QVERIFY2(Exporter::run(proj, settings, outMp4, &err), qPrintable(err));
+    const auto mp4Res = Exporter::run(proj, settings, outMp4);
+    QVERIFY2(mp4Res.has_value(), mp4Res ? "" : qPrintable(mp4Res.error()));
     int vFrames = 0;
     int aFrames = 0;
     QVERIFY2(verifyDecodesCleanly(outMp4, &vFrames, &aFrames, &err), qPrintable(err));
@@ -396,8 +398,9 @@ void SmartRenderTest::h264SmartRenderWithModifiedMiddleClip()
     QCOMPARE(plan.copiedGopCount, 3); // 2 GOPs from c1 + 1 GOP from c3
 
     const QString outMp4 = dir.filePath(QStringLiteral("out_mixed.mp4"));
+    const auto res = Exporter::run(proj, settings, outMp4);
+    QVERIFY2(res.has_value(), res ? "" : qPrintable(res.error()));
     QString err;
-    QVERIFY2(Exporter::run(proj, settings, outMp4, &err), qPrintable(err));
     int vFrames = 0;
     QVERIFY2(verifyDecodesCleanly(outMp4, &vFrames, nullptr, &err), qPrintable(err));
     QCOMPARE(vFrames, 120);
@@ -451,8 +454,9 @@ void SmartRenderTest::hevcMidGopSmartRenderDecodesCleanly()
     QCOMPARE(plan.copiedGopCount, 2);
 
     const QString outMp4 = dir.filePath(QStringLiteral("out_hevc.mp4"));
+    const auto res = Exporter::run(proj, settings, outMp4);
+    QVERIFY2(res.has_value(), res ? "" : qPrintable(res.error()));
     QString err;
-    QVERIFY2(Exporter::run(proj, settings, outMp4, &err), qPrintable(err));
     int vFrames = 0;
     QVERIFY2(verifyDecodesCleanly(outMp4, &vFrames, nullptr, &err), qPrintable(err));
     QCOMPARE(vFrames, 72);

@@ -9119,9 +9119,9 @@ void EditorStateTest::trackAndMasterAudioFxRacks()
     state.setMasterAudioEffectEnabled(0, true);
 
     const QJsonObject json = state.project()->toJson();
-    QString parseErr;
-    const drift::Project loaded = drift::Project::fromJson(json, &parseErr);
-    QVERIFY2(parseErr.isEmpty(), qPrintable(parseErr));
+    const auto loadedRes = drift::Project::fromJson(json);
+    QVERIFY2(loadedRes.has_value(), loadedRes ? "" : qPrintable(loadedRes.error()));
+    const drift::Project &loaded = *loadedRes;
     QCOMPARE(loaded.tracks().at(1).audioEffects.size(), 1);
     QCOMPARE(loaded.tracks().at(1).audioEffects.at(0).catalogId, QStringLiteral("utility.eq"));
     QCOMPARE(loaded.tracks().at(1).audioEffects.at(0).parameters.value(QStringLiteral("low")).toDouble(), 4.5);
@@ -9177,9 +9177,9 @@ void EditorStateTest::projectNotesAndMetadataRoundTrip()
     QVERIFY(json.contains(QStringLiteral("description")));
     QCOMPARE(json.value(QStringLiteral("notes")).toString(), QStringLiteral("Remaster notes for audio and video"));
 
-    QString err;
-    const drift::Project loaded = drift::Project::fromJson(json, &err);
-    QVERIFY2(err.isEmpty(), qPrintable(err));
+    const auto loadedRes = drift::Project::fromJson(json);
+    QVERIFY2(loadedRes.has_value(), loadedRes ? "" : qPrintable(loadedRes.error()));
+    const drift::Project &loaded = *loadedRes;
     QCOMPARE(loaded.name(), QStringLiteral("Episode 3"));
     QCOMPARE(loaded.author(), QStringLiteral("Gordon K"));
     QCOMPARE(loaded.notes(), QStringLiteral("Remaster notes for audio and video"));
@@ -9680,7 +9680,9 @@ void EditorStateTest::vegasMultiTakeManagementAndCycling()
 
     // 11. Project JSON Serialization Roundtrip
     const QJsonObject json = state.project()->toJson();
-    const drift::Project restored = drift::Project::fromJson(json);
+    const auto restoredRes = drift::Project::fromJson(json);
+    QVERIFY2(restoredRes.has_value(), restoredRes ? "" : qPrintable(restoredRes.error()));
+    const drift::Project &restored = *restoredRes;
     QCOMPARE(restored.tracks().at(0).clips.at(0).takes.size(), 2);
     QCOMPARE(restored.tracks().at(0).clips.at(0).activeTakeIndex,
              state.project()->tracks().at(0).clips.at(0).activeTakeIndex);
@@ -9837,7 +9839,9 @@ void EditorStateTest::vegasEventGroupingAndIgnoreGrouping()
 
     // 11. Serialization Roundtrip
     const QJsonObject json = state.project()->toJson();
-    const drift::Project restored = drift::Project::fromJson(json);
+    const auto restoredRes = drift::Project::fromJson(json);
+    QVERIFY2(restoredRes.has_value(), restoredRes ? "" : qPrintable(restoredRes.error()));
+    const drift::Project &restored = *restoredRes;
     QCOMPARE(restored.tracks().at(0).clips.at(0).linkId, g4);
     QVERIFY(restored.tracks().at(0).clips.at(0).linkLoose);
 }
@@ -21965,9 +21969,9 @@ void EditorStateTest::vegasMediaPoolFxPreTimelineProcessing()
 
     // 10. Test JSON persistence roundtrip
     const QJsonObject json = state.project()->toJson();
-    QString err;
-    const drift::Project roundtripped = drift::Project::fromJson(json, &err);
-    QVERIFY(err.isEmpty());
+    const auto roundtrippedRes = drift::Project::fromJson(json);
+    QVERIFY2(roundtrippedRes.has_value(), roundtrippedRes ? "" : qPrintable(roundtrippedRes.error()));
+    const drift::Project &roundtripped = *roundtrippedRes;
     const drift::MediaAsset *rtV = roundtripped.asset(QStringLiteral("asset_v1"));
     QVERIFY(rtV != nullptr);
     QCOMPARE(rtV->effects.size(), 2);
@@ -22018,9 +22022,9 @@ void EditorStateTest::trackEnvelopesCrudUndoAndRoundTrip()
     state.addTrackEnvelopePoint(1, QStringLiteral("mute"), 1.0, 0.0);
 
     // JSON persistence round-trip
-    QString err;
-    const drift::Project reloaded = drift::Project::fromJson(state.project()->toJson(), &err);
-    QVERIFY2(err.isEmpty(), qPrintable(err));
+    const auto reloadedRes = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(reloadedRes.has_value(), reloadedRes ? "" : qPrintable(reloadedRes.error()));
+    const drift::Project &reloaded = *reloadedRes;
     QVERIFY(reloaded.tracks().at(1).showVolumeEnvelope);
     QVERIFY(qAbs(reloaded.tracks().at(1).volumeEnvelope.evaluateAt(drift::secondsToUs(2.0)) - 1.5) < 1e-4);
     QVERIFY(qAbs(reloaded.tracks().at(0).compositeEnvelope.evaluateAt(drift::secondsToUs(1.0)) - 0.4) < 1e-4);
@@ -22142,9 +22146,9 @@ void EditorStateTest::audioSwitchesPitchAndNormalizeUndoRoundTrip()
     state.setClipAudioChannelMode(0, 0, QStringLiteral("combineMono"));
 
     // JSON persistence round-trip
-    QString err;
-    const drift::Project reloaded = drift::Project::fromJson(state.project()->toJson(), &err);
-    QVERIFY2(err.isEmpty(), qPrintable(err));
+    const auto reloadedRes = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(reloadedRes.has_value(), reloadedRes ? "" : qPrintable(reloadedRes.error()));
+    const drift::Project &reloaded = *reloadedRes;
     const drift::Clip &rc = reloaded.tracks().at(0).clips.at(0);
     QCOMPARE(rc.pitchSemitones, 5.0);
     QVERIFY(rc.lockPitchToStretch);
@@ -22259,7 +22263,9 @@ void EditorStateTest::audioBusesSendsCrudUndoAndRoundTrip()
     QCOMPARE(state.trackOutputBus(0), busId);
     QCOMPARE(state.trackAudioSends(0).size(), 1);
 
-    const drift::Project reloaded = drift::Project::fromJson(state.project()->toJson());
+    const auto reloadedRes = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(reloadedRes.has_value(), reloadedRes ? "" : qPrintable(reloadedRes.error()));
+    const drift::Project &reloaded = *reloadedRes;
     QCOMPARE(reloaded.audioBuses().size(), 1);
     QCOMPARE(reloaded.audioBuses().at(0).name, QStringLiteral("Dialogue"));
     QVERIFY(qAbs(reloaded.audioBuses().at(0).volume - 0.75) < 1e-6);
@@ -22338,7 +22344,9 @@ void EditorStateTest::videoTrackFxMasterFxTrackMotionAndParentCompositeRoundTrip
     QCOMPARE(state.project()->tracks().at(1).compositeBlendMode, drift::BlendMode::SoftLight);
     state.setTrackCompositeBlendMode(1, QStringLiteral("multiply"));
 
-    const drift::Project reloaded = drift::Project::fromJson(state.project()->toJson());
+    const auto reloadedRes = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(reloadedRes.has_value(), reloadedRes ? "" : qPrintable(reloadedRes.error()));
+    const drift::Project &reloaded = *reloadedRes;
     QCOMPARE(reloaded.tracks().at(0).effects.size(), 1);
     QCOMPARE(reloaded.masterVideoEffects().size(), 1);
     QVERIFY(reloaded.tracks().at(1).motion.enabled);
@@ -22494,7 +22502,9 @@ void EditorStateTest::regionsCrudTemplateFormattingAndBatchExportUndoRoundTrip()
     QCOMPARE(preview, QStringLiteral("Mojave Demo_Outro_ Cut_1_02.wav"));
 
     // JSON round-trip
-    const drift::Project reloaded = drift::Project::fromJson(state.project()->toJson());
+    const auto reloadedRes = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(reloadedRes.has_value(), reloadedRes ? "" : qPrintable(reloadedRes.error()));
+    const drift::Project &reloaded = *reloadedRes;
     QCOMPARE(reloaded.regions().size(), 2);
     QCOMPARE(reloaded.regions().at(0).label, QStringLiteral("Opening"));
     QCOMPARE(reloaded.regions().at(1).startUs, drift::secondsToUs(0.5));
@@ -23527,9 +23537,9 @@ void EditorStateTest::trackFoldersRenderQueueAndWorkspaces()
     QVERIFY(state.project()->tracks().at(1).folderCollapsed);
 
     // JSON round-trip preserves folderName & folderCollapsed
-    QString err;
-    const drift::Project reloaded = drift::Project::fromJson(state.project()->toJson(), &err);
-    QVERIFY2(err.isEmpty(), qPrintable(err));
+    const auto reloadedRes = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(reloadedRes.has_value(), reloadedRes ? "" : qPrintable(reloadedRes.error()));
+    const drift::Project &reloaded = *reloadedRes;
     QCOMPARE(reloaded.tracks().at(0).folderName, QStringLiteral("Dialogue"));
     QVERIFY(reloaded.tracks().at(0).folderCollapsed);
 
@@ -23857,8 +23867,8 @@ void EditorStateTest::vegasImportSummaryAndProjectSnapshots()
     bm.timeUs = 1 * drift::kUsPerSecond;
     proj.bookmarks().append(bm);
 
-    QString err;
-    QVERIFY(state.applyProjectJson(QJsonDocument(proj.toJson()).toJson(QJsonDocument::Compact), &err));
+    const auto applied = state.applyProjectJson(QJsonDocument(proj.toJson()).toJson(QJsonDocument::Compact));
+    QVERIFY2(applied.has_value(), applied ? "" : qPrintable(applied.error()));
 
     const QVariantMap report =
         state.projectFile()->buildVegasImportReportForCurrentProject(QStringLiteral("/tmp/test.veg"), 1);
@@ -23945,8 +23955,8 @@ void EditorStateTest::snapshotRestoreAndMulticamCutNavigation()
     proj.tracks().clear();
     proj.tracks().append(v1);
 
-    QString err;
-    QVERIFY(state.applyProjectJson(QJsonDocument(proj.toJson()).toJson(QJsonDocument::Compact), &err));
+    const auto applied = state.applyProjectJson(QJsonDocument(proj.toJson()).toJson(QJsonDocument::Compact));
+    QVERIFY2(applied.has_value(), applied ? "" : qPrintable(applied.error()));
     QCOMPARE(state.multicamCutCount(), 3);
 
     state.setPlayheadSeconds(0.0);

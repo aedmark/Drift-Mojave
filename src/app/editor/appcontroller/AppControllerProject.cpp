@@ -885,8 +885,12 @@ bool runSliceWithLosslessFallback(const drift::Project &snapshot,
 {
     if (usedFallbackOut)
         *usedFallbackOut = false;
-    if (!requestedSettings.streamCopy)
-        return Exporter::run(snapshot, requestedSettings, outputPath, errorOut, progress);
+    if (!requestedSettings.streamCopy) {
+        const auto exported = Exporter::run(snapshot, requestedSettings, outputPath, progress);
+        if (!exported && errorOut)
+            *errorOut = exported.error();
+        return exported.has_value();
+    }
 
     const drift::LosslessCutPlan plan = drift::LosslessExporter::analyze(snapshot, requestedSettings);
     if (plan.eligible) {
@@ -916,7 +920,10 @@ bool runSliceWithLosslessFallback(const drift::Project &snapshot,
         fallback.audioCodecId = QStringLiteral("aac");
     if (usedFallbackOut)
         *usedFallbackOut = true;
-    return Exporter::run(snapshot, fallback, outputPath, errorOut, progress);
+    const auto exported = Exporter::run(snapshot, fallback, outputPath, progress);
+    if (!exported && errorOut)
+        *errorOut = exported.error();
+    return exported.has_value();
 }
 } // namespace
 
@@ -3673,20 +3680,19 @@ QString AppController::importNestedProject(const QUrl &url, double atSeconds)
             loaded = std::move(*vegasProj);
         else
             err = vegasProj.error();
-    } else if (const auto bundle = drift::bundle::readManifest(path, &err); bundle.has_value()) {
+    } else if (const auto bundle = drift::bundle::readManifest(path); bundle.has_value()) {
         const QString extractDir = QDir(projectMediaDir(m_project.id()))
                                        .filePath(QStringLiteral("nested_%1").arg(
                                            bundle->projectId.isEmpty()
                                                ? QUuid::createUuid().toString(QUuid::WithoutBraces)
                                                : bundle->projectId));
         QDir().mkpath(extractDir);
-        drift::bundle::extract(path, extractDir, {}, &pathRemap, &err);
-        QString parseErr;
-        drift::Project parsed = drift::Project::fromJson(bundle->document, &parseErr);
-        if (!parseErr.isEmpty())
-            err = parseErr;
+        if (const auto extracted = drift::bundle::extract(path, extractDir, {}, &pathRemap); !extracted)
+            err = extracted.error();
+        if (const auto parsed = drift::Project::fromJson(bundle->document); !parsed)
+            err = parsed.error();
         else
-            loaded = std::move(parsed);
+            loaded = *parsed;
     } else {
         err.clear();
         QFile f(path);
@@ -3699,9 +3705,10 @@ QString AppController::importNestedProject(const QUrl &url, double atSeconds)
             setLastMessage(tr("Unrecognized nested project format"), QStringLiteral("error"));
             return {};
         }
-        drift::Project parsed = drift::Project::fromJson(doc.object(), &err);
-        if (err.isEmpty())
-            loaded = std::move(parsed);
+        if (const auto parsed = drift::Project::fromJson(doc.object()); !parsed)
+            err = parsed.error();
+        else
+            loaded = *parsed;
     }
 
     if (!loaded.has_value()) {

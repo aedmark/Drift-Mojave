@@ -1103,10 +1103,9 @@ void ProjectFileController::loadPremiereProject(const QUrl &url)
         return;
     }
 
-    QString readError;
-    const std::optional<drift::Project> proj = drift::prproj::readProject(path, &readError);
+    const auto proj = drift::prproj::readProject(path);
     if (!proj) {
-        m_app->setLastMessage(readError.isEmpty() ? tr("Failed to open Premiere Pro project") : readError,
+        m_app->setLastMessage(proj.error().isEmpty() ? tr("Failed to open Premiere Pro project") : proj.error(),
                        QStringLiteral("error"));
         return;
     }
@@ -1116,9 +1115,8 @@ void ProjectFileController::loadPremiereProject(const QUrl &url)
 
     const QByteArray data = QJsonDocument(proj->toJson()).toJson(QJsonDocument::Compact);
 
-    QString error;
-    if (!m_app->applyProjectJson(data, &error)) {
-        m_app->setLastMessage(error, QStringLiteral("error"));
+    if (const auto applied = m_app->applyProjectJson(data); !applied) {
+        m_app->setLastMessage(applied.error(), QStringLiteral("error"));
         return;
     }
 
@@ -1144,10 +1142,9 @@ void ProjectFileController::importMogrt(const QUrl &url)
         QDir(base).filePath(QStringLiteral("templates/%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
     QDir().mkpath(destDir);
 
-    QString readError;
-    const std::optional<drift::mogrt::MogrtTemplate> tmpl = drift::mogrt::readTemplate(path, destDir, &readError);
+    const auto tmpl = drift::mogrt::readTemplate(path, destDir);
     if (!tmpl) {
-        m_app->setLastMessage(readError.isEmpty() ? tr("Failed to unpack Motion Graphics Template") : readError,
+        m_app->setLastMessage(tmpl.error().isEmpty() ? tr("Failed to unpack Motion Graphics Template") : tmpl.error(),
                        QStringLiteral("error"));
         return;
     }
@@ -1167,9 +1164,8 @@ void ProjectFileController::importMogrt(const QUrl &url)
         insertTime = m_app->m_playheadUs;
     }
 
-    QString applyError;
-    if (!drift::mogrt::applyTemplateToProject(*tmpl, m_app->m_project, insertTime, &applyError)) {
-        m_app->setLastMessage(applyError.isEmpty() ? tr("Failed to apply template to project") : applyError,
+    if (const auto applied = drift::mogrt::applyTemplateToProject(*tmpl, m_app->m_project, insertTime); !applied) {
+        m_app->setLastMessage(applied.error().isEmpty() ? tr("Failed to apply template to project") : applied.error(),
                        QStringLiteral("error"));
         return;
     }
@@ -1193,10 +1189,9 @@ void ProjectFileController::loadKdenliveProject(const QUrl &url)
         return;
     }
 
-    QString readError;
-    const std::optional<drift::Project> proj = drift::kdenlive::readProject(path, &readError);
+    const auto proj = drift::kdenlive::readProject(path);
     if (!proj) {
-        m_app->setLastMessage(readError.isEmpty() ? tr("Failed to open Kdenlive / MLT project") : readError,
+        m_app->setLastMessage(proj.error().isEmpty() ? tr("Failed to open Kdenlive / MLT project") : proj.error(),
                        QStringLiteral("error"));
         return;
     }
@@ -1206,9 +1201,8 @@ void ProjectFileController::loadKdenliveProject(const QUrl &url)
 
     const QByteArray data = QJsonDocument(proj->toJson()).toJson(QJsonDocument::Compact);
 
-    QString error;
-    if (!m_app->applyProjectJson(data, &error)) {
-        m_app->setLastMessage(error, QStringLiteral("error"));
+    if (const auto applied = m_app->applyProjectJson(data); !applied) {
+        m_app->setLastMessage(applied.error(), QStringLiteral("error"));
         return;
     }
 
@@ -1229,11 +1223,11 @@ void ProjectFileController::loadResolveProject(const QUrl &url)
         return;
     }
 
-    QString readError;
-    const std::optional<drift::Project> proj = drift::resolve::readProject(path, &readError);
+    const auto proj = drift::resolve::readProject(path);
     if (!proj) {
-        m_app->setLastMessage(readError.isEmpty() ? tr("Failed to open DaVinci Resolve project / timeline") : readError,
-                       QStringLiteral("error"));
+        m_app->setLastMessage(
+            proj.error().isEmpty() ? tr("Failed to open DaVinci Resolve project / timeline") : proj.error(),
+            QStringLiteral("error"));
         return;
     }
 
@@ -1242,9 +1236,8 @@ void ProjectFileController::loadResolveProject(const QUrl &url)
 
     const QByteArray data = QJsonDocument(proj->toJson()).toJson(QJsonDocument::Compact);
 
-    QString error;
-    if (!m_app->applyProjectJson(data, &error)) {
-        m_app->setLastMessage(error, QStringLiteral("error"));
+    if (const auto applied = m_app->applyProjectJson(data); !applied) {
+        m_app->setLastMessage(applied.error(), QStringLiteral("error"));
         return;
     }
 
@@ -1264,10 +1257,9 @@ void ProjectFileController::loadEdlTimeline(const QUrl &url)
         return;
     }
 
-    QString readError;
-    const std::optional<drift::Project> proj = drift::edl::readProject(path, &readError);
+    const auto proj = drift::edl::readProject(path);
     if (!proj) {
-        m_app->setLastMessage(readError.isEmpty() ? tr("Failed to open Edit Decision List (.edl)") : readError,
+        m_app->setLastMessage(proj.error().isEmpty() ? tr("Failed to open Edit Decision List (.edl)") : proj.error(),
                        QStringLiteral("error"));
         return;
     }
@@ -1276,9 +1268,8 @@ void ProjectFileController::loadEdlTimeline(const QUrl &url)
 
     const QByteArray data = QJsonDocument(proj->toJson()).toJson(QJsonDocument::Compact);
 
-    QString error;
-    if (!m_app->applyProjectJson(data, &error)) {
-        m_app->setLastMessage(error, QStringLiteral("error"));
+    if (const auto applied = m_app->applyProjectJson(data); !applied) {
+        m_app->setLastMessage(applied.error(), QStringLiteral("error"));
         return;
     }
 
@@ -1298,11 +1289,11 @@ void ProjectFileController::loadOtioTimeline(const QUrl &url)
         return;
     }
 
-    QString readError;
-    const std::optional<drift::Project> proj = drift::otio::readProject(path, &readError);
+    const auto proj = drift::otio::readProject(path);
     if (!proj) {
-        m_app->setLastMessage(readError.isEmpty() ? tr("Failed to open OpenTimelineIO (.otio) sequence") : readError,
-                       QStringLiteral("error"));
+        m_app->setLastMessage(
+            proj.error().isEmpty() ? tr("Failed to open OpenTimelineIO (.otio) sequence") : proj.error(),
+            QStringLiteral("error"));
         return;
     }
 
@@ -1310,9 +1301,8 @@ void ProjectFileController::loadOtioTimeline(const QUrl &url)
 
     const QByteArray data = QJsonDocument(proj->toJson()).toJson(QJsonDocument::Compact);
 
-    QString error;
-    if (!m_app->applyProjectJson(data, &error)) {
-        m_app->setLastMessage(error, QStringLiteral("error"));
+    if (const auto applied = m_app->applyProjectJson(data); !applied) {
+        m_app->setLastMessage(applied.error(), QStringLiteral("error"));
         return;
     }
 
@@ -1599,7 +1589,10 @@ void ProjectFileController::loadProject(const QUrl &url)
             } else {
                 result->projectName = proj->name();
                 const QByteArray data = QJsonDocument(proj->toJson()).toJson(QJsonDocument::Compact);
-                result->parsed = AppController::parseProjectJson(data, &result->error);
+                if (auto parsed = AppController::parseProjectJson(data))
+                    result->parsed = std::move(*parsed);
+                else
+                    result->error = parsed.error();
             }
             deliver();
             return;
@@ -2445,7 +2438,13 @@ bool ProjectFileController::saveStandaloneProjectBundle(const drift::Project &pr
     capture.embedSource = embedSource;
     capture.projectId = project.id();
     QList<drift::bundle::MediaEntry> media;
-    return writeBundle(path, capture, {}, &media, error);
+    const auto written = writeBundle(path, capture, {}, &media);
+    if (!written) {
+        if (error)
+            *error = written.error();
+        return false;
+    }
+    return true;
 }
 
 QVariantList ProjectFileController::recentProjects() const
@@ -3180,9 +3179,8 @@ QVariantMap ProjectFileController::saveProjectSnapshot(const QString &label,
 
     const SaveCapture capture = captureSave(/*embedSource=*/false);
     const drift::bundle::WriteRequest request = completeRequest(capture);
-    QString error;
-    if (!drift::bundle::write(targetPath, request, nullptr, &error)) {
-        const QString err = error.isEmpty() ? tr("Failed to write snapshot") : error;
+    if (const auto written = drift::bundle::write(targetPath, request, nullptr); !written) {
+        const QString err = written.error().isEmpty() ? tr("Failed to write snapshot") : written.error();
         m_app->setLastMessage(err, QStringLiteral("error"));
         return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), err}};
     }

@@ -194,7 +194,9 @@ void AudioRemixTest::projectJsonRoundTripAndSplitPreservesRemix()
     project.tracks().append(audio);
 
     const QJsonObject json = project.toJson();
-    const Project loaded = Project::fromJson(json);
+    const auto loadedRes = Project::fromJson(json);
+    QVERIFY2(loadedRes.has_value(), loadedRes ? "" : qPrintable(loadedRes.error()));
+    const Project &loaded = *loadedRes;
     QCOMPARE(loaded.tracks().size(), 2);
     QVERIFY(!loaded.tracks().at(1).clips.isEmpty());
     const Clip &loadedClip = loaded.tracks().at(1).clips.at(0);

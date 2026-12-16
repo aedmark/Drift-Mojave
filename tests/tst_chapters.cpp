@@ -122,9 +122,9 @@ void ChaptersTest::projectSerializationPreservesAssetChapters()
     project.addAsset(asset);
 
     const QJsonObject obj = project.toJson();
-    QString err;
-    const drift::Project reloaded = drift::Project::fromJson(obj, &err);
-    QVERIFY2(err.isEmpty(), qPrintable(err));
+    const auto reloadedRes = drift::Project::fromJson(obj);
+    QVERIFY2(reloadedRes.has_value(), reloadedRes ? "" : qPrintable(reloadedRes.error()));
+    const drift::Project &reloaded = *reloadedRes;
     const drift::MediaAsset *loadedAsset = reloaded.asset(QStringLiteral("asset-ch"));
     QVERIFY(loadedAsset != nullptr);
     QCOMPARE(loadedAsset->chapters.size(), 2);

@@ -1948,10 +1948,8 @@ Expected<> AppController::deleteSelection(bool withPinnedAdjustments, std::optio
         if (isValidClipIndex(pair.first, pair.second)
             && !pinnedAdjustments.contains(pair)
             && m_project.tracks().at(pair.first).clips.at(pair.second).locked) {
-            if (error)
-                *error = QStringLiteral("Clip is locked");
             setLastMessage(tr("Clip is locked"), QStringLiteral("warning"));
-            return false;
+            return std::unexpected(QStringLiteral("Clip is locked"));
         }
     }
     for (const QPair<int, int> &pair : pairs) {
@@ -2001,7 +1999,7 @@ Expected<> AppController::deleteSelection(bool withPinnedAdjustments, std::optio
         }
     };
 
-    if (ripple.has_value() && error) {
+    if (ripple.has_value()) {
         // Agent ops: linked tracks close together, each merged range once; refused (and undone)
         // rather than overlap a clip in the way or move a locked track.
         // Groups and locks come from before the delete: a link held only by a deleted clip still

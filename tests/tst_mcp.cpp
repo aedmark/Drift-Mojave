@@ -16796,15 +16796,15 @@ void McpTest::extractSequenceAndProjectTools()
     QCOMPARE(projRes.value(QStringLiteral("asset_count")).toInt(), 1);
     QCOMPARE(projRes.value(QStringLiteral("clip_count")).toInt(), 1);
 
-    QString readErr;
-    const auto bundleInfo = drift::bundle::readManifest(extractedPath, &readErr);
-    QVERIFY2(bundleInfo.has_value(), qPrintable(readErr));
+    const auto bundleInfo = drift::bundle::readManifest(extractedPath);
+    QVERIFY2(bundleInfo.has_value(), bundleInfo ? "" : qPrintable(bundleInfo.error()));
     QCOMPARE(bundleInfo->title, QStringLiteral("Scene B Cut"));
     QCOMPARE(bundleInfo->media.size(), 1);
     QCOMPARE(bundleInfo->media.at(0).embedded, false); // external ref kept by default
 
-    const drift::Project reloaded = drift::Project::fromJson(bundleInfo->document, &readErr);
-    QVERIFY2(readErr.isEmpty(), qPrintable(readErr));
+    const auto reloadedRes = drift::Project::fromJson(bundleInfo->document);
+    QVERIFY2(reloadedRes.has_value(), reloadedRes ? "" : qPrintable(reloadedRes.error()));
+    const drift::Project &reloaded = *reloadedRes;
     QCOMPARE(reloaded.assets().size(), 1);
     QCOMPARE(reloaded.tracks().at(0).clips.size(), 1);
     QCOMPARE(reloaded.tracks().at(0).clips.at(0).timelineStart, drift::TimeUs(0));

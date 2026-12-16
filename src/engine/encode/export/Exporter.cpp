@@ -762,7 +762,7 @@ QString avErrorText(int rc)
             const QByteArray withHdr = drift::prependParamSets(
                 codec->codec_id, *keyframeParamNalus, pkt->data, pkt->size, 4, toAnnexB);
             if (!withHdr.isEmpty() && withHdr.size() != pkt->size) {
-                AvPacketPtr rewritten(av_packet_alloc());
+                drift::AvPacketPtr rewritten(av_packet_alloc());
                 if (!rewritten || av_new_packet(rewritten.get(), withHdr.size()) < 0
                     || av_packet_copy_props(rewritten.get(), pkt) < 0) {
                     av_packet_unref(pkt);
@@ -2173,8 +2173,13 @@ Expected<> Exporter::run(const drift::Project &project, const ExportSettings &se
         return runToDocument(project, settings, target, onProgress);
 #endif
 
-    if (settings.streamCopy && !settings.packetSink)
-        return drift::LosslessExporter::run(project, settings, outputPath, errorOut, onProgress);
+    if (settings.streamCopy && !settings.packetSink) {
+        QString losslessErr;
+        if (!drift::LosslessExporter::run(project, settings, outputPath, &losslessErr, onProgress))
+            return std::unexpected(losslessErr.isEmpty() ? QStringLiteral("Lossless export failed")
+                                                         : losslessErr);
+        return {};
+    }
     if (settings.gifExport)
         return runGifExport(project, settings, outputPath, onProgress);
     if (settings.audioOnly)

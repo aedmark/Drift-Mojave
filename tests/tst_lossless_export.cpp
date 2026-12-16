@@ -256,8 +256,8 @@ void TestLosslessExport::multiSegmentH264StreamCopyWithBFrames()
     QVERIFY(plan.closesTimelineGaps);
 
     const QString outMp4 = dir.filePath(QStringLiteral("cut_concat.mp4"));
-    QString err;
-    QVERIFY2(Exporter::run(project, settings, outMp4, &err), qPrintable(err));
+    const auto mp4Res = Exporter::run(project, settings, outMp4);
+    QVERIFY2(mp4Res.has_value(), mp4Res ? "" : qPrintable(mp4Res.error()));
     QVERIFY(QFileInfo::exists(outMp4));
 
     int vFrames = 0;
@@ -274,7 +274,8 @@ void TestLosslessExport::multiSegmentH264StreamCopyWithBFrames()
 
     // Also test MKV muxer path.
     const QString outMkv = dir.filePath(QStringLiteral("cut_concat.mkv"));
-    QVERIFY2(Exporter::run(project, settings, outMkv, &err), qPrintable(err));
+    const auto mkvRes = Exporter::run(project, settings, outMkv);
+    QVERIFY2(mkvRes.has_value(), mkvRes ? "" : qPrintable(mkvRes.error()));
     int mkvFrames = 0;
     int mkvChapters = 0;
     QVERIFY(verifyDecodesCleanly(outMkv, &mkvFrames, nullptr, &mkvChapters));
@@ -352,8 +353,8 @@ void TestLosslessExport::audioEditedFallsBackToMixedAudioWithLosslessVideo()
     QVERIFY(plan.hasAudio);
 
     const QString outMp4 = dir.filePath(QStringLiteral("hybrid_out.mp4"));
-    QString err;
-    QVERIFY2(Exporter::run(project, settings, outMp4, &err), qPrintable(err));
+    const auto res = Exporter::run(project, settings, outMp4);
+    QVERIFY2(res.has_value(), res ? "" : qPrintable(res.error()));
     int vFrames = 0;
     int aFrames = 0;
     QVERIFY(verifyDecodesCleanly(outMp4, &vFrames, &aFrames, nullptr));

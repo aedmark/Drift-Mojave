@@ -7092,8 +7092,8 @@ void EngineTest::mediaEditorTranscodeHonoursStreamStartTime()
     spec.outSeconds = -1.0;
     spec.output.container = QStringLiteral("mov");
     spec.output.videoCodec = QStringLiteral("prores");
-    QString error;
-    QVERIFY2(drift::editMedia(spec, &error, {}), qPrintable(error));
+    const auto editRes = drift::editMedia(spec, {});
+    QVERIFY2(editRes.has_value(), editRes ? "" : qPrintable(editRes.error()));
 
     const MediaInfo info = MediaProbe::probe(spec.outputPath);
     QVERIFY(info.ok);
@@ -16188,13 +16188,17 @@ void EngineTest::retimedAudioPreservesPitch()
         drift::Project project = makeRetimedToneProject(path, speed, false);
         drift::Clip &clip = project.tracks()[0].clips[0];
         QVERIFY(!drift::clipJson(clip).contains(QStringLiteral("lockPitchToStretch")));
-        const drift::Project legacy = drift::Project::fromJson(project.toJson());
+        const auto legacyRes = drift::Project::fromJson(project.toJson());
+        QVERIFY2(legacyRes.has_value(), legacyRes ? "" : qPrintable(legacyRes.error()));
+        const drift::Project &legacy = *legacyRes;
         QVERIFY(!legacy.tracks().at(0).clips.at(0).lockPitchToStretch);
 
         const auto duration = clip.timelineDuration;
         clip.lockPitchToStretch = true;
         QCOMPARE(drift::clipJson(clip).value(QStringLiteral("lockPitchToStretch")), QJsonValue(true));
-        const drift::Project loaded = drift::Project::fromJson(project.toJson());
+        const auto loadedRes = drift::Project::fromJson(project.toJson());
+        QVERIFY2(loadedRes.has_value(), loadedRes ? "" : qPrintable(loadedRes.error()));
+        const drift::Project &loaded = *loadedRes;
         QVERIFY(loaded.tracks().at(0).clips.at(0).lockPitchToStretch);
         QCOMPARE(loaded.tracks().at(0).clips.at(0).timelineDuration, duration);
 
@@ -21437,8 +21441,8 @@ void EngineTest::tier5SmartRenderPassThroughAndLoudnessNormalization()
     ExportSettings srcSettings = Exporter::defaultSettings();
     srcSettings.videoCodecId = QStringLiteral("prores");
     srcSettings.smartRender = false;
-    QString err;
-    QVERIFY2(Exporter::run(audioProj, srcSettings, srcMov, &err), qPrintable(err));
+    const auto srcExp = Exporter::run(audioProj, srcSettings, srcMov);
+    QVERIFY2(srcExp.has_value(), srcExp ? "" : qPrintable(srcExp.error()));
     QVERIFY(QFileInfo(srcMov).size() > 1000);
 
     const MediaInfo probed = MediaProbe::probe(srcMov);
@@ -21486,7 +21490,8 @@ void EngineTest::tier5SmartRenderPassThroughAndLoudnessNormalization()
     QCOMPARE(segs.size(), 1);
 
     const QString outMov = dir.filePath(QStringLiteral("out_smart.mov"));
-    QVERIFY2(Exporter::run(smartProj, smartSettings, outMov, &err), qPrintable(err));
+    const auto smartExp = Exporter::run(smartProj, smartSettings, outMov);
+    QVERIFY2(smartExp.has_value(), smartExp ? "" : qPrintable(smartExp.error()));
     QVERIFY(QFileInfo(outMov).size() > 1000);
 }
 
@@ -22053,10 +22058,10 @@ void EngineTest::mxfConvertsToProResAndEditFriendly()
         spec.outSeconds = outSeconds;
         spec.output.container = container;
         spec.output.videoCodec = codec;
-        QString err;
-        const bool ok = drift::editMedia(spec, &err, {});
-        qDebug() << label << "ok=" << ok << "err=" << err << "size=" << QFileInfo(spec.outputPath).size();
-        QVERIFY2(ok, qPrintable(QStringLiteral("%1 failed: %2").arg(label, err)));
+        const auto res = drift::editMedia(spec, {});
+        const QString err = res ? QString() : res.error();
+        qDebug() << label << "ok=" << res.has_value() << "err=" << err << "size=" << QFileInfo(spec.outputPath).size();
+        QVERIFY2(res.has_value(), qPrintable(QStringLiteral("%1 failed: %2").arg(label, err)));
         QVERIFY(QFileInfo(spec.outputPath).size() > 0);
     };
 
