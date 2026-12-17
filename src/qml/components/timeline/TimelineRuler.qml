@@ -31,6 +31,7 @@ Item {
             pxPerSecond: ruler.panel.pxPerSecond
             formatTick: ruler.panel.formatTick
             rulerHeight: ruler.height
+            subTickCount: ruler.panel.rulerSubTickCount || 1
         }
     }
 }

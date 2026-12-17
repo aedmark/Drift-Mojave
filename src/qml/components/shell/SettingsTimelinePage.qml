@@ -25,11 +25,15 @@ SettingsPage {
             width: Theme.c.settingsRow.controlWidth
             textRole: "label"
             model: [
-                { id: false, label: qsTr("Tracks, or time when they fit") },
-                { id: true,  label: qsTr("Time (left and right)") }
+                { id: "zoom",   label: qsTr("Zoom (VEGAS — Shift pans, Ctrl scrolls)") },
+                { id: "tracks", label: qsTr("Tracks, or time when they fit") },
+                { id: "time",   label: qsTr("Time (left and right)") }
             ]
-            currentIndex: EditorState.preferences.invertTimelineScroll ? 1 : 0
-            onActivated: EditorState.preferences.invertTimelineScroll = currentIndex === 1
+            currentIndex: {
+                const mode = EditorState.preferences.timelineWheelMode
+                return mode === "tracks" ? 1 : (mode === "time" ? 2 : 0)
+            }
+            onActivated: EditorState.preferences.timelineWheelMode = model[currentIndex].id
         }
     }
 

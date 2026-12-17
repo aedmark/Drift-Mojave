@@ -358,6 +358,17 @@ PreferencesController::PreferencesController(QObject *parent)
     m_mediaCodecZeroCopy =
         settings.value(QStringLiteral("preview/mediaCodecZeroCopy"), false).toBool();
     m_invertTimelineScroll = settings.value(QStringLiteral("timeline/invertScroll"), false).toBool();
+    const QVariant savedWheelMode = settings.value(QStringLiteral("timeline/wheelMode"));
+    if (savedWheelMode.isValid()) {
+        const QString mode = savedWheelMode.toString();
+        if (mode == QLatin1String("zoom") || mode == QLatin1String("tracks") || mode == QLatin1String("time"))
+            m_timelineWheelMode = mode;
+    } else if (m_invertTimelineScroll) {
+        m_timelineWheelMode = QStringLiteral("time");
+    } else {
+        m_timelineWheelMode = QStringLiteral("zoom");
+    }
+    m_invertTimelineScroll = (m_timelineWheelMode == QLatin1String("time"));
     m_autoCrossfadeOverlaps = settings.value(QStringLiteral("timeline/autoCrossfadeOverlaps"), true).toBool();
     m_autoSelectUnderPlayhead = settings.value(QStringLiteral("timeline/autoSelectUnderPlayhead"), false).toBool();
     m_networkProxyMode = settings.value(QStringLiteral("network/proxyMode"), QStringLiteral("system")).toString();
@@ -950,12 +961,31 @@ bool PreferencesController::gpuPreferenceInSystemSettings() const
 
 void PreferencesController::setInvertTimelineScroll(bool enabled)
 {
-    if (m_invertTimelineScroll == enabled)
+    setTimelineWheelMode(enabled ? QStringLiteral("time") : QStringLiteral("tracks"));
+}
+
+void PreferencesController::setTimelineWheelMode(const QString &mode)
+{
+    QString normalized = mode;
+    if (normalized != QLatin1String("zoom") && normalized != QLatin1String("tracks")
+        && normalized != QLatin1String("time")) {
+        normalized = QStringLiteral("zoom");
+    }
+    const bool wantInvert = (normalized == QLatin1String("time"));
+    if (m_timelineWheelMode == normalized && m_invertTimelineScroll == wantInvert)
         return;
-    m_invertTimelineScroll = enabled;
+
     QSettings settings;
-    settings.setValue(QStringLiteral("timeline/invertScroll"), m_invertTimelineScroll);
-    emit invertTimelineScrollChanged();
+    if (m_timelineWheelMode != normalized) {
+        m_timelineWheelMode = normalized;
+        settings.setValue(QStringLiteral("timeline/wheelMode"), m_timelineWheelMode);
+        emit timelineWheelModeChanged();
+    }
+    if (m_invertTimelineScroll != wantInvert) {
+        m_invertTimelineScroll = wantInvert;
+        settings.setValue(QStringLiteral("timeline/invertScroll"), m_invertTimelineScroll);
+        emit invertTimelineScrollChanged();
+    }
 }
 
 void PreferencesController::setAutoCrossfadeOverlaps(bool enabled)

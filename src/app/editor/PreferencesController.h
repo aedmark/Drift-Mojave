@@ -136,6 +136,8 @@ class PreferencesController : public QObject
     Q_PROPERTY(QString uiGraphicsApiRevertedFrom READ uiGraphicsApiRevertedFrom CONSTANT FINAL)
     Q_PROPERTY(bool invertTimelineScroll READ invertTimelineScroll WRITE setInvertTimelineScroll
                    NOTIFY invertTimelineScrollChanged FINAL)
+    Q_PROPERTY(QString timelineWheelMode READ timelineWheelMode WRITE setTimelineWheelMode
+                   NOTIFY timelineWheelModeChanged FINAL)
     Q_PROPERTY(bool autoCrossfadeOverlaps READ autoCrossfadeOverlaps WRITE setAutoCrossfadeOverlaps
                    NOTIFY autoCrossfadeOverlapsChanged FINAL)
     // Timeline toolbar auto-select: while stopped, moving the playhead selects the clip under it.
@@ -316,6 +318,8 @@ public:
     QString uiGraphicsApiRevertedFrom() const;
     bool invertTimelineScroll() const { return m_invertTimelineScroll; }
     void setInvertTimelineScroll(bool enabled);
+    QString timelineWheelMode() const { return m_timelineWheelMode; }
+    void setTimelineWheelMode(const QString &mode);
     bool autoCrossfadeOverlaps() const { return m_autoCrossfadeOverlaps; }
     void setAutoCrossfadeOverlaps(bool enabled);
     bool autoSelectUnderPlayhead() const { return m_autoSelectUnderPlayhead; }
@@ -463,6 +467,7 @@ signals:
     void preferredGpuChanged();
     void uiGraphicsApiChanged();
     void invertTimelineScrollChanged();
+    void timelineWheelModeChanged();
     void autoCrossfadeOverlapsChanged();
     void autoSelectUnderPlayheadChanged();
     void networkProxyChanged();
@@ -520,6 +525,7 @@ private:
     QString m_preferredGpu = QStringLiteral("auto");
     QString m_uiGraphicsApi;
     bool m_invertTimelineScroll = false;
+    QString m_timelineWheelMode = QStringLiteral("zoom");
     bool m_autoCrossfadeOverlaps = true;
     bool m_autoSelectUnderPlayhead = false;
     QString m_networkProxyMode = QStringLiteral("system");

@@ -89,7 +89,7 @@ PanelFrame {
     // use fitZoom() when you want the timeline fitted to the viewport.
     // Low enough for multi-hour projects without live recalibration.
     readonly property real minZoom: 0.0001
-    readonly property real maxZoom: 40.0
+    readonly property real maxZoom: 120.0
     readonly property real pxPerSecond: Theme.pixelsPerSecondBase * zoom
     onPxPerSecondChanged: EditorState.setSnapRadius(8, pxPerSecond)
     Component.onCompleted: {
@@ -139,12 +139,29 @@ PanelFrame {
         setZoomAround(newZoom, anchorSeconds, viewportX)
     }
 
-    // Ruler tick interval (seconds): the smallest "nice" step whose labels still
-    // have room to breathe at the current zoom, so timestamps never squash.
+    readonly property real projectFpsExact: {
+        void(EditorState.durationSeconds)
+        const exact = EditorState.projectFile.projectFpsExact()
+        if (exact > 0)
+            return exact
+        return Math.max(1, EditorState.projectFile.projectFps())
+    }
+
+    // Ruler tick interval (seconds): frame-aligned steps when zoomed past 1s,
+    // otherwise the smallest "nice" interval whose labels still have room to breathe.
     readonly property real tickStepSeconds: {
         const minLabelPx = 66
-        const needed = minLabelPx / pxPerSecond
-        const steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30,
+        const needed = minLabelPx / Math.max(1, pxPerSecond)
+        const fps = Math.max(1, projectFpsExact)
+        const fpsInt = Math.max(1, Math.round(fps))
+        if (needed < 1.0) {
+            const frameSteps = [1, 2, 5, 10, 15]
+            for (var f = 0; f < frameSteps.length; f++) {
+                if (frameSteps[f] < fpsInt && (frameSteps[f] / fps) >= needed)
+                    return frameSteps[f] / fps
+            }
+        }
+        const steps = [1, 2, 5, 10, 15, 30,
                        60, 120, 300, 600, 900, 1800, 3600,
                        7200, 10800, 14400, 21600, 43200]
         for (var i = 0; i < steps.length; i++)
@@ -153,15 +170,28 @@ PanelFrame {
         return steps[steps.length - 1]
     }
 
-    // HH:MM:SS, plus .CC hundredths once zoomed into sub-second ticks.
+    // Sub-divisions per major ruler tick when zoomed far enough to distinguish individual frames.
+    readonly property int rulerSubTickCount: {
+        const fps = Math.max(1, projectFpsExact)
+        if (pxPerSecond / fps < 6)
+            return 1
+        const framesPerTick = Math.round(tickStepSeconds * fps)
+        return (framesPerTick > 1 && framesPerTick <= 30) ? framesPerTick : 1
+    }
+
+    // HH:MM:SS, plus :FF frames once zoomed into sub-second ticks.
     function formatTick(seconds) {
-        const cc = Math.round(Math.max(0, seconds) * 100)
         const pad = (n) => (n < 10 ? "0" : "") + n
-        let out = pad(Math.floor(cc / 360000)) + ":"
-                + pad(Math.floor((cc % 360000) / 6000)) + ":"
-                + pad(Math.floor((cc % 6000) / 100))
+        const fps = Math.max(1, projectFpsExact)
+        const fpsInt = Math.max(1, Math.round(fps))
+        const totalFrames = Math.round(Math.max(0, seconds) * fps)
+        const totalSecs = Math.floor(totalFrames / fpsInt)
+        const secs = tickStepSeconds < 1 ? totalSecs : Math.round(Math.max(0, seconds))
+        let out = pad(Math.floor(secs / 3600)) + ":"
+                + pad(Math.floor((secs % 3600) / 60)) + ":"
+                + pad(secs % 60)
         if (tickStepSeconds < 1)
-            out += "." + pad(cc % 100)
+            out += ":" + pad(totalFrames % fpsInt)
         return out
     }
     readonly property list<trackView> tracks: EditorState.tracks
@@ -1120,9 +1150,11 @@ PanelFrame {
     }
 
     function handleTimelineWheel(wheel, zoomAtPlayhead) {
+        const mode = EditorState.preferences.timelineWheelMode
         const r = TimelineWheel.route(TimelineWheel.input(wheel, PointerDevice.TouchPad),
-                                      EditorState.preferences.invertTimelineScroll,
-                                      flick.contentHeight > flick.height)
+                                      mode === "time",
+                                      flick.contentHeight > flick.height,
+                                      mode === "zoom")
         if (r.zoom !== 1) {
             if (zoomAtPlayhead)          // from the track headers: no time under the pointer
                 setZoom(zoom * r.zoom)
@@ -1222,6 +1254,7 @@ PanelFrame {
     // sink's processedUSecs is cumulative from play(), so the visible playhead
     // becomes clickTime + elapsed. Pause for the gesture and resume on release.
     function beginPlayheadSeek() {
+        root.forceActiveFocus()
         playheadSeeking = true
         if (EditorState.playing) {
             resumePlaybackAfterSeek = true

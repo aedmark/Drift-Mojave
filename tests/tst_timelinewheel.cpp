@@ -15,6 +15,7 @@ private slots:
     void initTestCase();
     void route_data();
     void route();
+    void routeWheelZoom();
     void input_data();
     void input();
     void delta_data();
@@ -148,6 +149,54 @@ void TimelineWheelTest::route()
     QVERIFY(qFuzzyCompare(r.property(QStringLiteral("zoom")).toNumber(), expZoom));
     QCOMPARE(r.property(QStringLiteral("x")).toNumber(), expX);
     QCOMPARE(r.property(QStringLiteral("y")).toNumber(), expY);
+}
+
+void TimelineWheelTest::routeWheelZoom()
+{
+    auto makeEvent = [&](bool touchpad, bool ctrl, bool shift, double px, double py, double ax, double ay) {
+        QJSValue e = m_engine.newObject();
+        e.setProperty(QStringLiteral("touchpad"), touchpad);
+        e.setProperty(QStringLiteral("ctrl"), ctrl);
+        e.setProperty(QStringLiteral("shift"), shift);
+        e.setProperty(QStringLiteral("pixelX"), px);
+        e.setProperty(QStringLiteral("pixelY"), py);
+        e.setProperty(QStringLiteral("angleX"), ax);
+        e.setProperty(QStringLiteral("angleY"), ay);
+        return e;
+    };
+
+    // Bare mouse wheel zooms; Shift pans time; Ctrl scrolls tracks; tilt pans time.
+    QJSValue r = m_route.call({makeEvent(false, false, false, 0, 120, 0, 120), false, true, true});
+    QVERIFY(qFuzzyCompare(r.property(QStringLiteral("zoom")).toNumber(), 1.15));
+    QCOMPARE(r.property(QStringLiteral("x")).toNumber(), 0.0);
+    QCOMPARE(r.property(QStringLiteral("y")).toNumber(), 0.0);
+
+    r = m_route.call({makeEvent(false, false, false, 0, -120, 0, -120), false, true, true});
+    QVERIFY(qFuzzyCompare(r.property(QStringLiteral("zoom")).toNumber(), 1.0 / 1.15));
+
+    r = m_route.call({makeEvent(false, false, false, 0, 0, 120, 0), false, true, true});
+    QCOMPARE(r.property(QStringLiteral("zoom")).toNumber(), 1.0);
+    QCOMPARE(r.property(QStringLiteral("x")).toNumber(), 120.0);
+    QCOMPARE(r.property(QStringLiteral("y")).toNumber(), 0.0);
+
+    r = m_route.call({makeEvent(false, false, true, 0, 120, 0, 120), false, true, true});
+    QCOMPARE(r.property(QStringLiteral("zoom")).toNumber(), 1.0);
+    QCOMPARE(r.property(QStringLiteral("x")).toNumber(), 120.0);
+    QCOMPARE(r.property(QStringLiteral("y")).toNumber(), 0.0);
+
+    r = m_route.call({makeEvent(false, true, false, 0, 120, 0, 120), false, true, true});
+    QCOMPARE(r.property(QStringLiteral("zoom")).toNumber(), 1.0);
+    QCOMPARE(r.property(QStringLiteral("x")).toNumber(), 0.0);
+    QCOMPARE(r.property(QStringLiteral("y")).toNumber(), 120.0);
+
+    // Touchpad keeps natural two-axis scrolling and Ctrl zoom even when wheelZooms is enabled.
+    r = m_route.call({makeEvent(true, false, false, 5, -7, 0, 0), false, true, true});
+    QCOMPARE(r.property(QStringLiteral("zoom")).toNumber(), 1.0);
+    QCOMPARE(r.property(QStringLiteral("x")).toNumber(), 5.0);
+    QCOMPARE(r.property(QStringLiteral("y")).toNumber(), -7.0);
+
+    r = m_route.call({makeEvent(true, true, false, 0, 40, 0, 0), false, true, true});
+    QVERIFY(qFuzzyCompare(r.property(QStringLiteral("zoom")).toNumber(), std::pow(1.0015, 40)));
 }
 
 namespace {

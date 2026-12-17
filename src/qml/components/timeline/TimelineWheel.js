@@ -52,14 +52,26 @@ function notches(accum, delta) {
 // e: { touchpad, ctrl, shift, pixelX, pixelY, angleX, angleY }
 // wheelPansTime: Settings → Timeline → Mouse wheel scrolls → Time (invertTimelineScroll); wheels only
 // tracksOverflow: the tracks are taller than the viewport
+// wheelZooms: Settings → Timeline → Mouse wheel scrolls → Zoom (VEGAS default); wheels only
 // Returns { zoom, x, y }: a zoom factor (1 = none) and a pan in panTimelineBy()'s sign.
-function route(e, wheelPansTime, tracksOverflow) {
+function route(e, wheelPansTime, tracksOverflow, wheelZooms) {
     // Mice report a pixel delta too on X11 (xf86-input-libinput) and macOS, so only a
     // touchpad's pixel delta is used. Wheels pan by angle: one notch (120) = 120 px.
     const usePixels = usesPixels(e)
     const d = delta(e, 1)
     const dx = d.x
     const dy = d.y
+
+    if (wheelZooms && !e.touchpad) {
+        const one = Math.abs(dy) >= Math.abs(dx) ? dy : dx
+        if (e.ctrl)
+            return { "zoom": 1, "x": 0, "y": one }
+        if (e.shift)
+            return { "zoom": 1, "x": one, "y": 0 }
+        if (dy !== 0)
+            return { "zoom": Math.pow(1.15, dy / 120), "x": 0, "y": 0 }
+        return { "zoom": 1, "x": dx, "y": 0 }
+    }
 
     if (e.ctrl) {
         if (dy === 0)

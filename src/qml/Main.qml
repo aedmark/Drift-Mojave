@@ -5,6 +5,7 @@ import Drift
 
 EditorWindow {
     id: window
+    onShowStartScreenChanged: if (!showStartScreen) Qt.callLater(window.focusEditor)
     property alias editorHeader: workspace.editorHeader
     // Null until a layout puts the panel in play; the pool creates panels on demand.
     assetsPanel: workspace.pool.assetsPanel
@@ -549,14 +550,14 @@ EditorWindow {
     LazyLoader {
         id: vegasTranscodeDialogLoader
         sourceComponent: Component {
-            VegasTranscodeDialog { }
+            VegasTranscodeDialog { onClosed: window.focusEditor() }
         }
     }
 
     LazyLoader {
         id: vegasImportSummaryDialogLoader
         sourceComponent: Component {
-            VegasImportSummaryDialog { }
+            VegasImportSummaryDialog { onClosed: window.focusEditor() }
         }
     }
 

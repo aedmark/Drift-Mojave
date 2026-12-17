@@ -11,6 +11,7 @@ Item {
     property real pxPerSecond: 1
     property var formatTick
     property real rulerHeight: 0
+    property int subTickCount: 1
 
     readonly property real tickSeconds: (firstTick + index) * stepSeconds
 
@@ -24,6 +25,19 @@ Item {
         width: 1
         height: 8
         color: Qt.alpha(Theme.c.timelineRulerTick.tick, Theme.c.timelineRulerTick.tickOpacity)
+    }
+
+    Repeater {
+        model: tick.subTickCount > 1 ? tick.subTickCount - 1 : 0
+        delegate: Rectangle {
+            id: subTick
+            required property int index
+            x: (subTick.index + 1) * (tick.width / tick.subTickCount)
+            y: tick.height - 5
+            width: 1
+            height: 4
+            color: Qt.alpha(Theme.c.timelineRulerTick.tick, Theme.c.timelineRulerTick.tickOpacity * 0.55)
+        }
     }
 
     Text {

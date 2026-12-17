@@ -2306,9 +2306,13 @@ void AppController::stepFrames(int frames)
     // the stepped position on its next tick.
     setPlaying(false);
 
-    const drift::TimeUs step = drift::frameDurationUs(m_projectFile->projectFpsNum(), m_projectFile->projectFpsDen());
-    const int64_t frame = (m_playheadUs + step / 2) / step;
-    setPlayheadUs((frame + frames) * step);
+    const int fpsNum = std::max(1, m_projectFile->projectFpsNum());
+    const int fpsDen = std::max(1, m_projectFile->projectFpsDen());
+    const double frameDurUs = (static_cast<double>(fpsDen) * 1'000'000.0) / static_cast<double>(fpsNum);
+    const int64_t frame = static_cast<int64_t>(std::llround(static_cast<double>(m_playheadUs) / frameDurUs));
+    const drift::TimeUs nextUs = std::max<drift::TimeUs>(
+        0, static_cast<drift::TimeUs>(std::llround(static_cast<double>(frame + frames) * frameDurUs)));
+    setPlayheadUs(nextUs);
 }
 
 void AppController::jumpSeconds(double seconds)
