@@ -1083,6 +1083,27 @@ QList<Effect> extractVideoEffects(const uint8_t *payload, qsizetype payloadSize)
         cbPos += 26;
     }
 
+    // 6b. Sony Starburst (starburstvelvetmatter -> bloom_glow)
+    qsizetype sbPos = 0;
+    while ((sbPos = findUtf16(payload, payloadSize, "starburstvelvetmatter}", sbPos)) >= 0) {
+        const qsizetype subSize = std::min<qsizetype>(payloadSize - sbPos, 1024);
+        const uint8_t *sub = payload + sbPos;
+
+        const double threshold = parseDoubleParam(sub, subSize, "Threshold", 0.5);
+        const double brilliance = parseDoubleParam(sub, subSize, "Brilliance", 0.5);
+        const double strength = parseDoubleParam(sub, subSize, "Strength", 0.5);
+
+        Effect fx;
+        fx.catalogId = QStringLiteral("bloom_glow");
+        fx.name = QStringLiteral("Starburst");
+        fx.parameters[QStringLiteral("intensity")] = qBound(0.1, strength * 1.5, 2.0);
+        fx.parameters[QStringLiteral("blurRadius")] = qBound(1.0, brilliance * 20.0 + 4.0, 30.0);
+        fx.parameters[QStringLiteral("threshold")] = qBound(0.0, threshold, 1.0);
+        effects.append(fx);
+
+        sbPos += 44;
+    }
+
     // 7. Softlight XML
     const QByteArray buf = QByteArray::fromRawData(reinterpret_cast<const char *>(payload), payloadSize);
     const QByteArray startTag("<Softlight");
@@ -4073,10 +4094,22 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
 
     if (report) {
         for (const QString &plugin : collectUnmappedPluginsFromData(data)) {
-            report->add(drift::interchange::InterchangeIssue::Severity::Dropped,
-                        QStringLiteral("effect"),
-                        QStringLiteral("This VEGAS plugin is not supported and was dropped."),
-                        plugin);
+            if (plugin.contains(QLatin1String("Stabilize"), Qt::CaseInsensitive)) {
+                report->add(drift::interchange::InterchangeIssue::Severity::Degraded,
+                            QStringLiteral("stabilize"),
+                            QStringLiteral("VEGAS Stabilize was detected; run Stabilization in the Inspector to re-stabilize affected clips."),
+                            plugin);
+            } else if (plugin.contains(QLatin1String("colormatch"), Qt::CaseInsensitive)) {
+                report->add(drift::interchange::InterchangeIssue::Severity::Dropped,
+                            QStringLiteral("effect"),
+                            QStringLiteral("VEGAS Color Match uses histogram image transfer and has no automatic equivalent."),
+                            plugin);
+            } else {
+                report->add(drift::interchange::InterchangeIssue::Severity::Dropped,
+                            QStringLiteral("effect"),
+                            QStringLiteral("This VEGAS plugin is not supported and was dropped."),
+                            plugin);
+            }
         }
     }
 
@@ -4100,6 +4133,7 @@ QStringList collectUnmappedPluginsFromData(const QByteArray &data)
         QStringLiteral("smart_zoom"),
         QStringLiteral("chromakeyer"),
         QStringLiteral("invert"),
+        QStringLiteral("starburstvelvetmatter"),
         QStringLiteral("titlesandtext"),
         QStringLiteral("protypetitler"),
         QStringLiteral("legacytext"),

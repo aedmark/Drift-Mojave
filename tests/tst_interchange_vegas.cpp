@@ -63,6 +63,7 @@ private slots:
     void readsVegasCreditRollGenerators();
     void readsEventLevelSubClipsAndRealEnvelopes();
     void readsAudioNormalizeAndExpressFxParams();
+    void readsStarburstAndReportsStabilizeAndColorMatch();
 };
 
 void TestInterchangeVegas::detectsVegasProject()
@@ -3642,6 +3643,185 @@ void TestInterchangeVegas::readsAudioNormalizeAndExpressFxParams()
             }
         }
         QVERIFY(foundDyn);
+    }
+}
+
+void TestInterchangeVegas::readsStarburstAndReportsStabilizeAndColorMatch()
+{
+    auto appendU64 = [](QByteArray &out, quint64 v) {
+        char b[8];
+        for (int i = 0; i < 8; ++i)
+            b[i] = char((v >> (i * 8)) & 0xff);
+        out.append(b, 8);
+    };
+    auto appendF64 = [](QByteArray &out, double v) {
+        out.append(reinterpret_cast<const char *>(&v), 8);
+    };
+    auto wrapW64Chunk = [&](const QByteArray &guid, const QByteArray &payload) {
+        QByteArray out = guid;
+        appendU64(out, static_cast<quint64>(24 + payload.size()));
+        out.append(payload);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto wrapW64List = [&](const QByteArray &typeGuid, const QByteArray &body) {
+        static const QByteArray kList = QByteArray::fromHex("6c6973742f91cf11a5d628db04c10000");
+        QByteArray out = kList;
+        appendU64(out, static_cast<quint64>(40 + body.size()));
+        out.append(typeGuid);
+        out.append(body);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto utf16 = [](const QString &s) {
+        return QByteArray(reinterpret_cast<const char *>(s.utf16()), (s.size() + 1) * 2);
+    };
+
+    const QByteArray kRiff = QByteArray::fromHex("726966662e91cf11a5d628db04c10000");
+    const QByteArray kMediaPool = QByteArray::fromHex("5b2d8fb20f23d21186af00c04f8edb8a");
+    const QByteArray kMediaEntry = QByteArray::fromHex("5d2d8fb20f23d21186af00c04f8edb8a");
+    const QByteArray kTimeline = QByteArray::fromHex("47076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrack = QByteArray::fromHex("48076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrkHdr = QByteArray::fromHex("e52a6c5a1123d21186b000c04f8edb8a");
+    const QByteArray kEventContainer = QByteArray::fromHex("49076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEvent = QByteArray::fromHex("4a076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEventTime = QByteArray::fromHex("6a208d162123d21186b000c04f8edb8a");
+    const QByteArray kEventTake = QByteArray::fromHex("6d208d162123d21186b000c04f8edb8a");
+    const QByteArray kEventFxList = QByteArray::fromHex("e4e4f01a7f6ed211870500c04f8edb8a");
+    const QByteArray kEventEffect = QByteArray::fromHex("e6e4f01a7f6ed211870500c04f8edb8a");
+
+    QByteArray mpPayload(96, '\0');
+    const quint32 mid = 1;
+    std::memcpy(mpPayload.data() + 60, &mid, 4);
+    mpPayload.append(utf16(QStringLiteral("C:\\shot.mp4")));
+    const QByteArray mpList = wrapW64List(kMediaPool, wrapW64Chunk(kMediaEntry, mpPayload));
+
+    QByteArray evTime(80, '\0');
+    const quint64 durTicks = 30'000'000ULL;
+    std::memcpy(evTime.data() + 24, &durTicks, 8);
+    QByteArray evTake(44, '\0');
+    std::memcpy(evTake.data() + 36, &mid, 4);
+
+    QByteArray fxStarburst;
+    fxStarburst.append(utf16(QStringLiteral("{Svfx:com.sonycreativesoftware:starburstvelvetmatter}")));
+    fxStarburst.append(utf16(QStringLiteral("Threshold")));
+    appendF64(fxStarburst, 0.4);
+    fxStarburst.append(utf16(QStringLiteral("Brilliance")));
+    appendF64(fxStarburst, 0.8);
+    fxStarburst.append(utf16(QStringLiteral("Strength")));
+    appendF64(fxStarburst, 0.6);
+
+    const QByteArray fxStabilize = utf16(QStringLiteral("{Svfx:com.sonycreativesoftware:Stabilize}"));
+    const QByteArray fxColorMatch = utf16(QStringLiteral("{Svfx:com.sonycreativesoftware:colormatch}"));
+
+    const QByteArray fxList = wrapW64List(
+        kEventFxList,
+        wrapW64Chunk(kEventEffect, fxStarburst)
+            + wrapW64Chunk(kEventEffect, fxStabilize)
+            + wrapW64Chunk(kEventEffect, fxColorMatch));
+
+    const QByteArray ev = wrapW64List(
+        kEvent,
+        wrapW64Chunk(kEventTime, evTime) + wrapW64Chunk(kEventTake, evTake) + fxList);
+
+    QByteArray vHdr(56, '\0');
+    const quint32 sz56 = 56;
+    const quint32 videoCode = 2;
+    std::memcpy(vHdr.data(), &sz56, 4);
+    std::memcpy(vHdr.data() + 32, &videoCode, 4);
+    const QByteArray vTrack = wrapW64List(kTrack, wrapW64Chunk(kTrkHdr, vHdr) + wrapW64List(kEventContainer, ev));
+
+    const QByteArray body = mpList + wrapW64List(kTimeline, vTrack);
+    QByteArray veg = kRiff;
+    appendU64(veg, static_cast<quint64>(40 + body.size()));
+    veg.append(QByteArray(16, '\0'));
+    veg.append(body);
+
+    const QStringList unmapped = drift::vegas::collectUnmappedPluginsFromData(veg);
+    QVERIFY(!unmapped.join(QLatin1Char(',')).contains(QStringLiteral("starburst"), Qt::CaseInsensitive));
+
+    drift::interchange::InterchangeReport report;
+    const auto loaded = drift::vegas::readProjectData(veg, QString(), &report);
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QCOMPARE(loaded->tracks().size(), 1);
+    QCOMPARE(loaded->tracks().at(0).clips.size(), 1);
+
+    const drift::Clip &vc = loaded->tracks().at(0).clips.at(0);
+    bool hasStarburst = false;
+    for (const auto &ef : vc.effects) {
+        if (ef.catalogId == QLatin1String("bloom_glow") && ef.name == QLatin1String("Starburst")) {
+            hasStarburst = true;
+            QVERIFY(qAbs(ef.parameters.value(QStringLiteral("threshold")).toDouble() - 0.4) < 0.01);
+            QVERIFY(qAbs(ef.parameters.value(QStringLiteral("intensity")).toDouble() - 0.9) < 0.01);
+            QVERIFY(qAbs(ef.parameters.value(QStringLiteral("blurRadius")).toDouble() - 20.0) < 0.01);
+        }
+    }
+    QVERIFY(hasStarburst);
+
+    bool hasStabilizeNotice = false;
+    bool hasColorMatchNotice = false;
+    for (const auto &issue : report.issues) {
+        if (issue.severity == drift::interchange::InterchangeIssue::Severity::Degraded
+            && issue.category == QLatin1String("stabilize")
+            && issue.message.contains(QStringLiteral("Stabilization in the Inspector"))) {
+            hasStabilizeNotice = true;
+        }
+        if (issue.severity == drift::interchange::InterchangeIssue::Severity::Dropped
+            && issue.category == QLatin1String("effect")
+            && issue.message.contains(QStringLiteral("Color Match"))) {
+            hasColorMatchNotice = true;
+        }
+    }
+    QVERIFY(hasStabilizeNotice);
+    QVERIFY(hasColorMatchNotice);
+
+    const QString vegAcid = findExtendedVeg(QStringLiteral("Episode 5 & 6/Episode 5/Acid's Story B.veg"));
+    if (!vegAcid.isEmpty()) {
+        const auto p = drift::vegas::readProject(vegAcid);
+        QVERIFY2(p.has_value(), p ? "" : qPrintable(p.error()));
+        bool foundStarburst = false;
+        auto checkFx = [&](const QList<drift::Effect> &fxs) {
+            for (const auto &ef : fxs) {
+                if (ef.catalogId == QLatin1String("bloom_glow") && ef.name == QLatin1String("Starburst"))
+                    foundStarburst = true;
+            }
+        };
+        for (const auto &asset : p->assets())
+            checkFx(asset.effects);
+        for (const auto &tr : p->tracks()) {
+            checkFx(tr.effects);
+            for (const auto &cl : tr.clips)
+                checkFx(cl.effects);
+        }
+        QVERIFY(foundStarburst);
+    }
+
+    const QString veg10b = findExtendedVeg(QStringLiteral("Episode 4/10.1b.veg"));
+    if (!veg10b.isEmpty()) {
+        drift::interchange::InterchangeReport rep10b;
+        const auto p = drift::vegas::readProject(veg10b, &rep10b);
+        QVERIFY2(p.has_value(), p ? "" : qPrintable(p.error()));
+        bool foundCm = false;
+        for (const auto &issue : rep10b.issues) {
+            if (issue.message.contains(QStringLiteral("Color Match")))
+                foundCm = true;
+        }
+        QVERIFY(foundCm);
+    }
+
+    const QString vegE3s3 = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Scene 3/e3s3.veg"));
+    if (!vegE3s3.isEmpty()) {
+        drift::interchange::InterchangeReport repE3s3;
+        const auto p = drift::vegas::readProject(vegE3s3, &repE3s3);
+        QVERIFY2(p.has_value(), p ? "" : qPrintable(p.error()));
+        bool foundStab = false;
+        for (const auto &issue : repE3s3.issues) {
+            if (issue.category == QLatin1String("stabilize"))
+                foundStab = true;
+        }
+        QVERIFY(foundStab);
     }
 }
 
