@@ -1429,9 +1429,31 @@ QList<Effect> extractDirectShowAudioGraph(const uint8_t *payload, qsizetype payl
             Effect fx;
             fx.catalogId = QStringLiteral("utility.eq");
             fx.name = QStringLiteral("EQ");
-            fx.parameters[QStringLiteral("low")] = 0.0;
-            fx.parameters[QStringLiteral("mid")] = 0.0;
-            fx.parameters[QStringLiteral("high")] = 0.0;
+            double low = 0.0;
+            double mid = 0.0;
+            double high = 0.0;
+            if (name.contains(QLatin1String("Graphic EQ"), Qt::CaseInsensitive) && params && paramsSize >= 44) {
+                const double b1 = static_cast<double>(readI32LE(params + 4));
+                const double b2 = static_cast<double>(readI32LE(params + 8));
+                const double b3 = static_cast<double>(readI32LE(params + 12));
+                const double b4 = static_cast<double>(readI32LE(params + 16));
+                const double b5 = static_cast<double>(readI32LE(params + 20));
+                const double b6 = static_cast<double>(readI32LE(params + 24));
+                const double b7 = static_cast<double>(readI32LE(params + 28));
+                const double b8 = static_cast<double>(readI32LE(params + 32));
+                const double b9 = static_cast<double>(readI32LE(params + 36));
+                const double b10 = static_cast<double>(readI32LE(params + 40));
+                low = qBound(-12.0, (b1 + b2 + b3) / 30.0, 12.0);
+                mid = qBound(-12.0, (b4 + b5 + b6 + b7) / 40.0, 12.0);
+                high = qBound(-12.0, (b8 + b9 + b10) / 30.0, 12.0);
+            } else if (name.contains(QLatin1String("Equalization"), Qt::CaseInsensitive) && params && paramsSize >= 24) {
+                low = qBound(-12.0, readI32LE(params + 4) / 10.0, 12.0);
+                mid = qBound(-12.0, readI32LE(params + 20) / 10.0, 12.0);
+                high = qBound(-12.0, readI32LE(params + 16) / 10.0, 12.0);
+            }
+            fx.parameters[QStringLiteral("low")] = low;
+            fx.parameters[QStringLiteral("mid")] = mid;
+            fx.parameters[QStringLiteral("high")] = high;
             effects.append(fx);
         } else if (name.contains(QLatin1String("Track Compressor"), Qt::CaseInsensitive)) {
             if (params && paramsSize >= 24) {
@@ -1457,10 +1479,26 @@ QList<Effect> extractDirectShowAudioGraph(const uint8_t *payload, qsizetype payl
             Effect fx;
             fx.catalogId = QStringLiteral("utility.compressor");
             fx.name = QStringLiteral("Compressor");
-            fx.parameters[QStringLiteral("threshold")] = -18.0;
-            fx.parameters[QStringLiteral("ratio")] = 3.0;
-            fx.parameters[QStringLiteral("attack")] = 20.0;
-            fx.parameters[QStringLiteral("release")] = 250.0;
+            double threshold = -18.0;
+            double ratio = 3.0;
+            double attack = 20.0;
+            double release = 250.0;
+            if (name.contains(QLatin1String("ExpressFX Dynamics"), Qt::CaseInsensitive) && params && paramsSize >= 24) {
+                const qint32 threshTenths = readI32LE(params);
+                const qint32 ratioHundredths = readI32LE(params + 4);
+                const qint32 attackMs = readI32LE(params + 8);
+                const qint32 releaseMs = readI32LE(params + 12);
+                if (ratioHundredths > 0) {
+                    threshold = qBound(-40.0, threshTenths / 10.0, -2.0);
+                    ratio = qBound(1.5, ratioHundredths / 100.0, 12.0);
+                    attack = qBound(1.0, static_cast<double>(attackMs), 200.0);
+                    release = qBound(20.0, static_cast<double>(releaseMs), 1000.0);
+                }
+            }
+            fx.parameters[QStringLiteral("threshold")] = threshold;
+            fx.parameters[QStringLiteral("ratio")] = ratio;
+            fx.parameters[QStringLiteral("attack")] = attack;
+            fx.parameters[QStringLiteral("release")] = release;
             fx.parameters[QStringLiteral("makeup")] = 1.0;
             effects.append(fx);
         } else if (name.contains(QLatin1String("Noise Gate"), Qt::CaseInsensitive)) {
@@ -3102,6 +3140,7 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                     quint32 eventActiveTakeIndex = 0;
                                     double playbackRate = 1.0;
                                     double eventLevel = 1.0;
+                                    double eventNormalizeGain = 1.0;
                                     bool eventMuted = false;
                                     bool eventLocked = false;
                                     VelocityEnvelope eventVelocity;
@@ -3154,6 +3193,11 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                                 const float lvl = readFloatLE(cpayload + 108);
                                                 if (!std::isnan(lvl) && !std::isinf(lvl) && lvl >= 0.0f && lvl <= 1.0f)
                                                     eventLevel = static_cast<double>(lvl);
+                                                const float norm = readFloatLE(cpayload + 112);
+                                                if (!std::isnan(norm) && !std::isinf(norm) && norm > 0.01f
+                                                    && std::abs(norm - 1.0f) > 1e-4f) {
+                                                    eventNormalizeGain = qBound(0.01, static_cast<double>(norm), 16.0);
+                                                }
                                             }
                                             if (findUtf16(cpayload, cpayloadSize, "EventMute") >= 0)
                                                 eventMuted = true;
@@ -3410,6 +3454,8 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                                 clip.volume.setKeyframe(0, qBound(0.0, cur * eventLevel, 4.0));
                                             }
                                         }
+                                        if (trackType == TrackType::Audio && std::abs(eventNormalizeGain - 1.0) > 1e-4)
+                                            clip.normalizeGain = eventNormalizeGain;
                                         if (std::abs(eventAudioFxPitch) > 1e-4)
                                             clip.pitchSemitones = eventAudioFxPitch;
 

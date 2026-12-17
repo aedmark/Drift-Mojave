@@ -62,6 +62,7 @@ private slots:
     void preservesZeroGapAcrossFractionalTickCuts();
     void readsVegasCreditRollGenerators();
     void readsEventLevelSubClipsAndRealEnvelopes();
+    void readsAudioNormalizeAndExpressFxParams();
 };
 
 void TestInterchangeVegas::detectsVegasProject()
@@ -3434,6 +3435,213 @@ void TestInterchangeVegas::readsEventLevelSubClipsAndRealEnvelopes()
             }
         }
         QVERIFY(foundVelEnv);
+    }
+}
+
+void TestInterchangeVegas::readsAudioNormalizeAndExpressFxParams()
+{
+    auto appendU32 = [](QByteArray &out, quint32 v) {
+        char b[4] = {char(v & 0xff), char((v >> 8) & 0xff), char((v >> 16) & 0xff), char((v >> 24) & 0xff)};
+        out.append(b, 4);
+    };
+    auto appendI32 = [](QByteArray &out, qint32 v) {
+        out.append(reinterpret_cast<const char *>(&v), 4);
+    };
+    auto appendU64 = [](QByteArray &out, quint64 v) {
+        char b[8];
+        for (int i = 0; i < 8; ++i)
+            b[i] = char((v >> (i * 8)) & 0xff);
+        out.append(b, 8);
+    };
+    auto wrapW64Chunk = [&](const QByteArray &guid, const QByteArray &payload) {
+        QByteArray out = guid;
+        appendU64(out, static_cast<quint64>(24 + payload.size()));
+        out.append(payload);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto wrapW64List = [&](const QByteArray &typeGuid, const QByteArray &body) {
+        static const QByteArray kList = QByteArray::fromHex("6c6973742f91cf11a5d628db04c10000");
+        QByteArray out = kList;
+        appendU64(out, static_cast<quint64>(40 + body.size()));
+        out.append(typeGuid);
+        out.append(body);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto utf16 = [](const QString &s) {
+        return QByteArray(reinterpret_cast<const char *>(s.utf16()), (s.size() + 1) * 2);
+    };
+    auto buildDsGraphList = [&](const QByteArray &listGuid, const QList<QPair<QString, QByteArray>> &nodes) {
+        QByteArray body;
+        body.append(utf16(QStringLiteral("Empty Graph")));
+        body.append(QByteArray(30, '\0'));
+        appendU32(body, static_cast<quint32>(nodes.size()));
+        appendU32(body, 0x20);
+        for (int i = 0; i < nodes.size(); ++i) {
+            const QByteArray nameUtf16 = utf16(nodes.at(i).first);
+            body.append(QByteArray(20, '\0'));
+            appendU32(body, static_cast<quint32>(nameUtf16.size()));
+            body.append(nameUtf16);
+            const QByteArray &params = nodes.at(i).second;
+            const quint32 stateSize1 = static_cast<quint32>(16 + params.size());
+            body.append(QByteArray(16, '\0'));
+            appendU32(body, stateSize1);
+            appendU32(body, 0);
+            body.append(QByteArray(16, '\0'));
+            body.append(params);
+            if (i + 1 < nodes.size())
+                appendU32(body, 0xffffffffu);
+        }
+        return wrapW64List(listGuid, body);
+    };
+
+    const QByteArray kRiff = QByteArray::fromHex("726966662e91cf11a5d628db04c10000");
+    const QByteArray kMediaPool = QByteArray::fromHex("5b2d8fb20f23d21186af00c04f8edb8a");
+    const QByteArray kMediaEntry = QByteArray::fromHex("5d2d8fb20f23d21186af00c04f8edb8a");
+    const QByteArray kTimeline = QByteArray::fromHex("47076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrack = QByteArray::fromHex("48076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrkHdr = QByteArray::fromHex("e52a6c5a1123d21186b000c04f8edb8a");
+    const QByteArray kEventContainer = QByteArray::fromHex("49076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEvent = QByteArray::fromHex("4a076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEventTime = QByteArray::fromHex("6a208d162123d21186b000c04f8edb8a");
+    const QByteArray kEventTake = QByteArray::fromHex("6d208d162123d21186b000c04f8edb8a");
+    const QByteArray kDsTrack = QByteArray::fromHex("f49892f79556174b9ddb19a0912d39f3");
+    const QByteArray kDsEvent = QByteArray::fromHex("ce956ab64659ab48a4f4f88c95acdc1d");
+
+    QByteArray mpPayload(96, '\0');
+    const quint32 mid = 1;
+    std::memcpy(mpPayload.data() + 60, &mid, 4);
+    mpPayload.append(utf16(QStringLiteral("C:\\dialogue.wav")));
+    const QByteArray mpList = wrapW64List(kMediaPool, wrapW64Chunk(kMediaEntry, mpPayload));
+
+    QByteArray evTime(184, '\0');
+    const quint64 durTicks = 30'000'000ULL;
+    const double rate = 1.0;
+    const float level = 1.0f;
+    const float norm = 5.2f;
+    std::memcpy(evTime.data() + 24, &durTicks, 8);
+    std::memcpy(evTime.data() + 40, &rate, 8);
+    std::memcpy(evTime.data() + 108, &level, 4);
+    std::memcpy(evTime.data() + 112, &norm, 4);
+
+    QByteArray evTake(44, '\0');
+    std::memcpy(evTake.data() + 36, &mid, 4);
+
+    QByteArray eqParams;
+    for (qint32 v : {1000, -250, 60, 60, -250, 0, 25, 400, 1, 1, 300, 500, 4})
+        appendI32(eqParams, v);
+
+    const QByteArray ev = wrapW64List(
+        kEvent,
+        wrapW64Chunk(kEventTime, evTime)
+            + wrapW64Chunk(kEventTake, evTake)
+            + buildDsGraphList(kDsEvent, {{QStringLiteral("ExpressFX Equalization"), eqParams}}));
+
+    QByteArray dynParams;
+    for (qint32 v : {-120, 500, 50, 1000, 1, 3})
+        appendI32(dynParams, v);
+
+    QByteArray geqParams;
+    for (qint32 v : {2, 0, 15, 60, 15, 0, 0, 0, 0, 0, 0, 0, 2})
+        appendI32(geqParams, v);
+
+    QByteArray aHdr(56, '\0');
+    const quint32 sz56 = 56;
+    std::memcpy(aHdr.data(), &sz56, 4);
+
+    const QByteArray aTrack = wrapW64List(
+        kTrack,
+        wrapW64Chunk(kTrkHdr, aHdr)
+            + buildDsGraphList(kDsTrack, {
+                                             {QStringLiteral("ExpressFX Dynamics"), dynParams},
+                                             {QStringLiteral("ExpressFX Graphic EQ"), geqParams},
+                                         })
+            + wrapW64List(kEventContainer, ev));
+
+    const QByteArray body = mpList + wrapW64List(kTimeline, aTrack);
+    QByteArray veg = kRiff;
+    appendU64(veg, static_cast<quint64>(40 + body.size()));
+    veg.append(QByteArray(16, '\0'));
+    veg.append(body);
+
+    const auto loaded = drift::vegas::readProjectData(veg, QString());
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QCOMPARE(loaded->tracks().size(), 1);
+    const drift::Track &at = loaded->tracks().at(0);
+    QCOMPARE(at.audioEffects.size(), 2);
+
+    const drift::Effect &comp = at.audioEffects.at(0);
+    QCOMPARE(comp.catalogId, QStringLiteral("utility.compressor"));
+    QCOMPARE(comp.parameters.value(QStringLiteral("threshold")).toDouble(), -12.0);
+    QCOMPARE(comp.parameters.value(QStringLiteral("ratio")).toDouble(), 5.0);
+    QCOMPARE(comp.parameters.value(QStringLiteral("attack")).toDouble(), 50.0);
+    QCOMPARE(comp.parameters.value(QStringLiteral("release")).toDouble(), 1000.0);
+
+    const drift::Effect &geq = at.audioEffects.at(1);
+    QCOMPARE(geq.catalogId, QStringLiteral("utility.eq"));
+    QVERIFY(geq.parameters.value(QStringLiteral("low")).toDouble() > 2.0);
+    QVERIFY(geq.parameters.value(QStringLiteral("mid")).toDouble() > 0.2);
+    QCOMPARE(geq.parameters.value(QStringLiteral("high")).toDouble(), 0.0);
+
+    QCOMPARE(at.clips.size(), 1);
+    const drift::Clip &ac = at.clips.at(0);
+    QVERIFY(qAbs(ac.normalizeGain - 5.2) < 0.01);
+    QCOMPARE(ac.audioEffects.size(), 1);
+    const drift::Effect &evEq = ac.audioEffects.at(0);
+    QCOMPARE(evEq.catalogId, QStringLiteral("utility.eq"));
+    QCOMPARE(evEq.parameters.value(QStringLiteral("low")).toDouble(), -12.0);
+    QCOMPARE(evEq.parameters.value(QStringLiteral("mid")).toDouble(), 0.0);
+    QCOMPARE(evEq.parameters.value(QStringLiteral("high")).toDouble(), -12.0);
+
+    const QString vegE3s3 = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Scene 3/e3s3.veg"));
+    if (!vegE3s3.isEmpty()) {
+        const auto p = drift::vegas::readProject(vegE3s3);
+        QVERIFY2(p.has_value(), p ? "" : qPrintable(p.error()));
+        bool foundNorm = false;
+        for (const auto &tr : p->tracks()) {
+            for (const auto &cl : tr.clips) {
+                if (tr.type == drift::TrackType::Audio && cl.normalizeGain > 5.0)
+                    foundNorm = true;
+            }
+        }
+        QVERIFY(foundNorm);
+    }
+
+    const QString veg41b = findExtendedVeg(QStringLiteral("Episode 4/4.1b.veg"));
+    if (!veg41b.isEmpty()) {
+        const auto p = drift::vegas::readProject(veg41b);
+        QVERIFY2(p.has_value(), p ? "" : qPrintable(p.error()));
+        bool foundGeq = false;
+        for (const auto &tr : p->tracks()) {
+            for (const auto &ef : tr.audioEffects) {
+                if (ef.catalogId == QLatin1String("utility.eq")
+                    && ef.parameters.value(QStringLiteral("low")).toDouble() > 2.0) {
+                    foundGeq = true;
+                }
+            }
+        }
+        QVERIFY(foundGeq);
+    }
+
+    const QString vegRocky = findExtendedVeg(QStringLiteral("Episode 5 & 6/Bryan Meets Rocky (Scene 9a).veg"));
+    if (!vegRocky.isEmpty()) {
+        const auto p = drift::vegas::readProject(vegRocky);
+        QVERIFY2(p.has_value(), p ? "" : qPrintable(p.error()));
+        bool foundDyn = false;
+        for (const auto &tr : p->tracks()) {
+            for (const auto &ef : tr.audioEffects) {
+                if (ef.catalogId == QLatin1String("utility.compressor")
+                    && qAbs(ef.parameters.value(QStringLiteral("ratio")).toDouble() - 5.0) < 0.01
+                    && ef.parameters.value(QStringLiteral("threshold")).toDouble() > -13.0
+                    && ef.parameters.value(QStringLiteral("threshold")).toDouble() < -11.0) {
+                    foundDyn = true;
+                }
+            }
+        }
+        QVERIFY(foundDyn);
     }
 }
 
