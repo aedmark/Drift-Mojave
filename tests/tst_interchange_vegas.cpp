@@ -66,6 +66,7 @@ private slots:
     void readsAudioNormalizeAndExpressFxParams();
     void readsStarburstAndReportsStabilizeAndColorMatch();
     void smokeParsesAllExtendedVegasProjects();
+    void readsVegasEventFadeCurves();
 };
 
 void TestInterchangeVegas::detectsVegasProject()
@@ -3858,6 +3859,144 @@ void TestInterchangeVegas::smokeParsesAllExtendedVegasProjects()
     }
     QVERIFY(parsedCount > 0);
     qDebug() << "Smoke-parsed" << parsedCount << ".veg files";
+}
+
+void TestInterchangeVegas::readsVegasEventFadeCurves()
+{
+    auto appendU64 = [](QByteArray &out, quint64 v) {
+        char b[8];
+        for (int i = 0; i < 8; ++i)
+            b[i] = char((v >> (i * 8)) & 0xff);
+        out.append(b, 8);
+    };
+    auto wrapW64Chunk = [&](const QByteArray &guid, const QByteArray &payload) {
+        QByteArray out = guid;
+        appendU64(out, static_cast<quint64>(24 + payload.size()));
+        out.append(payload);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto wrapW64List = [&](const QByteArray &typeGuid, const QByteArray &body) {
+        static const QByteArray kList = QByteArray::fromHex("6c6973742f91cf11a5d628db04c10000");
+        QByteArray out = kList;
+        appendU64(out, static_cast<quint64>(40 + body.size()));
+        out.append(typeGuid);
+        out.append(body);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto utf16 = [](const QString &s) {
+        return QByteArray(reinterpret_cast<const char *>(s.utf16()), (s.size() + 1) * 2);
+    };
+
+    const QByteArray kRiff = QByteArray::fromHex("726966662e91cf11a5d628db04c10000");
+    const QByteArray kMediaPool = QByteArray::fromHex("5b2d8fb20f23d21186af00c04f8edb8a");
+    const QByteArray kMediaEntry = QByteArray::fromHex("5d2d8fb20f23d21186af00c04f8edb8a");
+    const QByteArray kTimeline = QByteArray::fromHex("47076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrack = QByteArray::fromHex("48076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrkHdr = QByteArray::fromHex("e52a6c5a1123d21186b000c04f8edb8a");
+    const QByteArray kEventContainer = QByteArray::fromHex("49076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEvent = QByteArray::fromHex("4a076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEventTime = QByteArray::fromHex("6a208d162123d21186b000c04f8edb8a");
+    const QByteArray kEventTake = QByteArray::fromHex("6d208d162123d21186b000c04f8edb8a");
+
+    QByteArray mp1(96, '\0');
+    const quint32 mid1 = 1;
+    std::memcpy(mp1.data() + 60, &mid1, 4);
+    mp1.append(utf16(QStringLiteral("C:\\v.mp4")));
+
+    QByteArray mp2(96, '\0');
+    const quint32 mid2 = 2;
+    std::memcpy(mp2.data() + 60, &mid2, 4);
+    mp2.append(utf16(QStringLiteral("C:\\a.wav")));
+
+    const QByteArray mpList = wrapW64List(kMediaPool, wrapW64Chunk(kMediaEntry, mp1) + wrapW64Chunk(kMediaEntry, mp2));
+
+    auto makeEv = [&](quint64 startTicks, qint32 fadeInCode, qint32 fadeOutCode, quint32 mid) {
+        QByteArray evTime(184, '\0');
+        const quint64 durTicks = 30'000'000ULL;
+        const quint64 fadeTicks = 5'000'000ULL;
+        const double rate = 1.0;
+        const float lvl = 1.0f;
+        const float norm = 1.0f;
+        std::memcpy(evTime.data() + 16, &startTicks, 8);
+        std::memcpy(evTime.data() + 24, &durTicks, 8);
+        std::memcpy(evTime.data() + 40, &rate, 8);
+        std::memcpy(evTime.data() + 108, &lvl, 4);
+        std::memcpy(evTime.data() + 112, &norm, 4);
+        std::memcpy(evTime.data() + 116, &fadeInCode, 4);
+        std::memcpy(evTime.data() + 120, &fadeOutCode, 4);
+        std::memcpy(evTime.data() + 136, &fadeTicks, 8);
+        std::memcpy(evTime.data() + 144, &fadeTicks, 8);
+
+        QByteArray evTake(44, '\0');
+        std::memcpy(evTake.data() + 36, &mid, 4);
+        return wrapW64List(kEvent, wrapW64Chunk(kEventTime, evTime) + wrapW64Chunk(kEventTake, evTake));
+    };
+
+    QByteArray vHdr(56, '\0');
+    const quint32 sz56 = 56;
+    const quint32 videoCode = 2;
+    std::memcpy(vHdr.data(), &sz56, 4);
+    std::memcpy(vHdr.data() + 32, &videoCode, 4);
+    const QByteArray vTrack = wrapW64List(
+        kTrack,
+        wrapW64Chunk(kTrkHdr, vHdr)
+            + wrapW64List(kEventContainer, makeEv(0ULL, 4, 1, mid1)));
+
+    QByteArray aHdr(56, '\0');
+    std::memcpy(aHdr.data(), &sz56, 4);
+    const QByteArray aTrack = wrapW64List(
+        kTrack,
+        wrapW64Chunk(kTrkHdr, aHdr)
+            + wrapW64List(kEventContainer, makeEv(0ULL, 2, -2, mid2) + makeEv(30'000'000ULL, -2, -4, mid2)));
+
+    const QByteArray body = mpList + wrapW64List(kTimeline, vTrack + aTrack);
+    QByteArray veg = kRiff;
+    appendU64(veg, static_cast<quint64>(40 + body.size()));
+    veg.append(QByteArray(16, '\0'));
+    veg.append(body);
+
+    const auto loaded = drift::vegas::readProjectData(veg, QString());
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QCOMPARE(loaded->tracks().size(), 2);
+
+    const drift::Clip &vc = loaded->tracks().at(0).clips.at(0);
+    QCOMPARE(vc.fadeInCurve, drift::FadeCurve::Smooth);
+    QCOMPARE(vc.fadeOutCurve, drift::FadeCurve::Linear);
+
+    const drift::Clip &ac0 = loaded->tracks().at(1).clips.at(0);
+    QCOMPARE(ac0.fadeInCurve, drift::FadeCurve::Fast);
+    QCOMPARE(ac0.fadeOutCurve, drift::FadeCurve::Fast);
+
+    const drift::Clip &ac1 = loaded->tracks().at(1).clips.at(1);
+    QCOMPARE(ac1.fadeInCurve, drift::FadeCurve::Slow);
+    QCOMPARE(ac1.fadeOutCurve, drift::FadeCurve::Sharp);
+
+    const QString vegE3s8 = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Scene 8,9,10/e3s8-9-10.veg"));
+    if (!vegE3s8.isEmpty()) {
+        const auto p = drift::vegas::readProject(vegE3s8);
+        QVERIFY2(p.has_value(), p ? "" : qPrintable(p.error()));
+        bool foundVideoSmooth = false;
+        bool foundAudioFast = false;
+        for (const auto &tr : p->tracks()) {
+            for (const auto &cl : tr.clips) {
+                if (tr.type == drift::TrackType::Video && cl.fadeInUs > 0
+                    && cl.fadeInCurve == drift::FadeCurve::Smooth) {
+                    foundVideoSmooth = true;
+                }
+                if (tr.type == drift::TrackType::Audio && cl.fadeInUs > 0 && cl.fadeOutUs > 0
+                    && cl.fadeInCurve == drift::FadeCurve::Fast
+                    && cl.fadeOutCurve == drift::FadeCurve::Fast) {
+                    foundAudioFast = true;
+                }
+            }
+        }
+        QVERIFY(foundVideoSmooth);
+        QVERIFY(foundAudioFast);
+    }
 }
 
 QTEST_MAIN(TestInterchangeVegas)

@@ -200,6 +200,22 @@ inline TimeUs ticksToUs(quint64 ticks)
     return static_cast<TimeUs>((ticks + 5ULL) / 10ULL);
 }
 
+std::optional<FadeCurve> mapVegasFadeCurve(qint32 code, bool isFadeOut)
+{
+    // VEGAS fade curves: 1=Linear, 2=Fast(in)/FastDrop(out), -2=Slow(in)/SlowDrop(out),
+    // 4=Smooth, -4=Sharp. Drift evaluates fade-out with t = fromEnd/fadeOutUs (1->0),
+    // so VEGAS default audio fade-out (-2, convex-up / stays loud) maps to FadeCurve::Fast
+    // and +2 (concave / drops quickly) maps to FadeCurve::Slow.
+    switch (code) {
+    case 1:  return FadeCurve::Linear;
+    case 2:  return isFadeOut ? FadeCurve::Slow : FadeCurve::Fast;
+    case -2: return isFadeOut ? FadeCurve::Fast : FadeCurve::Slow;
+    case 4:  return FadeCurve::Smooth;
+    case -4: return FadeCurve::Sharp;
+    default: return std::nullopt;
+    }
+}
+
 double readUnitDouble(const uint8_t *p)
 {
     const double v = readDoubleLE(p);
@@ -3162,6 +3178,8 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                     double playbackRate = 1.0;
                                     double eventLevel = 1.0;
                                     double eventNormalizeGain = 1.0;
+                                    FadeCurve eventFadeInCurve = FadeCurve::Smooth;
+                                    FadeCurve eventFadeOutCurve = FadeCurve::Smooth;
                                     bool eventMuted = false;
                                     bool eventLocked = false;
                                     VelocityEnvelope eventVelocity;
@@ -3219,6 +3237,10 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                                     && std::abs(norm - 1.0f) > 1e-4f) {
                                                     eventNormalizeGain = qBound(0.01, static_cast<double>(norm), 16.0);
                                                 }
+                                                if (const auto ci = mapVegasFadeCurve(readI32LE(cpayload + 116), false))
+                                                    eventFadeInCurve = *ci;
+                                                if (const auto co = mapVegasFadeCurve(readI32LE(cpayload + 120), true))
+                                                    eventFadeOutCurve = *co;
                                             }
                                             if (findUtf16(cpayload, cpayloadSize, "EventMute") >= 0)
                                                 eventMuted = true;
@@ -3456,6 +3478,8 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                         clip.speed = playbackRate;
                                         clip.fadeInUs = ticksToUs(fadeInTicks);
                                         clip.fadeOutUs = ticksToUs(fadeOutTicks);
+                                        clip.fadeInCurve = eventFadeInCurve;
+                                        clip.fadeOutCurve = eventFadeOutCurve;
                                         clip.enabled = !eventMuted;
                                         clip.locked = eventLocked;
                                         if (eventVelocity.enabled() && !eventVelocity.isEmpty())
