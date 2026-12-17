@@ -61,6 +61,7 @@ private slots:
     void readsVideoTrackCompositeBlendModeAndOpacity();
     void preservesZeroGapAcrossFractionalTickCuts();
     void readsVegasCreditRollGenerators();
+    void readsEventLevelSubClipsAndRealEnvelopes();
 };
 
 void TestInterchangeVegas::detectsVegasProject()
@@ -3212,6 +3213,227 @@ void TestInterchangeVegas::readsVegasCreditRollGenerators()
         QVERIFY(hasCast);
         QVERIFY(hasCreatedBy);
         QVERIFY(hasBackers);
+    }
+}
+
+void TestInterchangeVegas::readsEventLevelSubClipsAndRealEnvelopes()
+{
+    auto appendU32 = [](QByteArray &out, quint32 v) {
+        char b[4] = {char(v & 0xff), char((v >> 8) & 0xff), char((v >> 16) & 0xff), char((v >> 24) & 0xff)};
+        out.append(b, 4);
+    };
+    auto appendU64 = [](QByteArray &out, quint64 v) {
+        char b[8];
+        for (int i = 0; i < 8; ++i)
+            b[i] = char((v >> (i * 8)) & 0xff);
+        out.append(b, 8);
+    };
+    auto wrapW64Chunk = [&](const QByteArray &guid, const QByteArray &payload) {
+        QByteArray out = guid;
+        appendU64(out, static_cast<quint64>(24 + payload.size()));
+        out.append(payload);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto wrapW64List = [&](const QByteArray &typeGuid, const QByteArray &body) {
+        static const QByteArray kList = QByteArray::fromHex("6c6973742f91cf11a5d628db04c10000");
+        QByteArray out = kList;
+        appendU64(out, static_cast<quint64>(40 + body.size()));
+        out.append(typeGuid);
+        out.append(body);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto utf16 = [](const QString &s) {
+        return QByteArray(reinterpret_cast<const char *>(s.utf16()), (s.size() + 1) * 2);
+    };
+    auto makeRealEnvData = [&](float minVal, float maxVal, float defVal,
+                               const QList<std::tuple<quint64, float, quint32>> &pts) {
+        QByteArray p(56, '\0');
+        const quint32 hdrSz = 56;
+        const quint32 nPts = static_cast<quint32>(pts.size());
+        const quint32 recSz = 24;
+        std::memcpy(p.data(), &hdrSz, 4);
+        std::memcpy(p.data() + 12, &minVal, 4);
+        std::memcpy(p.data() + 16, &maxVal, 4);
+        std::memcpy(p.data() + 20, &defVal, 4);
+        std::memcpy(p.data() + 24, &nPts, 4);
+        std::memcpy(p.data() + 52, &recSz, 4);
+        for (const auto &[tTicks, val, curve] : pts) {
+            appendU64(p, tTicks);
+            p.append(reinterpret_cast<const char *>(&val), 4);
+            appendU32(p, curve);
+            appendU64(p, 0);
+        }
+        return p;
+    };
+
+    const QByteArray kRiff = QByteArray::fromHex("726966662e91cf11a5d628db04c10000");
+    const QByteArray kMediaPool = QByteArray::fromHex("5b2d8fb20f23d21186af00c04f8edb8a");
+    const QByteArray kMediaEntry = QByteArray::fromHex("5d2d8fb20f23d21186af00c04f8edb8a");
+    const QByteArray kTimeline = QByteArray::fromHex("47076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrack = QByteArray::fromHex("48076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrkHdr = QByteArray::fromHex("e52a6c5a1123d21186b000c04f8edb8a");
+    const QByteArray kEventContainer = QByteArray::fromHex("49076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEvent = QByteArray::fromHex("4a076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEventTime = QByteArray::fromHex("6a208d162123d21186b000c04f8edb8a");
+    const QByteArray kEventTake = QByteArray::fromHex("6d208d162123d21186b000c04f8edb8a");
+    const QByteArray kRealTrackEnv = QByteArray::fromHex("5d1b70846368d21186fd00c04f8edb8a");
+    const QByteArray kRealEventEnv = QByteArray::fromHex("5a1b70846368d21186fd00c04f8edb8a");
+    const QByteArray kRealEnvData = QByteArray::fromHex("5c1b70846368d21186fd00c04f8edb8a");
+
+    // Media 1: reversed SubClip with 40.0s start offset
+    QByteArray mp1(96, '\0');
+    const quint32 mid1 = 1;
+    std::memcpy(mp1.data() + 60, &mid1, 4);
+    mp1.append(utf16(QStringLiteral("META:\\SubClip\\{C:\\clip.mp4} (1)[400000000][60000000][1]")));
+
+    // Media 2: audio source
+    QByteArray mp2(96, '\0');
+    const quint32 mid2 = 2;
+    std::memcpy(mp2.data() + 60, &mid2, 4);
+    mp2.append(utf16(QStringLiteral("C:\\audio.wav")));
+
+    const QByteArray mpList = wrapW64List(kMediaPool, wrapW64Chunk(kMediaEntry, mp1) + wrapW64Chunk(kMediaEntry, mp2));
+
+    auto makeEvTime = [](quint64 startTicks, quint64 durTicks, float level) {
+        QByteArray p(184, '\0');
+        const double rate = 1.0;
+        std::memcpy(p.data() + 16, &startTicks, 8);
+        std::memcpy(p.data() + 24, &durTicks, 8);
+        std::memcpy(p.data() + 40, &rate, 8);
+        std::memcpy(p.data() + 108, &level, 4);
+        return p;
+    };
+    auto makeEvTake = [](quint64 srcInTicks, quint32 mid) {
+        QByteArray p(44, '\0');
+        std::memcpy(p.data() + 16, &srcInTicks, 8);
+        std::memcpy(p.data() + 36, &mid, 4);
+        return p;
+    };
+
+    // Video event: opacity 0.5, SubClip eventSrcIn = 1.5s, 3-point velocity envelope
+    const QByteArray velList = wrapW64List(
+        kRealEventEnv,
+        wrapW64Chunk(kRealEnvData,
+                     makeRealEnvData(-1.0f, 10.0f, 1.0f,
+                                     {{0ULL, 1.0f, 4u}, {50'000'000ULL, 2.5f, 4u}, {100'000'000ULL, 0.5f, 4u}})));
+    const QByteArray vEv = wrapW64List(
+        kEvent,
+        wrapW64Chunk(kEventTime, makeEvTime(0ULL, 100'000'000ULL, 0.5f))
+            + wrapW64Chunk(kEventTake, makeEvTake(15'000'000ULL, mid1))
+            + velList);
+
+    QByteArray vHdr(56, '\0');
+    const quint32 sz56 = 56;
+    const quint32 videoCode = 2;
+    std::memcpy(vHdr.data(), &sz56, 4);
+    std::memcpy(vHdr.data() + 32, &videoCode, 4);
+    const QByteArray vTrack = wrapW64List(kTrack, wrapW64Chunk(kTrkHdr, vHdr) + wrapW64List(kEventContainer, vEv));
+
+    // Audio track: 2 events (gain 0.25 and 0.0) + 2-point real track volume envelope
+    const QByteArray aEv1 = wrapW64List(
+        kEvent,
+        wrapW64Chunk(kEventTime, makeEvTime(0ULL, 20'000'000ULL, 0.25f))
+            + wrapW64Chunk(kEventTake, makeEvTake(0ULL, mid2)));
+    const QByteArray aEv2 = wrapW64List(
+        kEvent,
+        wrapW64Chunk(kEventTime, makeEvTime(20'000'000ULL, 20'000'000ULL, 0.0f))
+            + wrapW64Chunk(kEventTake, makeEvTake(0ULL, mid2)));
+
+    QByteArray aHdr(56, '\0');
+    const quint32 audioCode = 0;
+    std::memcpy(aHdr.data(), &sz56, 4);
+    std::memcpy(aHdr.data() + 32, &audioCode, 4);
+    const QByteArray aVolEnvList = wrapW64List(
+        kRealTrackEnv,
+        wrapW64Chunk(kRealEnvData,
+                     makeRealEnvData(0.0f, 2.0f, 1.0f, {{0ULL, 1.0f, 4u}, {30'000'000ULL, 0.5f, 4u}})));
+    const QByteArray aTrack = wrapW64List(
+        kTrack,
+        wrapW64Chunk(kTrkHdr, aHdr) + aVolEnvList + wrapW64List(kEventContainer, aEv1 + aEv2));
+
+    const QByteArray body = mpList + wrapW64List(kTimeline, vTrack + aTrack);
+    QByteArray veg = kRiff;
+    appendU64(veg, static_cast<quint64>(40 + body.size()));
+    veg.append(QByteArray(16, '\0'));
+    veg.append(body);
+
+    const auto loaded = drift::vegas::readProjectData(veg, QString());
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QCOMPARE(loaded->tracks().size(), 2);
+
+    const drift::Track &vt = loaded->tracks().at(0);
+    QCOMPARE(vt.clips.size(), 1);
+    const drift::Clip &vc = vt.clips.at(0);
+    QVERIFY(qAbs(vc.opacity.evaluateAt(0) - 0.5) < 0.01);
+    QCOMPARE(vc.srcIn, 41'500'000LL);
+    QVERIFY(vc.reverse);
+    QVERIFY(vc.hasVelocityEnvelope());
+    QCOMPARE(vc.velocityEnvelope.points().size(), 3);
+    QVERIFY(qAbs(vc.velocityEnvelope.points().at(1).velocity - 2.5) < 0.01);
+
+    const drift::Track &at = loaded->tracks().at(1);
+    QCOMPARE(at.clips.size(), 2);
+    QVERIFY(qAbs(at.clips.at(0).volume.evaluateAt(0) - 0.25) < 0.01);
+    QVERIFY(qAbs(at.clips.at(1).volume.evaluateAt(0)) < 0.001);
+    QVERIFY(at.showVolumeEnvelope);
+    QCOMPARE(at.volumeEnvelope.keyframes().size(), 2);
+
+    const QString vegE3s5 = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Scene 5/e3s5.veg"));
+    if (!vegE3s5.isEmpty()) {
+        const auto p = drift::vegas::readProject(vegE3s5);
+        QVERIFY2(p.has_value(), p ? "" : qPrintable(p.error()));
+        bool foundShiftedSubclip = false;
+        for (const auto &tr : p->tracks()) {
+            for (const auto &cl : tr.clips) {
+                if (cl.path.contains(QStringLiteral("00123"), Qt::CaseInsensitive) && cl.srcIn > 40'000'000LL)
+                    foundShiftedSubclip = true;
+            }
+        }
+        QVERIFY(foundShiftedSubclip);
+    }
+
+    const QString veg11b = findExtendedVeg(QStringLiteral("Episode 4/11.1b.veg"));
+    if (!veg11b.isEmpty()) {
+        const auto p = drift::vegas::readProject(veg11b);
+        QVERIFY2(p.has_value(), p ? "" : qPrintable(p.error()));
+        bool foundReversedSubclip = false;
+        for (const auto &tr : p->tracks()) {
+            for (const auto &cl : tr.clips) {
+                if (cl.path.contains(QStringLiteral("00018"), Qt::CaseInsensitive) && cl.reverse)
+                    foundReversedSubclip = true;
+            }
+        }
+        QVERIFY(foundReversedSubclip);
+    }
+
+    const QString vegE3s8 = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Scene 8,9,10/e3s8-9-10.veg"));
+    if (!vegE3s8.isEmpty()) {
+        const auto p = drift::vegas::readProject(vegE3s8);
+        QVERIFY2(p.has_value(), p ? "" : qPrintable(p.error()));
+        bool foundTrackEnv = false;
+        for (const auto &tr : p->tracks()) {
+            if (tr.type == drift::TrackType::Audio && !tr.volumeEnvelope.isEmpty())
+                foundTrackEnv = true;
+        }
+        QVERIFY(foundTrackEnv);
+    }
+
+    const QString veg11a = findExtendedVeg(QStringLiteral("Episode 4/OLD/1.1a.veg"));
+    if (!veg11a.isEmpty()) {
+        const auto p = drift::vegas::readProject(veg11a);
+        QVERIFY2(p.has_value(), p ? "" : qPrintable(p.error()));
+        bool foundVelEnv = false;
+        for (const auto &tr : p->tracks()) {
+            for (const auto &cl : tr.clips) {
+                if (cl.hasVelocityEnvelope() && cl.velocityEnvelope.points().size() >= 10)
+                    foundVelEnv = true;
+            }
+        }
+        QVERIFY(foundVelEnv);
     }
 }
 

@@ -96,6 +96,16 @@ static const uint8_t kListTrackEnvelopes[16] = {
 static const uint8_t kChunkTrackEnvelope[16] = {
     0x4c, 0x07, 0x6c, 0x4d, 0x16, 0x23, 0xd2, 0x11, 0x86, 0xb0, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
 };
+// Real VEGAS Pro track/event envelope lists and 84701B5C keyframe payload chunk
+static const uint8_t kListRealTrackEnvelope[16] = {
+    0x5d, 0x1b, 0x70, 0x84, 0x63, 0x68, 0xd2, 0x11, 0x86, 0xfd, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
+};
+static const uint8_t kListRealEventEnvelope[16] = {
+    0x5a, 0x1b, 0x70, 0x84, 0x63, 0x68, 0xd2, 0x11, 0x86, 0xfd, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
+};
+static const uint8_t kChunkRealEnvelopeData[16] = {
+    0x5c, 0x1b, 0x70, 0x84, 0x63, 0x68, 0xd2, 0x11, 0x86, 0xfd, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
+};
 static const uint8_t kListTrackAudioFx[16] = {
     0x28, 0x6c, 0xd4, 0x69, 0x0b, 0x7f, 0xd2, 0x11, 0x87, 0x17, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
 };
@@ -1581,6 +1591,121 @@ void parseTrackEnvelopeChunk(const uint8_t *payload, qsizetype size, Track &trac
     }
 }
 
+struct RealEnvelopePoint
+{
+    quint64 timeTicks = 0;
+    float value = 0.0f;
+    quint32 curveType = 4;
+};
+
+struct RealEnvelopeData
+{
+    float minVal = 0.0f;
+    float maxVal = 1.0f;
+    float defaultVal = 1.0f;
+    QList<RealEnvelopePoint> points;
+};
+
+bool parseRealEnvelopeDataChunk(const uint8_t *payload, qsizetype size, RealEnvelopeData *out)
+{
+    if (!payload || !out || size < 56)
+        return false;
+
+    const quint32 hdrSize = readU32LE(payload);
+    const float minVal = readFloatLE(payload + 12);
+    const float maxVal = readFloatLE(payload + 16);
+    const float defaultVal = readFloatLE(payload + 20);
+    const quint32 pointCount = readU32LE(payload + 24);
+    const quint32 recordSize = readU32LE(payload + 52);
+
+    if (hdrSize < 56 || recordSize < 16 || pointCount == 0 || pointCount > 100000)
+        return false;
+    if (std::isnan(minVal) || std::isinf(minVal) || std::isnan(maxVal) || std::isinf(maxVal) || minVal > maxVal)
+        return false;
+
+    const qsizetype dataStart = static_cast<qsizetype>(hdrSize);
+    const qsizetype stride = static_cast<qsizetype>(recordSize);
+    if (dataStart + static_cast<qsizetype>(pointCount) * stride > size)
+        return false;
+
+    out->minVal = minVal;
+    out->maxVal = maxVal;
+    out->defaultVal = defaultVal;
+    out->points.clear();
+    out->points.reserve(static_cast<qsizetype>(pointCount));
+
+    for (quint32 i = 0; i < pointCount; ++i) {
+        const uint8_t *pt = payload + dataStart + static_cast<qsizetype>(i) * stride;
+        const float rawVal = readFloatLE(pt + 8);
+        if (std::isnan(rawVal) || std::isinf(rawVal))
+            continue;
+        RealEnvelopePoint p;
+        p.timeTicks = readU64LE(pt);
+        p.value = rawVal;
+        p.curveType = readU32LE(pt + 12);
+        out->points.append(p);
+    }
+    return !out->points.isEmpty();
+}
+
+void parseRealTrackEnvelopeChunk(const uint8_t *payload, qsizetype size, Track &track)
+{
+    RealEnvelopeData env;
+    if (!parseRealEnvelopeDataChunk(payload, size, &env))
+        return;
+
+    KeyframeTrack<double> *target = nullptr;
+    bool isMute = false;
+    if (track.type == TrackType::Audio) {
+        if (env.minVal >= -0.01f && env.maxVal > 1.5f) {
+            target = &track.volumeEnvelope;
+            track.showVolumeEnvelope = true;
+        } else if (env.minVal < -0.5f && env.maxVal <= 1.01f) {
+            target = &track.panEnvelope;
+            track.showPanEnvelope = true;
+        } else if (env.minVal >= -0.01f && env.maxVal <= 1.01f) {
+            target = &track.muteEnvelope;
+            track.showMuteEnvelope = true;
+            isMute = true;
+        }
+    } else if (track.type == TrackType::Video) {
+        if (env.minVal >= -0.01f && env.maxVal <= 1.01f) {
+            target = &track.compositeEnvelope;
+            track.showCompositeEnvelope = true;
+        }
+    }
+    if (!target)
+        return;
+
+    const double lo = static_cast<double>(env.minVal);
+    const double hi = static_cast<double>(env.maxVal);
+    for (const RealEnvelopePoint &pt : env.points) {
+        const TimeUs tUs = ticksToUs(pt.timeTicks);
+        double val = qBound(lo, static_cast<double>(pt.value), hi);
+        if (isMute)
+            val = pt.value >= 0.5f ? 1.0 : 0.0;
+        target->setKeyframe(tUs, val);
+        if (pt.curveType == 1 || isMute)
+            target->setEasing(tUs, Interpolation::Hold);
+    }
+}
+
+void parseRealEventVelocityChunk(const uint8_t *payload, qsizetype size,
+                                 QList<QPair<quint64, double>> *outPoints)
+{
+    if (!outPoints)
+        return;
+    RealEnvelopeData env;
+    if (!parseRealEnvelopeDataChunk(payload, size, &env))
+        return;
+    if (env.minVal > -0.5f || env.maxVal < 2.0f)
+        return;
+
+    for (const RealEnvelopePoint &pt : env.points) {
+        outPoints->append(qMakePair(pt.timeTicks, qBound(-1.0, static_cast<double>(pt.value), 10.0)));
+    }
+}
+
 void parseVideoTrackPropsChunk(const uint8_t *payload, qsizetype payloadSize, Track &track,
                                drift::interchange::InterchangeReport *report)
 {
@@ -1665,23 +1790,23 @@ QString extractPathFromPayload(const uint8_t *data, qsizetype size)
     if (size < 4)
         return {};
 
-    // 1. Search for UTF-16LE Windows drive separator ":\" (0x3a, 0x00, 0x5c, 0x00) or ":/" (0x3a, 0x00, 0x2f, 0x00)
+    // 1. Search for UTF-16LE "META:\" before generic ":\" so "A:\" inside "META:\" does not shadow it.
+    static const uint8_t kMetaPrefix[12] = { 'M', 0, 'E', 0, 'T', 0, 'A', 0, ':', 0, '\\', 0 };
+    for (qsizetype i = 0; i + 12 <= size; i += 2) {
+        if (std::memcmp(data + i, kMetaPrefix, 12) == 0) {
+            const QString path = readUtf16String(data, size, i);
+            if (!path.isEmpty())
+                return path;
+        }
+    }
+
+    // 2. Search for UTF-16LE Windows drive separator ":\" (0x3a, 0x00, 0x5c, 0x00) or ":/" (0x3a, 0x00, 0x2f, 0x00)
     static const uint8_t kColonBackslash[4] = { 0x3a, 0x00, 0x5c, 0x00 };
     static const uint8_t kColonSlash[4] = { 0x3a, 0x00, 0x2f, 0x00 };
     for (qsizetype i = 0; i + 4 <= size; i += 2) {
         if (std::memcmp(data + i, kColonBackslash, 4) == 0 || std::memcmp(data + i, kColonSlash, 4) == 0) {
             const qsizetype start = (i >= 2) ? (i - 2) : i;
             const QString path = readUtf16String(data, size, start);
-            if (!path.isEmpty())
-                return path;
-        }
-    }
-
-    // 2. Search for UTF-16LE "META:\"
-    static const uint8_t kMetaPrefix[12] = { 'M', 0, 'E', 0, 'T', 0, 'A', 0, ':', 0, '\\', 0 };
-    for (qsizetype i = 0; i + 12 <= size; i += 2) {
-        if (std::memcmp(data + i, kMetaPrefix, 12) == 0) {
-            const QString path = readUtf16String(data, size, i);
             if (!path.isEmpty())
                 return path;
         }
@@ -2395,6 +2520,8 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
         QString generatorKindId;
         QMap<QString, QVariant> generatorParams;
         QList<Effect> mediaEffects;
+        quint64 subclipStartTicks = 0;
+        bool subclipReversed = false;
     };
     QMap<quint32, MediaEntry> mediaPool;
 
@@ -2693,6 +2820,15 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                     entry.assetId = assetId;
                     entry.isImage = isStillImagePath(resolved) || isStillImagePath(diskName);
                     entry.mediaEffects = extractVideoEffects(payload, payloadSize);
+                    if (winPath.contains(QLatin1String("META:\\SubClip\\"), Qt::CaseInsensitive)) {
+                        static const QRegularExpression subclipRe(
+                            QStringLiteral(R"(\[(\d+)\]\[(\d+)\]\[(\d+)\]\s*$)"));
+                        const QRegularExpressionMatch match = subclipRe.match(winPath);
+                        if (match.hasMatch()) {
+                            entry.subclipStartTicks = match.captured(1).toULongLong();
+                            entry.subclipReversed = (match.captured(3).toUInt() & 1u) != 0;
+                        }
+                    }
                     mediaPool.insert(mid, entry);
 
                     MediaAsset asset;
@@ -2965,9 +3101,11 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                     quint32 eventId = 0;
                                     quint32 eventActiveTakeIndex = 0;
                                     double playbackRate = 1.0;
+                                    double eventLevel = 1.0;
                                     bool eventMuted = false;
                                     bool eventLocked = false;
                                     VelocityEnvelope eventVelocity;
+                                    QList<QPair<quint64, double>> realVelocityPoints;
                                     QList<Effect> takeEffects;
                                     QList<Effect> eventAudioEffects;
                                     double eventAudioFxGain = 1.0;
@@ -3011,6 +3149,11 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                             if (cpayloadSize >= 152) {
                                                 fadeInTicks = readU64LE(cpayload + 136);
                                                 fadeOutTicks = readU64LE(cpayload + 144);
+                                            }
+                                            if (cpayloadSize >= 184) {
+                                                const float lvl = readFloatLE(cpayload + 108);
+                                                if (!std::isnan(lvl) && !std::isinf(lvl) && lvl >= 0.0f && lvl <= 1.0f)
+                                                    eventLevel = static_cast<double>(lvl);
                                             }
                                             if (findUtf16(cpayload, cpayloadSize, "EventMute") >= 0)
                                                 eventMuted = true;
@@ -3096,6 +3239,22 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                             }
                                         } else if (std::memcmp(cptr, kChunkEventPanCrop, 16) == 0) {
                                             panCropData = parsePanCropChunk(cpayload, cpayloadSize);
+                                        } else if (std::memcmp(cptr, kGuidW64List, 16) == 0 && cpayloadSize >= 16
+                                                   && std::memcmp(cpayload, kListRealEventEnvelope, 16) == 0) {
+                                            qsizetype envPos = cpos + 40;
+                                            const qsizetype envEnd = cpos + static_cast<qsizetype>(csize);
+                                            while (envPos + 24 <= envEnd) {
+                                                const uint8_t *envPtr = bytes + envPos;
+                                                const quint64 envSize = readU64LE(envPtr + 16);
+                                                if (envSize < 24 || envPos + static_cast<qsizetype>(envSize) > envEnd)
+                                                    break;
+                                                if (std::memcmp(envPtr, kChunkRealEnvelopeData, 16) == 0) {
+                                                    parseRealEventVelocityChunk(
+                                                        envPtr + 24, static_cast<qsizetype>(envSize - 24),
+                                                        &realVelocityPoints);
+                                                }
+                                                envPos += (envSize + 7) & ~7;
+                                            }
                                         }
                                         cpos += (csize + 7) & ~7;
                                     }
@@ -3192,6 +3351,31 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                             }
                                         }
 
+                                        quint64 effectiveSrcInTicks = srcInTicks;
+                                        if (mediaPool.contains(mid)) {
+                                            const MediaEntry &me = mediaPool[mid];
+                                            if (!me.isTextGenerator && !me.isGenerator && !me.isNestedProject) {
+                                                effectiveSrcInTicks += me.subclipStartTicks;
+                                                if (me.subclipReversed)
+                                                    clip.reverse = true;
+                                            }
+                                        }
+
+                                        if (!realVelocityPoints.isEmpty() && eventVelocity.isEmpty()) {
+                                            QList<VelocityPoint> vPts;
+                                            vPts.reserve(realVelocityPoints.size());
+                                            for (const auto &pt : realVelocityPoints) {
+                                                VelocityPoint vp;
+                                                vp.pos = qBound(0.0,
+                                                                static_cast<double>(pt.first) / static_cast<double>(durTicks),
+                                                                1.0);
+                                                vp.velocity = pt.second;
+                                                vPts.append(vp);
+                                            }
+                                            eventVelocity.setPoints(vPts);
+                                            eventVelocity.setEnabled(true);
+                                        }
+
                                         // Round 100ns ticks to nearest microsecond from timeline-absolute endpoints so
                                         // abutting VEGAS events never drift by 1 us across truncation boundaries.
                                         const TimeUs startUs = ticksToUs(startTicks);
@@ -3202,7 +3386,7 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                             : timelineDurUs;
                                         clip.timelineStart = startUs;
                                         clip.timelineDuration = timelineDurUs;
-                                        clip.srcIn = ticksToUs(srcInTicks);
+                                        clip.srcIn = ticksToUs(effectiveSrcInTicks);
                                         clip.srcOut = clip.srcIn + srcDurUs;
                                         clip.speed = playbackRate;
                                         clip.fadeInUs = ticksToUs(fadeInTicks);
@@ -3216,6 +3400,15 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                         if (std::abs(eventAudioFxGain - 1.0) > 1e-4) {
                                             const double cur = clip.volume.isEmpty() ? 1.0 : clip.volume.evaluateAt(0);
                                             clip.volume.setKeyframe(0, qBound(0.0, cur * eventAudioFxGain, 4.0));
+                                        }
+                                        if (eventLevel < 0.999) {
+                                            if (trackType == TrackType::Video) {
+                                                if (clip.opacity.isEmpty())
+                                                    clip.opacity.setKeyframe(0, eventLevel);
+                                            } else if (trackType == TrackType::Audio) {
+                                                const double cur = clip.volume.isEmpty() ? 1.0 : clip.volume.evaluateAt(0);
+                                                clip.volume.setKeyframe(0, qBound(0.0, cur * eventLevel, 4.0));
+                                            }
                                         }
                                         if (std::abs(eventAudioFxPitch) > 1e-4)
                                             clip.pitchSemitones = eventAudioFxPitch;
@@ -3368,6 +3561,20 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                             }
                         } else if (std::memcmp(bytes + evpos, kChunkTrackEnvelope, 16) == 0) {
                             parseTrackEnvelopeChunk(bytes + evpos + 24, static_cast<qsizetype>(evsize - 24), track);
+                        } else if (evsize >= 40 && std::memcmp(bytes + evpos, kGuidW64List, 16) == 0
+                                   && std::memcmp(bytes + evpos + 24, kListRealTrackEnvelope, 16) == 0) {
+                            qsizetype envPos = evpos + 40;
+                            const qsizetype envEnd = evpos + static_cast<qsizetype>(evsize);
+                            while (envPos + 24 <= envEnd) {
+                                const uint8_t *envPtr = bytes + envPos;
+                                const quint64 envSize = readU64LE(envPtr + 16);
+                                if (envSize < 24 || envPos + static_cast<qsizetype>(envSize) > envEnd)
+                                    break;
+                                if (std::memcmp(envPtr, kChunkRealEnvelopeData, 16) == 0) {
+                                    parseRealTrackEnvelopeChunk(envPtr + 24, static_cast<qsizetype>(envSize - 24), track);
+                                }
+                                envPos += (envSize + 7) & ~7;
+                            }
                         } else if ((evsize >= 40 && std::memcmp(bytes + evpos, kGuidW64List, 16) == 0
                                     && std::memcmp(bytes + evpos + 24, kListTrackDirectShowAudioFx, 16) == 0)
                                    || std::memcmp(bytes + evpos, kListTrackDirectShowAudioFx, 16) == 0) {
