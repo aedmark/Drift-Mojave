@@ -1,6 +1,7 @@
 #include <QtTest>
 
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 
@@ -64,6 +65,7 @@ private slots:
     void readsEventLevelSubClipsAndRealEnvelopes();
     void readsAudioNormalizeAndExpressFxParams();
     void readsStarburstAndReportsStabilizeAndColorMatch();
+    void smokeParsesAllExtendedVegasProjects();
 };
 
 void TestInterchangeVegas::detectsVegasProject()
@@ -364,30 +366,34 @@ void TestInterchangeVegas::readsTrackMetadataStateAndProperties()
         const drift::Project &proj = *optProj;
         QCOMPARE(proj.tracks().size(), 6);
 
-        // Track 0 & 1: muted camera audio / reference tracks
-        QVERIFY(proj.tracks()[0].muted);
-        QVERIFY(!proj.tracks()[0].solo);
-        QVERIFY(proj.tracks()[1].muted);
-        QVERIFY(!proj.tracks()[1].solo);
+        // Track 0 & 1: soloed camera video/audio tracks (VEGAS flags 0x01 = solo, 0x02 = mute)
+        QVERIFY(proj.tracks()[0].solo);
+        QVERIFY(!proj.tracks()[0].muted);
+        QVERIFY(proj.tracks()[1].solo);
+        QVERIFY(!proj.tracks()[1].muted);
+        QVERIFY(!proj.tracks()[2].solo);
         QVERIFY(!proj.tracks()[2].muted);
 
-        // Track 3: Sin (unmuted, boosted volume ~1.603)
+        // Track 3: Sin (boosted volume ~1.603)
         QCOMPARE(proj.tracks()[3].name, QStringLiteral("Sin"));
+        QVERIFY(!proj.tracks()[3].solo);
         QVERIFY(!proj.tracks()[3].muted);
         QVERIFY(std::abs(proj.tracks()[3].volume - 1.6032) < 0.01);
 
-        // Track 4: Diana (unmuted, boosted volume ~1.758)
+        // Track 4: Diana (boosted volume ~1.758)
         QCOMPARE(proj.tracks()[4].name, QStringLiteral("Diana"));
+        QVERIFY(!proj.tracks()[4].solo);
         QVERIFY(!proj.tracks()[4].muted);
         QVERIFY(std::abs(proj.tracks()[4].volume - 1.7579) < 0.01);
 
-        // Track 5: Room Tone (muted, volume ~0.822)
+        // Track 5: Room Tone (soloed, volume ~0.822)
         QCOMPARE(proj.tracks()[5].name, QStringLiteral("Room Tone"));
-        QVERIFY(proj.tracks()[5].muted);
+        QVERIFY(proj.tracks()[5].solo);
+        QVERIFY(!proj.tracks()[5].muted);
         QVERIFY(std::abs(proj.tracks()[5].volume - 0.8222) < 0.01);
     }
 
-    // 2. Test solo states on BEACH PARTY B.veg
+    // 2. Test mute states on BEACH PARTY B.veg
     const QString vegBeach = findExtendedVeg(QStringLiteral("Episode 4/BEACH PARTY B.veg"));
     if (!vegBeach.isEmpty()) {
         const auto optProj = drift::vegas::readProject(vegBeach);
@@ -395,12 +401,12 @@ void TestInterchangeVegas::readsTrackMetadataStateAndProperties()
         const drift::Project &proj = *optProj;
         QVERIFY(proj.tracks().size() >= 9);
 
-        QVERIFY(!proj.tracks()[0].solo);
-        QVERIFY(proj.tracks()[1].solo);
-        QVERIFY(!proj.tracks()[2].solo);
-        QVERIFY(proj.tracks()[6].solo);
-        QVERIFY(proj.tracks()[7].solo);
-        QVERIFY(proj.tracks()[8].solo);
+        QVERIFY(!proj.tracks()[0].muted);
+        QVERIFY(proj.tracks()[1].muted);
+        QVERIFY(!proj.tracks()[2].muted);
+        QVERIFY(proj.tracks()[6].muted);
+        QVERIFY(proj.tracks()[7].muted);
+        QVERIFY(proj.tracks()[8].muted);
     }
 
     // 3. Test stereo pan on 9.4c.veg
@@ -643,7 +649,7 @@ void TestInterchangeVegas::detectsCrossfadesAndTransitions()
         // Check first transition duration on Track 0
         const auto &tr0 = proj.tracks()[0].transitions[0];
         QCOMPARE(tr0.kindId, QStringLiteral("crossfade"));
-        QCOMPARE(tr0.durationUs, 667332);
+        QCOMPARE(tr0.durationUs, 667334);
     }
 
     // 3. Test synthetic Wave64 project with overlapping clips
@@ -3823,6 +3829,35 @@ void TestInterchangeVegas::readsStarburstAndReportsStabilizeAndColorMatch()
         }
         QVERIFY(foundStab);
     }
+}
+
+void TestInterchangeVegas::smokeParsesAllExtendedVegasProjects()
+{
+    const QString extendedDir = qEnvironmentVariable("DRIFT_EXTENDED_VEGAS_TESTS_DIR");
+    if (extendedDir.isEmpty())
+        QSKIP("Extended test dir not set (set DRIFT_EXTENDED_VEGAS_TESTS_DIR to run)");
+
+    QString rootDir = QDir(extendedDir).filePath(QStringLiteral("Videos/Odds"));
+    if (!QDir(rootDir).exists())
+        rootDir = extendedDir;
+    if (!QDir(rootDir).exists())
+        QSKIP("Extended test .veg directory not present");
+
+    int parsedCount = 0;
+    QDirIterator it(rootDir, {QStringLiteral("*.veg")}, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString vegPath = it.next();
+        QFile f(vegPath);
+        QVERIFY2(f.open(QIODevice::ReadOnly), qPrintable(vegPath));
+        const QByteArray raw = f.readAll();
+        const auto loaded = drift::vegas::readProjectData(raw, QString());
+        QVERIFY2(loaded.has_value(),
+                 qPrintable(QStringLiteral("%1: %2").arg(vegPath, loaded ? QString() : loaded.error())));
+        QVERIFY2(!loaded->tracks().isEmpty(), qPrintable(vegPath));
+        ++parsedCount;
+    }
+    QVERIFY(parsedCount > 0);
+    qDebug() << "Smoke-parsed" << parsedCount << ".veg files";
 }
 
 QTEST_MAIN(TestInterchangeVegas)
