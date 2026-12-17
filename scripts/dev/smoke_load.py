@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-APP_DIR = "CutWire Drift"
+APP_DIR = "Drift Mojave"
 
 QML_LINE = re.compile(r"\.qml:\d+|is not a type|Binding loop|TypeError|ReferenceError")
 # main() writes this splash step to its startup log once Shell.qml has been created, on any QPA.
