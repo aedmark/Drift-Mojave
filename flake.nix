@@ -120,7 +120,7 @@
         in
         pkgs.stdenv.mkDerivation {
           pname = "drift";
-          version = "1.0.0";
+          version = "2.3.0";
 
           src = lib.cleanSourceWith {
             src = ./.;

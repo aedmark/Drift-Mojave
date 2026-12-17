@@ -89,6 +89,18 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="2.3.0" date="2026-12-16">
+      <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.3.0</url>
+      <description>
+        <p>Drift Mojave 2.3.0 brings full upstream CutWire-Studios/Drift parity (55db8df4) to the Mojave architecture, alongside VEGAS generator parity and pre-Glaze save compatibility:</p>
+        <ul>
+          <li>C++23 core modernization: std::expected error paths, FFmpeg RAII wrappers, Glaze-backed JSON serialization (save format v49), typed QML exports, and typed theme tokens</li>
+          <li>Rich text, titles, and captions: data-driven caption style packs, word-level timing and animations, title template library, variable font weights and embedded bundle fonts, 3D extruded bevelled text, glyph-aware effects and particles, video-filled text, and text box sizing, padding, and borders</li>
+          <li>Timeline, preview, and capture upgrades: per-clip preserve-pitch toggle, draggable timeline work area, stabilized clip dragging and track-on-drop, rotated canvas resize/rotate cursors, region screen capture, zoom-to-clicks inspector, and memory-capped undo snapshots</li>
+          <li>VEGAS Pro built-in media generator parity (testpattern, solidcolor, colorgradient, noisetexture, checkerboard, protypetitler, legacytext) mapped directly to native ClipType::Generator and ClipType::Text clips, plus pre-Glaze Mojave v35 save compatibility (rippleMode session lifting and legacy keyframe/effect migration)</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.1.0" date="2026-12-04">
       <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.1.0</url>
       <description>
