@@ -58,6 +58,8 @@ private slots:
     void parsesAudioBusesMasterFxAndMediaPoolBins();
     void parsesChromaKeyerInvertEqualizationAndPitchShift();
     void readsBuiltInVegasMediaGenerators();
+    void readsVideoTrackCompositeBlendModeAndOpacity();
+    void preservesZeroGapAcrossFractionalTickCuts();
 };
 
 void TestInterchangeVegas::detectsVegasProject()
@@ -2881,6 +2883,214 @@ void TestInterchangeVegas::readsBuiltInVegasMediaGenerators()
     QVERIFY(!unmapped.contains(QStringLiteral("noisetexture")));
     QVERIFY(!unmapped.contains(QStringLiteral("checkerboard")));
     QVERIFY(!unmapped.contains(QStringLiteral("solidcolor")));
+}
+
+void TestInterchangeVegas::readsVideoTrackCompositeBlendModeAndOpacity()
+{
+    auto appendU64 = [](QByteArray &out, quint64 v) {
+        char b[8];
+        for (int i = 0; i < 8; ++i)
+            b[i] = char((v >> (i * 8)) & 0xff);
+        out.append(b, 8);
+    };
+    auto wrapW64Chunk = [&](const QByteArray &guid, const QByteArray &payload) {
+        QByteArray out = guid;
+        appendU64(out, static_cast<quint64>(24 + payload.size()));
+        out.append(payload);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto wrapW64List = [&](const QByteArray &typeGuid, const QByteArray &body) {
+        static const QByteArray kList = QByteArray::fromHex("6c6973742f91cf11a5d628db04c10000");
+        QByteArray out = kList;
+        appendU64(out, static_cast<quint64>(40 + body.size()));
+        out.append(typeGuid);
+        out.append(body);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+
+    const QByteArray kRiff = QByteArray::fromHex("726966662e91cf11a5d628db04c10000");
+    const QByteArray kTimeline = QByteArray::fromHex("47076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrack = QByteArray::fromHex("48076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrkHdr = QByteArray::fromHex("e52a6c5a1123d21186b000c04f8edb8a");
+    const QByteArray kVPropsList = QByteArray::fromHex("286cd4690b7fd211871700c04f8edb8a");
+    const QByteArray kVPropsChunk = QByteArray::fromHex("296cd4690b7fd211871700c04f8edb8a");
+
+    struct TrackSpec
+    {
+        quint32 mode;
+        float level;
+        drift::BlendMode expected;
+    };
+    const TrackSpec specs[] = {
+        {0u, 1.0f, drift::BlendMode::Normal},
+        {6u, 0.172f, drift::BlendMode::Overlay},
+        {2u, 1.0f, drift::BlendMode::Add},
+        {3u, 1.0f, drift::BlendMode::Screen},
+        {5u, 0.5f, drift::BlendMode::Multiply},
+        {4u, 1.0f, drift::BlendMode::Subtract},
+        {7u, 1.0f, drift::BlendMode::HardLight},
+        {9u, 1.0f, drift::BlendMode::ColorDodge},
+        {10u, 1.0f, drift::BlendMode::ColorBurn},
+        {11u, 1.0f, drift::BlendMode::Darken},
+        {12u, 1.0f, drift::BlendMode::Lighten},
+        {13u, 1.0f, drift::BlendMode::Difference},
+        {1u, 1.0f, drift::BlendMode::Normal},
+    };
+
+    QByteArray tracksBody;
+    for (const TrackSpec &spec : specs) {
+        QByteArray hdr(56, '\0');
+        const quint32 sz56 = 56;
+        const quint32 videoCode = 2;
+        std::memcpy(hdr.data(), &sz56, 4);
+        std::memcpy(hdr.data() + 32, &videoCode, 4);
+
+        QByteArray vprops(184, '\0');
+        const quint32 sz180 = 180;
+        const quint32 parentMode = 4;
+        const float one = 1.0f;
+        std::memcpy(vprops.data(), &sz180, 4);
+        std::memcpy(vprops.data() + 0x60, &spec.mode, 4);
+        const quint32 subMode = (spec.mode == 1u) ? 0xffffffffu : 4u;
+        std::memcpy(vprops.data() + 0x64, &subMode, 4);
+        std::memcpy(vprops.data() + 0x68, &spec.level, 4);
+        std::memcpy(vprops.data() + 0x80, &parentMode, 4);
+        std::memcpy(vprops.data() + 0x84, &one, 4);
+
+        const QByteArray vpList = wrapW64List(kVPropsList, wrapW64Chunk(kVPropsChunk, vprops));
+        tracksBody.append(wrapW64List(kTrack, wrapW64Chunk(kTrkHdr, hdr) + vpList));
+    }
+
+    const QByteArray body = wrapW64List(kTimeline, tracksBody);
+    QByteArray veg = kRiff;
+    appendU64(veg, static_cast<quint64>(40 + body.size()));
+    veg.append(QByteArray(16, '\0'));
+    veg.append(body);
+
+    drift::interchange::InterchangeReport report;
+    const auto loaded = drift::vegas::readProjectData(veg, QString(), &report);
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QCOMPARE(loaded->tracks().size(), static_cast<int>(std::size(specs)));
+
+    for (int i = 0; i < loaded->tracks().size(); ++i) {
+        QCOMPARE(loaded->tracks().at(i).compositeBlendMode, specs[i].expected);
+    }
+
+    QVERIFY(!loaded->tracks().at(1).compositeEnvelope.isEmpty());
+    QVERIFY(std::abs(loaded->tracks().at(1).compositeEnvelope.evaluateAt(0) - 0.172) < 0.002);
+    QVERIFY(!loaded->tracks().at(4).compositeEnvelope.isEmpty());
+    QVERIFY(std::abs(loaded->tracks().at(4).compositeEnvelope.evaluateAt(0) - 0.5) < 0.002);
+    QVERIFY(loaded->tracks().at(0).compositeEnvelope.isEmpty());
+
+    bool hasCompositeIssue = false;
+    for (const auto &issue : report.issues) {
+        if (issue.category == QLatin1String("composite"))
+            hasCompositeIssue = true;
+    }
+    QVERIFY(hasCompositeIssue);
+
+    const QString vegCredits = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Credits Episode 3.veg"));
+    if (!vegCredits.isEmpty()) {
+        const auto creditsProj = drift::vegas::readProject(vegCredits);
+        QVERIFY2(creditsProj.has_value(), creditsProj ? "" : qPrintable(creditsProj.error()));
+        QVERIFY(creditsProj->tracks().size() >= 2);
+        const drift::Track &t1 = creditsProj->tracks().at(1);
+        QCOMPARE(t1.compositeBlendMode, drift::BlendMode::Overlay);
+        QVERIFY(!t1.compositeEnvelope.isEmpty());
+        QVERIFY(std::abs(t1.compositeEnvelope.evaluateAt(0) - 0.172) < 0.002);
+        QVERIFY(!t1.clips.isEmpty());
+        QCOMPARE(t1.clips.at(0).type, drift::ClipType::Generator);
+        QCOMPARE(t1.clips.at(0).procedural.packageId, QStringLiteral("gen.bars"));
+    }
+}
+
+void TestInterchangeVegas::preservesZeroGapAcrossFractionalTickCuts()
+{
+    auto appendU64 = [](QByteArray &out, quint64 v) {
+        char b[8];
+        for (int i = 0; i < 8; ++i)
+            b[i] = char((v >> (i * 8)) & 0xff);
+        out.append(b, 8);
+    };
+    auto wrapW64Chunk = [&](const QByteArray &guid, const QByteArray &payload) {
+        QByteArray out = guid;
+        appendU64(out, static_cast<quint64>(24 + payload.size()));
+        out.append(payload);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto wrapW64List = [&](const QByteArray &typeGuid, const QByteArray &body) {
+        static const QByteArray kList = QByteArray::fromHex("6c6973742f91cf11a5d628db04c10000");
+        QByteArray out = kList;
+        appendU64(out, static_cast<quint64>(40 + body.size()));
+        out.append(typeGuid);
+        out.append(body);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+
+    const QByteArray kRiff = QByteArray::fromHex("726966662e91cf11a5d628db04c10000");
+    const QByteArray kTimeline = QByteArray::fromHex("47076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrack = QByteArray::fromHex("48076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrkHdr = QByteArray::fromHex("e52a6c5a1123d21186b000c04f8edb8a");
+    const QByteArray kEventContainer = QByteArray::fromHex("49076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEvent = QByteArray::fromHex("4a076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEventTime = QByteArray::fromHex("6a208d162123d21186b000c04f8edb8a");
+
+    auto makeEvent = [&](quint64 startTicks, quint64 durTicks) {
+        QByteArray evTime(80, '\0');
+        std::memcpy(evTime.data() + 16, &startTicks, 8);
+        std::memcpy(evTime.data() + 24, &durTicks, 8);
+        return wrapW64List(kEvent, wrapW64Chunk(kEventTime, evTime));
+    };
+
+    // Exact 100ns tick boundaries from e3s3.veg around 25.40s that drifted by 1 us under truncation.
+    const QByteArray events =
+        makeEvent(229395833ULL, 24607917ULL)
+        + makeEvent(254003750ULL, 37120417ULL)
+        + makeEvent(291124167ULL, 30029999ULL)
+        + makeEvent(321154166ULL, 22105420ULL);
+
+    QByteArray hdr(56, '\0');
+    const quint32 sz56 = 56;
+    const quint32 videoCode = 2;
+    std::memcpy(hdr.data(), &sz56, 4);
+    std::memcpy(hdr.data() + 32, &videoCode, 4);
+
+    const QByteArray vTrack = wrapW64List(
+        kTrack, wrapW64Chunk(kTrkHdr, hdr) + wrapW64List(kEventContainer, events));
+    const QByteArray body = wrapW64List(kTimeline, vTrack);
+    QByteArray veg = kRiff;
+    appendU64(veg, static_cast<quint64>(40 + body.size()));
+    veg.append(QByteArray(16, '\0'));
+    veg.append(body);
+
+    const auto loaded = drift::vegas::readProjectData(veg, QString());
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QCOMPARE(loaded->tracks().size(), 1);
+    const auto &clips = loaded->tracks().at(0).clips;
+    QCOMPARE(clips.size(), 4);
+    QCOMPARE(clips.at(0).timelineEnd(), clips.at(1).timelineStart);
+    QCOMPARE(clips.at(1).timelineEnd(), clips.at(2).timelineStart);
+    QCOMPARE(clips.at(2).timelineEnd(), clips.at(3).timelineStart);
+
+    const QString vegE3S3 = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Scene 3/e3s3.veg"));
+    if (!vegE3S3.isEmpty()) {
+        const auto p = drift::vegas::readProject(vegE3S3);
+        QVERIFY2(p.has_value(), p ? "" : qPrintable(p.error()));
+        QVERIFY(!p->tracks().isEmpty());
+        const auto &v0Clips = p->tracks().at(0).clips;
+        QVERIFY(v0Clips.size() >= 9);
+        QCOMPARE(v0Clips.at(5).timelineEnd(), v0Clips.at(6).timelineStart);
+        QCOMPARE(v0Clips.at(6).timelineEnd(), v0Clips.at(7).timelineStart);
+        QCOMPARE(v0Clips.at(7).timelineEnd(), v0Clips.at(8).timelineStart);
+    }
 }
 
 QTEST_MAIN(TestInterchangeVegas)

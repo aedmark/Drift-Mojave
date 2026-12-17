@@ -99,6 +99,10 @@ static const uint8_t kChunkTrackEnvelope[16] = {
 static const uint8_t kListTrackAudioFx[16] = {
     0x28, 0x6c, 0xd4, 0x69, 0x0b, 0x7f, 0xd2, 0x11, 0x87, 0x17, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
 };
+// Video Track Properties chunk inside LIST 69d46c28-7f0b-11d2-8717-00c04f8edb8a on video tracks
+static const uint8_t kChunkVideoTrackProps[16] = {
+    0x29, 0x6c, 0xd4, 0x69, 0x0b, 0x7f, 0xd2, 0x11, 0x87, 0x17, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
+};
 // DirectShow Audio FX Graph list/chunk GUIDs on audio tracks and audio events
 static const uint8_t kListTrackDirectShowAudioFx[16] = {
     0xf4, 0x98, 0x92, 0xf7, 0x95, 0x56, 0x17, 0x4b, 0x9d, 0xdb, 0x19, 0xa0, 0x91, 0x2d, 0x39, 0xf3
@@ -179,6 +183,11 @@ QString readUtf16String(const uint8_t *data, qsizetype size, qsizetype offset)
         ++len;
     }
     return QString::fromUtf16(chars, len);
+}
+
+inline TimeUs ticksToUs(quint64 ticks)
+{
+    return static_cast<TimeUs>((ticks + 5ULL) / 10ULL);
 }
 
 double readUnitDouble(const uint8_t *p)
@@ -1505,6 +1514,85 @@ void parseTrackEnvelopeChunk(const uint8_t *payload, qsizetype size, Track &trac
         target->setKeyframe(tUs, val);
         if (curve == 1 || envType == 3)
             target->setEasing(tUs, Interpolation::Hold);
+    }
+}
+
+void parseVideoTrackPropsChunk(const uint8_t *payload, qsizetype payloadSize, Track &track,
+                               drift::interchange::InterchangeReport *report)
+{
+    if (!payload || payloadSize < 0x6c)
+        return;
+
+    // 184-byte VEGAS video track properties struct:
+    //   +0x60: u32 CompositeMode (0=SrcAlpha, 1=Custom(+GUID at +0x6c), 2=Add, 3=Screen, 4=Subtract,
+    //          5=Multiply, 6=Overlay, 7=HardLight, 8=SrcAlpha3D, 9=Dodge, 10=Burn, 11=Darken,
+    //          12=Lighten, 13=Difference, 14=DifferenceSquared, 15=Cut)
+    //   +0x68: f32 CompositeLevel (track opacity 0..1)
+    const quint32 mode = readU32LE(payload + 0x60);
+    const float level = readFloatLE(payload + 0x68);
+
+    switch (mode) {
+    case 0: // Source Alpha
+        track.compositeBlendMode = BlendMode::Normal;
+        break;
+    case 1: // Custom compositor plugin GUID at +0x6c..+0x7b
+        track.compositeBlendMode = BlendMode::Normal;
+        if (report) {
+            report->add(drift::interchange::InterchangeIssue::Severity::Degraded,
+                        QStringLiteral("composite"),
+                        QStringLiteral("A custom VEGAS track compositor plug-in was replaced with Normal blending."),
+                        track.name);
+        }
+        break;
+    case 2:
+        track.compositeBlendMode = BlendMode::Add;
+        break;
+    case 3:
+        track.compositeBlendMode = BlendMode::Screen;
+        break;
+    case 4:
+        track.compositeBlendMode = BlendMode::Subtract;
+        break;
+    case 5:
+        track.compositeBlendMode = BlendMode::Multiply;
+        break;
+    case 6:
+        track.compositeBlendMode = BlendMode::Overlay;
+        break;
+    case 7:
+        track.compositeBlendMode = BlendMode::HardLight;
+        break;
+    case 8: // 3D Source Alpha
+        track.compositeBlendMode = BlendMode::Normal;
+        break;
+    case 9:
+        track.compositeBlendMode = BlendMode::ColorDodge;
+        break;
+    case 10:
+        track.compositeBlendMode = BlendMode::ColorBurn;
+        break;
+    case 11:
+        track.compositeBlendMode = BlendMode::Darken;
+        break;
+    case 12:
+        track.compositeBlendMode = BlendMode::Lighten;
+        break;
+    case 13:
+        track.compositeBlendMode = BlendMode::Difference;
+        break;
+    case 14: // Difference Squared
+        track.compositeBlendMode = BlendMode::Difference;
+        break;
+    case 15: // Cut
+        track.compositeBlendMode = BlendMode::Normal;
+        break;
+    default:
+        break;
+    }
+
+    if (!std::isnan(level) && !std::isinf(level) && level >= 0.0f && level < 0.999f
+        && track.compositeEnvelope.isEmpty()) {
+        track.compositeEnvelope.setKeyframe(0, static_cast<double>(qBound(0.0f, level, 1.0f)));
     }
 }
 
@@ -3024,18 +3112,21 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                             }
                                         }
 
-                                        // Convert 100ns ticks to microseconds
-                                        const TimeUs timelineDurUs = static_cast<TimeUs>(durTicks / 10);
+                                        // Round 100ns ticks to nearest microsecond from timeline-absolute endpoints so
+                                        // abutting VEGAS events never drift by 1 us across truncation boundaries.
+                                        const TimeUs startUs = ticksToUs(startTicks);
+                                        const TimeUs endUs = ticksToUs(startTicks + durTicks);
+                                        const TimeUs timelineDurUs = std::max<TimeUs>(1, endUs - startUs);
                                         const TimeUs srcDurUs = (std::abs(playbackRate - 1.0) > 1e-6)
                                             ? static_cast<TimeUs>(std::llround(static_cast<double>(timelineDurUs) * playbackRate))
                                             : timelineDurUs;
-                                        clip.timelineStart = static_cast<TimeUs>(startTicks / 10);
+                                        clip.timelineStart = startUs;
                                         clip.timelineDuration = timelineDurUs;
-                                        clip.srcIn = static_cast<TimeUs>(srcInTicks / 10);
+                                        clip.srcIn = ticksToUs(srcInTicks);
                                         clip.srcOut = clip.srcIn + srcDurUs;
                                         clip.speed = playbackRate;
-                                        clip.fadeInUs = static_cast<TimeUs>(fadeInTicks / 10);
-                                        clip.fadeOutUs = static_cast<TimeUs>(fadeOutTicks / 10);
+                                        clip.fadeInUs = ticksToUs(fadeInTicks);
+                                        clip.fadeOutUs = ticksToUs(fadeOutTicks);
                                         clip.enabled = !eventMuted;
                                         clip.locked = eventLocked;
                                         if (eventVelocity.enabled() && !eventVelocity.isEmpty())
@@ -3212,6 +3303,29 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                 if (std::abs(trackGain - 1.0) > 1e-4)
                                     track.volume = qBound(0.0, track.volume * trackGain, 4.0);
                             }
+                        } else if (trackType == TrackType::Video && evsize >= 40
+                                   && std::memcmp(bytes + evpos, kGuidW64List, 16) == 0
+                                   && std::memcmp(bytes + evpos + 24, kListTrackAudioFx, 16) == 0) {
+                            qsizetype subPos = evpos + 40;
+                            const qsizetype subEnd = evpos + static_cast<qsizetype>(evsize);
+                            while (subPos + 24 <= subEnd) {
+                                const uint8_t *subPtr = bytes + subPos;
+                                const quint64 subSize = readU64LE(subPtr + 16);
+                                if (subSize < 24 || subPos + static_cast<qsizetype>(subSize) > subEnd)
+                                    break;
+                                const qsizetype subPayloadSize = static_cast<qsizetype>(subSize - 24);
+                                if (std::memcmp(subPtr, kChunkVideoTrackProps, 16) == 0) {
+                                    parseVideoTrackPropsChunk(subPtr + 24, subPayloadSize, track, report);
+                                } else if (subPayloadSize > 0) {
+                                    for (const Effect &e : extractVideoEffects(subPtr + 24, subPayloadSize))
+                                        track.effects.append(e);
+                                }
+                                subPos += (subSize + 7) & ~7;
+                            }
+                        } else if (trackType == TrackType::Video
+                                   && std::memcmp(bytes + evpos, kChunkVideoTrackProps, 16) == 0) {
+                            parseVideoTrackPropsChunk(bytes + evpos + 24, static_cast<qsizetype>(evsize - 24),
+                                                      track, report);
                         } else if ((evsize >= 40 && std::memcmp(bytes + evpos, kGuidW64List, 16) == 0
                                     && (std::memcmp(bytes + evpos + 24, kListTrackAudioFx, 16) == 0
                                         || std::memcmp(bytes + evpos + 24, kListEventFx, 16) == 0
