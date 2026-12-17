@@ -750,6 +750,70 @@ bool containsUtf16Insensitive(const uint8_t *data, qsizetype size, const char *a
     return false;
 }
 
+bool extractCreditRoll(const uint8_t *payload, qsizetype payloadSize, QString *outText,
+                       TextStyle *outStyle)
+{
+    if (!payload || payloadSize < 16)
+        return false;
+
+    static const uint8_t kCrlf16[4] = { 0x0d, 0x00, 0x0a, 0x00 };
+    QString extracted;
+    for (qsizetype pos = 8; pos + 4 <= payloadSize; pos += 2) {
+        if (std::memcmp(payload + pos, kCrlf16, 4) != 0)
+            continue;
+        const qsizetype minStart = std::max<qsizetype>(8, pos - 4096);
+        for (qsizetype start = pos; start >= minStart; start -= 2) {
+            const quint32 byteLen = readU32LE(payload + start - 8);
+            const quint32 lineCount = readU32LE(payload + start - 4);
+            if (byteLen < 4 || (byteLen % 2) != 0 || lineCount < 1 || lineCount > 500)
+                continue;
+            if (static_cast<qsizetype>(byteLen) > payloadSize - start
+                || start + static_cast<qsizetype>(byteLen) <= pos) {
+                continue;
+            }
+            QString raw = QString::fromUtf16(reinterpret_cast<const char16_t *>(payload + start),
+                                             static_cast<qsizetype>(byteLen / 2));
+            while (raw.endsWith(QChar(u'\0')))
+                raw.chop(1);
+            raw.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+            const QStringList rawLines = raw.split(QLatin1Char('\n'));
+            if (std::abs(rawLines.size() - static_cast<int>(lineCount)) > 2)
+                continue;
+
+            QStringList cleaned;
+            cleaned.reserve(rawLines.size());
+            for (const QString &line : rawLines) {
+                QString item = line;
+                item.replace(QLatin1Char('\t'), QStringLiteral("  —  "));
+                cleaned.append(item.trimmed());
+            }
+            extracted = cleaned.join(QLatin1Char('\n')).trimmed();
+            if (!extracted.isEmpty())
+                break;
+        }
+        if (!extracted.isEmpty())
+            break;
+    }
+
+    if (extracted.isEmpty())
+        return false;
+
+    if (outText)
+        *outText = extracted;
+    if (outStyle) {
+        outStyle->layers = {solidFillLayer(Qt::white)};
+        outStyle->pixelSize = 48;
+        outStyle->align = TextAlign::Center;
+        if (containsUtf16Insensitive(payload, payloadSize, "Scrolling")
+            || !containsUtf16Insensitive(payload, payloadSize, "Timed")) {
+            outStyle->scroll = TextScroll::RollUp;
+            outStyle->scrollEnterOffscreen = true;
+            outStyle->scrollExitOffscreen = true;
+        }
+    }
+    return true;
+}
+
 bool extractRgbaParam(const uint8_t *payload, qsizetype payloadSize, const char *paramName, QColor *outColor)
 {
     const qsizetype cPos = findUtf16(payload, payloadSize, paramName);
@@ -2364,13 +2428,14 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
 
                     const bool isTitles = hasGenToken("titlesandtext") || hasGenToken("protypetitler")
                                           || hasGenToken("legacytext");
-                    const bool isSolid = hasGenToken("solidcolor") || hasGenToken("02FD3B60-986B-11D4");
+                    const bool isSolid = hasGenToken("solidcolor");
                     const bool isTestPattern = hasGenToken("testpattern");
                     const bool isSmpte = isTestPattern || hasGenToken("colorbars") || hasGenToken("smptebars");
                     const bool isGradient = hasGenToken("colorgradient");
                     const bool isNoise = hasGenToken("noisetexture");
                     const bool isChecker = hasGenToken("checkerboard");
-                    const bool isCreditRoll = hasGenToken("creditroll");
+                    const bool isCreditRoll = hasGenToken("creditroll") || hasGenToken("credit roll")
+                                              || hasGenToken("02FD3B60-986B-11D4");
                     const bool isTimecodeGen = hasGenToken("timecode");
 
                     if (isTitles) {
@@ -2491,14 +2556,27 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                         MediaEntry entry;
                         entry.isTextGenerator = true;
                         entry.generatorKindId = isCreditRoll ? QStringLiteral("creditRoll") : QStringLiteral("timecode");
-                        extractTitlesAndText(payload, payloadSize, &entry.textContent, &entry.textStyle,
-                                             &entry.textScale, &entry.textLocation);
+                        if (!isCreditRoll || !extractCreditRoll(payload, payloadSize, &entry.textContent, &entry.textStyle)) {
+                            extractTitlesAndText(payload, payloadSize, &entry.textContent, &entry.textStyle,
+                                                 &entry.textScale, &entry.textLocation);
+                        }
                         if (entry.textContent.isEmpty()) {
                             entry.textContent = isCreditRoll ? QStringLiteral("Credits")
                                                              : QStringLiteral("00:00:00:00");
                         }
-                        entry.rawFilename = isCreditRoll ? QStringLiteral("Credit Roll")
-                                                         : QStringLiteral("Timecode");
+                        QString titlePreview;
+                        for (const QString &ln : entry.textContent.split(QLatin1Char('\n'))) {
+                            const QString trimmed = ln.trimmed();
+                            if (!trimmed.isEmpty()) {
+                                titlePreview = trimmed;
+                                break;
+                            }
+                        }
+                        if (titlePreview.size() > 30)
+                            titlePreview = titlePreview.left(30) + QStringLiteral("…");
+                        entry.rawFilename = !titlePreview.isEmpty()
+                            ? titlePreview
+                            : (isCreditRoll ? QStringLiteral("Credit Roll") : QStringLiteral("Timecode"));
                         entry.mediaEffects = extractVideoEffects(payload, payloadSize);
                         mediaPool.insert(mid, entry);
                         cpos += (csize + 7) & ~7;
@@ -3056,6 +3134,8 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                                 clip.name = m.rawFilename.isEmpty() ? QStringLiteral("Title") : m.rawFilename;
                                                 clip.textContent = m.textContent;
                                                 clip.textStyle = m.textStyle;
+                                                clip.textLayoutMode = TextLayoutMode::AutoHeight;
+                                                clip.textPaddingInsideBounds = true;
                                                 clip.assetId.clear();
                                                 clip.path.clear();
                                                 if (m.textScale > 0.01 && std::abs(m.textScale - 1.0) > 0.01) {

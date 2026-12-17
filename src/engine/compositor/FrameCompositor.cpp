@@ -2134,11 +2134,15 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         const bool scripted = !clip.textScript.isEmpty() && !editingText;
         renderedText = scripted ? drift::scriptedTextAt(project, clip, timelineUs).text
             : (editingText || !clip.textContent.isEmpty() ? clip.textContent : clip.name);
-        if (clip.textLayoutMode == drift::TextLayoutMode::AutoHeight) {
+        if (clip.textLayoutMode == drift::TextLayoutMode::AutoHeight
+            || textClip->textStyle.scroll == drift::TextScroll::RollUp) {
             const auto marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
             const double autoH = drift::text::naturalTextBoxSize(
                 renderedText, textClip->textStyle, w, clip.textPaddingInsideBounds, contentRenderScale, marks).height();
-            layoutRect = QRectF(layoutRect.x(), layoutRect.center().y() - autoH * 0.5, layoutRect.width(), autoH);
+            const double targetH = (clip.textLayoutMode == drift::TextLayoutMode::AutoHeight)
+                ? autoH
+                : std::max(layoutRect.height(), autoH);
+            layoutRect = QRectF(layoutRect.x(), layoutRect.center().y() - targetH * 0.5, layoutRect.width(), targetH);
         }
         textBoundsRect = layoutRect;
         destRect = layoutRect;
@@ -3301,11 +3305,16 @@ FrameCompositor::TextEditGeometry FrameCompositor::textEditGeometry(const drift:
                                        ? clip.textStyle.resolvedAt(timelineUs - clip.timelineStart)
                                        : clip.textStyle;
     const auto marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
-    if (clip.type == drift::ClipType::Text && clip.textLayoutMode == drift::TextLayoutMode::AutoHeight) {
+    if (clip.type == drift::ClipType::Text
+        && (clip.textLayoutMode == drift::TextLayoutMode::AutoHeight
+            || style.scroll == drift::TextScroll::RollUp)) {
         const double autoH = drift::text::naturalTextBoxSize(renderedText, style, out.boundsRect.width(),
             clip.textPaddingInsideBounds, out.contentScale, marks).height();
-        out.boundsRect = QRectF(out.boundsRect.x(), out.boundsRect.center().y() - autoH * 0.5,
-                                out.boundsRect.width(), autoH);
+        const double targetH = (clip.textLayoutMode == drift::TextLayoutMode::AutoHeight)
+            ? autoH
+            : std::max(out.boundsRect.height(), autoH);
+        out.boundsRect = QRectF(out.boundsRect.x(), out.boundsRect.center().y() - targetH * 0.5,
+                                out.boundsRect.width(), targetH);
     }
     out.layoutRect = drift::text::textContentRect(out.boundsRect, style, clip.textPaddingInsideBounds, out.contentScale);
     out.set = textFragments(style, renderedText, out.layoutRect, out.contentScale, marks);

@@ -60,6 +60,7 @@ private slots:
     void readsBuiltInVegasMediaGenerators();
     void readsVideoTrackCompositeBlendModeAndOpacity();
     void preservesZeroGapAcrossFractionalTickCuts();
+    void readsVegasCreditRollGenerators();
 };
 
 void TestInterchangeVegas::detectsVegasProject()
@@ -3090,6 +3091,127 @@ void TestInterchangeVegas::preservesZeroGapAcrossFractionalTickCuts()
         QCOMPARE(v0Clips.at(5).timelineEnd(), v0Clips.at(6).timelineStart);
         QCOMPARE(v0Clips.at(6).timelineEnd(), v0Clips.at(7).timelineStart);
         QCOMPARE(v0Clips.at(7).timelineEnd(), v0Clips.at(8).timelineStart);
+    }
+}
+
+void TestInterchangeVegas::readsVegasCreditRollGenerators()
+{
+    auto appendU32 = [](QByteArray &out, quint32 v) {
+        char b[4] = {char(v & 0xff), char((v >> 8) & 0xff), char((v >> 16) & 0xff), char((v >> 24) & 0xff)};
+        out.append(b, 4);
+    };
+    auto appendU64 = [](QByteArray &out, quint64 v) {
+        char b[8];
+        for (int i = 0; i < 8; ++i)
+            b[i] = char((v >> (i * 8)) & 0xff);
+        out.append(b, 8);
+    };
+    auto wrapW64Chunk = [&](const QByteArray &guid, const QByteArray &payload) {
+        QByteArray out = guid;
+        appendU64(out, static_cast<quint64>(24 + payload.size()));
+        out.append(payload);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto wrapW64List = [&](const QByteArray &typeGuid, const QByteArray &body) {
+        static const QByteArray kList = QByteArray::fromHex("6c6973742f91cf11a5d628db04c10000");
+        QByteArray out = kList;
+        appendU64(out, static_cast<quint64>(40 + body.size()));
+        out.append(typeGuid);
+        out.append(body);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto utf16 = [](const QString &s) {
+        return QByteArray(reinterpret_cast<const char *>(s.utf16()), (s.size() + 1) * 2);
+    };
+
+    const QByteArray kRiff = QByteArray::fromHex("726966662e91cf11a5d628db04c10000");
+    const QByteArray kMediaPool = QByteArray::fromHex("5b2d8fb20f23d21186af00c04f8edb8a");
+    const QByteArray kMediaEntry = QByteArray::fromHex("5d2d8fb20f23d21186af00c04f8edb8a");
+    const QByteArray kTimeline = QByteArray::fromHex("47076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrack = QByteArray::fromHex("48076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrkHdr = QByteArray::fromHex("e52a6c5a1123d21186b000c04f8edb8a");
+    const QByteArray kEventContainer = QByteArray::fromHex("49076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEvent = QByteArray::fromHex("4a076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEventTime = QByteArray::fromHex("6a208d162123d21186b000c04f8edb8a");
+    const QByteArray kEventTake = QByteArray::fromHex("6d208d162123d21186b000c04f8edb8a");
+
+    QByteArray mpPayload(96, '\0');
+    const quint32 mid = 1;
+    std::memcpy(mpPayload.data() + 60, &mid, 4);
+    mpPayload.append(utf16(QStringLiteral("META:\\Video Generator\\{02FD3B60-986B-11D4-9F6F-00485481BD31} (4)[1]")));
+    mpPayload.append(utf16(QStringLiteral("VEGAS Credit Roll")));
+    mpPayload.append(utf16(QStringLiteral("Scrolling on Transparent")));
+    const QString rawCredits = QStringLiteral("CAST\r\nSin\tJoshua Kahn\r\nDiana\tJessica Taylor");
+    const QByteArray credits16 = utf16(rawCredits);
+    appendU32(mpPayload, static_cast<quint32>(credits16.size()));
+    appendU32(mpPayload, 3);
+    mpPayload.append(credits16);
+
+    const QByteArray mpList = wrapW64List(kMediaPool, wrapW64Chunk(kMediaEntry, mpPayload));
+
+    QByteArray evTime(80, '\0');
+    const quint64 durTicks = 50'000'000ULL;
+    std::memcpy(evTime.data() + 24, &durTicks, 8);
+    QByteArray evTake(44, '\0');
+    std::memcpy(evTake.data() + 36, &mid, 4);
+
+    QByteArray hdr(56, '\0');
+    const quint32 sz56 = 56;
+    const quint32 videoCode = 2;
+    std::memcpy(hdr.data(), &sz56, 4);
+    std::memcpy(hdr.data() + 32, &videoCode, 4);
+
+    const QByteArray ev = wrapW64List(kEvent, wrapW64Chunk(kEventTime, evTime) + wrapW64Chunk(kEventTake, evTake));
+    const QByteArray vTrack = wrapW64List(kTrack, wrapW64Chunk(kTrkHdr, hdr) + wrapW64List(kEventContainer, ev));
+    const QByteArray body = mpList + wrapW64List(kTimeline, vTrack);
+    QByteArray veg = kRiff;
+    appendU64(veg, static_cast<quint64>(40 + body.size()));
+    veg.append(QByteArray(16, '\0'));
+    veg.append(body);
+
+    const auto loaded = drift::vegas::readProjectData(veg, QString());
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QCOMPARE(loaded->tracks().size(), 1);
+    QCOMPARE(loaded->tracks().at(0).clips.size(), 1);
+    const drift::Clip &c = loaded->tracks().at(0).clips.at(0);
+    QCOMPARE(c.type, drift::ClipType::Text);
+    QVERIFY(c.textContent.contains(QStringLiteral("CAST")));
+    QVERIFY(c.textContent.contains(QStringLiteral("Sin  —  Joshua Kahn")));
+    QCOMPARE(c.textStyle.scroll, drift::TextScroll::RollUp);
+    QCOMPARE(c.textLayoutMode, drift::TextLayoutMode::AutoHeight);
+    QVERIFY(c.textPaddingInsideBounds);
+
+    const QString vegCredits = findExtendedVeg(QStringLiteral("Episode 3/Remaster/Credits Episode 3.veg"));
+    if (!vegCredits.isEmpty()) {
+        const auto creditsProj = drift::vegas::readProject(vegCredits);
+        QVERIFY2(creditsProj.has_value(), creditsProj ? "" : qPrintable(creditsProj.error()));
+        QVERIFY(!creditsProj->tracks().isEmpty());
+        const auto &t0Clips = creditsProj->tracks().at(0).clips;
+        int textCount = 0;
+        bool hasCast = false;
+        bool hasCreatedBy = false;
+        bool hasBackers = false;
+        for (const auto &tc : t0Clips) {
+            if (tc.type == drift::ClipType::Generator)
+                QVERIFY(tc.procedural.packageId != QLatin1String("gen.solid"));
+            if (tc.type == drift::ClipType::Text) {
+                ++textCount;
+                if (tc.textContent.contains(QStringLiteral("CAST")))
+                    hasCast = true;
+                if (tc.textContent.contains(QStringLiteral("CREATED BY")))
+                    hasCreatedBy = true;
+                if (tc.textContent.contains(QStringLiteral("BACKERS")))
+                    hasBackers = true;
+            }
+        }
+        QVERIFY(textCount >= 4);
+        QVERIFY(hasCast);
+        QVERIFY(hasCreatedBy);
+        QVERIFY(hasBackers);
     }
 }
 
