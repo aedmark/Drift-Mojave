@@ -387,6 +387,15 @@ void migrateAssetJson(json::Generic &asset, int version)
     if (!object->contains(std::string_view("hasAudio"))
         && (numberOf(*object, "channels", 0) > 0 || numberOf(*object, "sampleRate", 0) > 0))
         put(asset, "hasAudio", flag(true));
+
+    for (const char *key : {"effects", "audioEffects"}) {
+        Generic *list = member(*object, key);
+        auto *effects = list ? list->get_if<Generic::array_t>() : nullptr;
+        if (!effects)
+            continue;
+        for (Generic &effect : *effects)
+            migrateEffectJson(effect);
+    }
 }
 
 void migrateTrackJson(json::Generic &track)
@@ -404,6 +413,28 @@ void migrateTrackJson(json::Generic &track)
     if (const Generic *display = member(*object, "clipDisplay"); display && display->is_number()) {
         static const char *const names[] = {"video", "both", "waveform"};
         put(track, "clipDisplay", string(QString::fromLatin1(names[qBound(0, int(display->as_number()), 2)])));
+    }
+
+    for (const char *key : {"volumeEnvelope", "panEnvelope", "compositeEnvelope", "muteEnvelope"}) {
+        if (Generic *trackKf = member(*object, key); trackKf && trackKf->is_object())
+            migrateKeyframesJson(*trackKf);
+    }
+    if (Generic *motionVal = member(*object, "motion"); motionVal && motionVal->is_object()) {
+        if (auto *motionObj = motionVal->get_if<Object>()) {
+            for (const char *key :
+                 {"posXTrack", "posYTrack", "scaleXTrack", "scaleYTrack", "rotationTrack", "opacityTrack"}) {
+                if (Generic *trackKf = member(*motionObj, key); trackKf && trackKf->is_object())
+                    migrateKeyframesJson(*trackKf);
+            }
+        }
+    }
+    for (const char *key : {"effects", "audioEffects"}) {
+        Generic *list = member(*object, key);
+        auto *effects = list ? list->get_if<Generic::array_t>() : nullptr;
+        if (!effects)
+            continue;
+        for (Generic &effect : *effects)
+            migrateEffectJson(effect);
     }
 }
 
@@ -1711,8 +1742,9 @@ void wrapFlatProject(Generic &root, int version)
     // The project folder keeps guides next to the project document. A strict project object has
     // no session keys, so they move up beside it, the way an old save's session keys do.
     static constexpr const char *kSessionKeys[] = {
-        "playheadUs", "playheadSeconds", "snapEnabled", "rippleEnabled", "allowClipOverlap",
-        "mediaViewMode", "mediaGridMode", "loopWorkArea", "undoHistorySettings", "guides"};
+        "playheadUs",     "playheadSeconds", "snapEnabled",   "rippleEnabled",     "rippleMode",
+        "allowClipOverlap", "mediaViewMode", "mediaGridMode", "loopWorkArea",      "undoHistorySettings",
+        "guides"};
     Generic session;
     session.data = Object{};
     bool anySession = false;

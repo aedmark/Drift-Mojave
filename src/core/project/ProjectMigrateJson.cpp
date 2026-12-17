@@ -144,6 +144,12 @@ void migrateProjectObject(Generic &project, int version, LegacyCarry &carry)
             assetOrder.append(stringOf(*fields, "id"));
     });
     eachObject(find(*object, "bookmarks"), [&](Generic &bookmark) { migrateBookmarkJson(bookmark, version); });
+    eachObject(find(*object, "masterVideoEffects"), [](Generic &effect) { migrateEffectJson(effect); });
+    eachObject(find(*object, "masterAudioEffects"), [](Generic &effect) { migrateEffectJson(effect); });
+    eachObject(find(*object, "audioBuses"), [](Generic &bus) {
+        if (auto *fields = bus.get_if<Object>())
+            eachObject(find(*fields, "audioEffects"), [](Generic &effect) { migrateEffectJson(effect); });
+    });
 
     const int canvasW = qMax(1, int(numberOf(*object, "width", 1920)));
     const int canvasH = qMax(1, int(numberOf(*object, "height", 1080)));
@@ -188,8 +194,9 @@ void migrateToV49(json::Generic &root, int version, LegacyCarry &carry, QList<Mi
 
     if (!isSplitRoot(*object)) {
         static constexpr const char *kSessionKeys[] = {
-            "playheadUs",     "playheadSeconds", "snapEnabled",         "rippleEnabled", "allowClipOverlap",
-            "mediaViewMode",  "mediaGridMode",   "loopWorkArea",        "undoHistorySettings", "guides"};
+            "playheadUs",     "playheadSeconds", "snapEnabled",   "rippleEnabled",     "rippleMode",
+            "allowClipOverlap", "mediaViewMode", "mediaGridMode", "loopWorkArea",      "undoHistorySettings",
+            "guides"};
         Generic session;
         session.data = Object{};
         bool anySession = false;

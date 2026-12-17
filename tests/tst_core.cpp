@@ -1,6 +1,7 @@
 #include <QtTest>
 
 #include "core/project/ProjectJson.h"
+#include "core/project/SaveFileJson.h"
 #include "core/project/sources/SourcesJson.h"
 #include "core/tracking/TrackingJson.h"
 #include "core/text/TextJson.h"
@@ -360,6 +361,7 @@ private slots:
     void chapterSpansSortingClampingDedupAndFallback();
     void chapterExportersTxtCsvAndJson();
     void sanitizeChapterFilenameCases();
+    void loadsLegacyMojaveV35SaveWithSessionAndEffects();
     void mogrtAnalyzeReadsWithoutWritingFiles();
     void kdenliveIgnoresOutOfRangeTimes();
     void otioIgnoresOutOfRangeFrameRate();
@@ -12935,6 +12937,176 @@ void CoreTest::sanitizeChapterFilenameCases()
              QStringLiteral("04 - Chapter"));
     QCOMPARE(drift::interchange::sanitizeChapterFilename(1, 9, QStringLiteral("A\x01\x1f""B")),
              QStringLiteral("01 - A__B"));
+}
+
+void CoreTest::loadsLegacyMojaveV35SaveWithSessionAndEffects()
+{
+    const QJsonObject legacyKfEase{
+        {QStringLiteral("enabled"), true},
+        {QStringLiteral("interpolation"), QStringLiteral("ease")},
+        {QStringLiteral("keyframes"), QJsonArray{QJsonObject{{QStringLiteral("timeUs"), 0}, {QStringLiteral("value"), 1.0}}}},
+    };
+    const QJsonObject legacyKfHold{
+        {QStringLiteral("enabled"), true},
+        {QStringLiteral("interpolation"), QStringLiteral("hold")},
+        {QStringLiteral("keyframes"), QJsonArray{QJsonObject{{QStringLiteral("timeUs"), 0}, {QStringLiteral("value"), 0.8}}}},
+    };
+    const QJsonObject fx{
+        {QStringLiteral("catalogId"), QStringLiteral("adjust.brightness")},
+        {QStringLiteral("name"), QStringLiteral("Brightness")},
+        {QStringLiteral("enabled"), true},
+        {QStringLiteral("parameters"), QJsonObject{{QStringLiteral("brightness"), 0.15}}},
+        {QStringLiteral("paramKeyframes"), QJsonObject{{QStringLiteral("brightness"), legacyKfEase}}},
+    };
+
+    const QJsonObject clip{
+        {QStringLiteral("id"), QStringLiteral("c-1")},
+        {QStringLiteral("assetId"), QStringLiteral("a-1")},
+        {QStringLiteral("type"), QStringLiteral("video")},
+        {QStringLiteral("name"), QStringLiteral("Clip 1")},
+        {QStringLiteral("timelineStartUs"), 0},
+        {QStringLiteral("timelineDurationUs"), 2000000},
+        {QStringLiteral("srcInUs"), 0},
+        {QStringLiteral("srcOutUs"), 2000000},
+        {QStringLiteral("opacity"), legacyKfEase},
+        {QStringLiteral("lockPitchToStretch"), true},
+        {QStringLiteral("audioChannelMode"), QStringLiteral("combineMono")},
+        {QStringLiteral("takes"), QJsonArray{QJsonObject{
+            {QStringLiteral("id"), QStringLiteral("take-1")},
+            {QStringLiteral("name"), QStringLiteral("Take 1")},
+            {QStringLiteral("assetId"), QStringLiteral("a-1")},
+            {QStringLiteral("srcInUs"), 0},
+            {QStringLiteral("srcOutUs"), 2000000},
+        }}},
+        {QStringLiteral("activeTakeIndex"), 0},
+        {QStringLiteral("velocityEnvelope"), QJsonObject{
+            {QStringLiteral("enabled"), true},
+            {QStringLiteral("points"), QJsonArray{
+                QJsonObject{{QStringLiteral("pos"), 0.0}, {QStringLiteral("velocity"), 1.0}, {QStringLiteral("curveType"), QStringLiteral("smooth")}},
+                QJsonObject{{QStringLiteral("pos"), 1.0}, {QStringLiteral("velocity"), 1.5}, {QStringLiteral("curveType"), QStringLiteral("smooth")}},
+            }},
+        }},
+        {QStringLiteral("remix"), QJsonObject{
+            {QStringLiteral("enabled"), true},
+            {QStringLiteral("bpm"), 124.0},
+            {QStringLiteral("targetDurationUs"), 2000000},
+            {QStringLiteral("originalDurationUs"), 4000000},
+            {QStringLiteral("plan"), QJsonArray{QJsonObject{
+                {QStringLiteral("srcStartUs"), 0},
+                {QStringLiteral("srcEndUs"), 2000000},
+                {QStringLiteral("crossfadeUs"), 20000},
+            }}},
+        }},
+    };
+
+    const QJsonObject track{
+        {QStringLiteral("id"), QStringLiteral("t-1")},
+        {QStringLiteral("type"), QStringLiteral("video")},
+        {QStringLiteral("clipDisplay"), 1},
+        {QStringLiteral("volumeEnvelope"), legacyKfHold},
+        {QStringLiteral("motion"), QJsonObject{
+            {QStringLiteral("enabled"), true},
+            {QStringLiteral("posX"), 12.0},
+            {QStringLiteral("posXTrack"), legacyKfEase},
+        }},
+        {QStringLiteral("effects"), QJsonArray{fx}},
+        {QStringLiteral("audioEffects"), QJsonArray{fx}},
+        {QStringLiteral("audioSends"), QJsonArray{QJsonObject{
+            {QStringLiteral("busId"), QStringLiteral("bus-1")},
+            {QStringLiteral("level"), 0.75},
+            {QStringLiteral("preFader"), true},
+            {QStringLiteral("enabled"), true},
+        }}},
+        {QStringLiteral("clips"), QJsonArray{clip}},
+        {QStringLiteral("transitions"), QJsonArray{}},
+    };
+
+    const QJsonObject root{
+        {QStringLiteral("version"), 35},
+        {QStringLiteral("projectName"), QStringLiteral("Mojave Legacy")},
+        {QStringLiteral("id"), QStringLiteral("proj-v35")},
+        {QStringLiteral("notes"), QStringLiteral("Saved in v2.1 pre-Glaze")},
+        {QStringLiteral("fps"), 30},
+        {QStringLiteral("fpsNum"), 30000},
+        {QStringLiteral("fpsDen"), 1001},
+        {QStringLiteral("dropFrame"), true},
+        {QStringLiteral("width"), 1920},
+        {QStringLiteral("height"), 1080},
+        {QStringLiteral("sampleRate"), 48000},
+        {QStringLiteral("playheadUs"), 500000},
+        {QStringLiteral("snapEnabled"), true},
+        {QStringLiteral("rippleEnabled"), true},
+        {QStringLiteral("rippleMode"), QStringLiteral("allTracksMarkersRegions")},
+        {QStringLiteral("mediaGridMode"), false},
+        {QStringLiteral("regions"), QJsonArray{QJsonObject{
+            {QStringLiteral("id"), QStringLiteral("r-1")},
+            {QStringLiteral("startUs"), 0},
+            {QStringLiteral("endUs"), 1000000},
+            {QStringLiteral("label"), QStringLiteral("Intro")},
+        }}},
+        {QStringLiteral("audioBuses"), QJsonArray{QJsonObject{
+            {QStringLiteral("id"), QStringLiteral("bus-1")},
+            {QStringLiteral("name"), QStringLiteral("SFX")},
+            {QStringLiteral("volume"), 0.9},
+            {QStringLiteral("pan"), 0.0},
+            {QStringLiteral("muted"), false},
+            {QStringLiteral("solo"), false},
+            {QStringLiteral("outputBusId"), QString()},
+            {QStringLiteral("audioEffects"), QJsonArray{fx}},
+        }}},
+        {QStringLiteral("masterVideoEffects"), QJsonArray{fx}},
+        {QStringLiteral("masterAudioEffects"), QJsonArray{fx}},
+        {QStringLiteral("assets"), QJsonArray{QJsonObject{
+            {QStringLiteral("id"), QStringLiteral("a-1")},
+            {QStringLiteral("name"), QStringLiteral("clip.mov")},
+            {QStringLiteral("kind"), QStringLiteral("video")},
+            {QStringLiteral("durationUs"), 4000000},
+            {QStringLiteral("path"), QStringLiteral("/tmp/clip.mov")},
+            {QStringLiteral("editFriendly"), true},
+            {QStringLiteral("chapters"), QJsonArray{QJsonObject{
+                {QStringLiteral("title"), QStringLiteral("Ch1")},
+                {QStringLiteral("startUs"), 0},
+                {QStringLiteral("endUs"), 2000000},
+            }}},
+            {QStringLiteral("effects"), QJsonArray{fx}},
+        }}},
+        {QStringLiteral("tracks"), QJsonArray{track}},
+        {QStringLiteral("bookmarks"), QJsonArray{}},
+    };
+
+    const QByteArray bytes = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    const auto loaded = drift::readProjectFile(bytes);
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QVERIFY(loaded->session.has_value());
+    QCOMPARE(loaded->session->rippleMode.value_or(QString()), QStringLiteral("allTracksMarkersRegions"));
+    QCOMPARE(loaded->session->mediaViewMode.value_or(QString()), QStringLiteral("list"));
+
+    const drift::Project &p = loaded->project;
+    QCOMPARE(p.notes(), QStringLiteral("Saved in v2.1 pre-Glaze"));
+    QVERIFY(p.dropFrame());
+    QCOMPARE(p.regions().size(), 1);
+    QCOMPARE(p.audioBuses().size(), 1);
+    QCOMPARE(p.audioBuses().at(0).audioEffects.size(), 1);
+    QCOMPARE(p.masterVideoEffects().size(), 1);
+    QCOMPARE(p.masterAudioEffects().size(), 1);
+    const drift::Track &t = p.tracks().at(0);
+    QCOMPARE(t.clipDisplay, drift::Track::ClipDisplay::Both);
+    QVERIFY(!t.volumeEnvelope.isEmpty());
+    QCOMPARE(t.motion.enabled, true);
+    QCOMPARE(t.motion.posX, 12.0);
+    QVERIFY(!t.motion.posXTrack.isEmpty());
+    QCOMPARE(t.effects.size(), 1);
+    QCOMPARE(t.audioEffects.size(), 1);
+    QCOMPARE(t.audioSends.size(), 1);
+    const drift::Clip &c = t.clips.at(0);
+    QVERIFY(c.lockPitchToStretch);
+    QVERIFY(!c.preservePitch);
+    QCOMPARE(c.audioChannelMode, drift::AudioChannelMode::CombineMono);
+    QCOMPARE(c.takes.size(), 1);
+    QVERIFY(c.velocityEnvelope.enabled());
+    QVERIFY(c.remix.enabled);
+    QCOMPARE(p.asset(QStringLiteral("a-1"))->chapters.size(), 1);
+    QCOMPARE(p.asset(QStringLiteral("a-1"))->effects.size(), 1);
 }
 
 QTEST_MAIN(CoreTest)
