@@ -57,6 +57,7 @@ private slots:
     void parsesSmartZoomSecondaryColorAndUnmappedFx();
     void parsesAudioBusesMasterFxAndMediaPoolBins();
     void parsesChromaKeyerInvertEqualizationAndPitchShift();
+    void readsBuiltInVegasMediaGenerators();
 };
 
 void TestInterchangeVegas::detectsVegasProject()
@@ -2743,6 +2744,143 @@ void TestInterchangeVegas::parsesChromaKeyerInvertEqualizationAndPitchShift()
     const QStringList unmapped = drift::vegas::collectUnmappedPluginsFromData(veg);
     QVERIFY(!unmapped.contains(QStringLiteral("chromakeyer")));
     QVERIFY(!unmapped.contains(QStringLiteral("invert")));
+}
+
+void TestInterchangeVegas::readsBuiltInVegasMediaGenerators()
+{
+    auto appendU32 = [](QByteArray &out, quint32 v) {
+        char b[4] = {char(v & 0xff), char((v >> 8) & 0xff), char((v >> 16) & 0xff), char((v >> 24) & 0xff)};
+        out.append(b, 4);
+    };
+    auto appendU64 = [](QByteArray &out, quint64 v) {
+        char b[8];
+        for (int i = 0; i < 8; ++i)
+            b[i] = char((v >> (i * 8)) & 0xff);
+        out.append(b, 8);
+    };
+    auto appendDouble = [&](QByteArray &out, double d) {
+        quint64 bits = 0;
+        std::memcpy(&bits, &d, sizeof(bits));
+        appendU64(out, bits);
+    };
+    auto wrapW64Chunk = [&](const QByteArray &guid, const QByteArray &payload) {
+        QByteArray out = guid;
+        appendU64(out, static_cast<quint64>(24 + payload.size()));
+        out.append(payload);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto wrapW64List = [&](const QByteArray &typeGuid, const QByteArray &body) {
+        static const QByteArray kList = QByteArray::fromHex("6c6973742f91cf11a5d628db04c10000");
+        QByteArray out = kList;
+        appendU64(out, static_cast<quint64>(40 + body.size()));
+        out.append(typeGuid);
+        out.append(body);
+        while (out.size() % 8 != 0)
+            out.append('\0');
+        return out;
+    };
+    auto utf16 = [](const QString &s) {
+        return QByteArray(reinterpret_cast<const char *>(s.utf16()), (s.size() + 1) * 2);
+    };
+
+    const QByteArray kRiff = QByteArray::fromHex("726966662e91cf11a5d628db04c10000");
+    const QByteArray kMediaPool = QByteArray::fromHex("5b2d8fb20f23d21186af00c04f8edb8a");
+    const QByteArray kMediaEntry = QByteArray::fromHex("5d2d8fb20f23d21186af00c04f8edb8a");
+    const QByteArray kTimeline = QByteArray::fromHex("47076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kTrack = QByteArray::fromHex("48076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEventContainer = QByteArray::fromHex("49076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEvent = QByteArray::fromHex("4a076c4d1623d21186b000c04f8edb8a");
+    const QByteArray kEventTime = QByteArray::fromHex("6a208d162123d21186b000c04f8edb8a");
+    const QByteArray kEventTake = QByteArray::fromHex("6d208d162123d21186b000c04f8edb8a");
+    const QByteArray kTrackProps28 = QByteArray::fromHex("286cd4690b7fd211871700c04f8edb8a");
+
+    auto makeMediaChunk = [&](quint32 mid, const QString &metaPath, const QByteArray &extra = {}) {
+        QByteArray payload(96, '\0');
+        std::memcpy(payload.data() + 60, &mid, 4);
+        payload.append(utf16(metaPath));
+        payload.append(extra);
+        return wrapW64Chunk(kMediaEntry, payload);
+    };
+
+    QByteArray solidExtra;
+    solidExtra.append(utf16(QStringLiteral("Color")));
+    appendDouble(solidExtra, 1.0);
+    appendDouble(solidExtra, 0.0);
+    appendDouble(solidExtra, 0.0);
+    appendDouble(solidExtra, 1.0);
+
+    const QByteArray mpBody =
+        makeMediaChunk(1, QStringLiteral("META:\\{Svfx:com.vegascreativesoftware:testpattern}"))
+        + makeMediaChunk(2, QStringLiteral("META:\\{Svfx:com.vegascreativesoftware:colorgradient}"))
+        + makeMediaChunk(3, QStringLiteral("META:\\{Svfx:com.vegascreativesoftware:noisetexture}"))
+        + makeMediaChunk(4, QStringLiteral("META:\\{Svfx:com.vegascreativesoftware:checkerboard}"))
+        + makeMediaChunk(5, QStringLiteral("META:\\{Svfx:com.vegascreativesoftware:solidcolor}"), solidExtra)
+        + makeMediaChunk(6, QStringLiteral("META:\\{Svfx:com.example:customgen}"));
+    const QByteArray mpList = wrapW64List(kMediaPool, mpBody);
+
+    QByteArray events;
+    for (quint32 idx = 1; idx <= 6; ++idx) {
+        QByteArray evTime(80, '\0');
+        const quint64 startTicks = static_cast<quint64>(idx - 1) * 30'000'000ULL;
+        const quint64 durTicks = 30'000'000ULL;
+        std::memcpy(evTime.data() + 16, &startTicks, 8);
+        std::memcpy(evTime.data() + 24, &durTicks, 8);
+        QByteArray evTake(44, '\0');
+        std::memcpy(evTake.data() + 36, &idx, 4);
+        events.append(wrapW64List(kEvent, wrapW64Chunk(kEventTime, evTime) + wrapW64Chunk(kEventTake, evTake)));
+    }
+
+    QByteArray vProps(40, '\0');
+    const quint32 videoCode = 2;
+    std::memcpy(vProps.data() + 32, &videoCode, 4);
+    const QByteArray vTrack = wrapW64List(
+        kTrack, wrapW64Chunk(kTrackProps28, vProps) + wrapW64List(kEventContainer, events));
+
+    const QByteArray body = mpList + wrapW64List(kTimeline, vTrack);
+    QByteArray veg = kRiff;
+    appendU64(veg, static_cast<quint64>(40 + body.size()));
+    veg.append(QByteArray(16, '\0'));
+    veg.append(body);
+
+    drift::interchange::InterchangeReport report;
+    const auto loaded = drift::vegas::readProjectData(veg, QString(), &report);
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QVERIFY(loaded->assets().isEmpty());
+    QCOMPARE(loaded->tracks().size(), 1);
+    const auto &clips = loaded->tracks().at(0).clips;
+    QCOMPARE(clips.size(), 6);
+
+    QCOMPARE(clips.at(0).type, drift::ClipType::Generator);
+    QCOMPARE(clips.at(0).procedural.packageId, QStringLiteral("gen.bars"));
+    QCOMPARE(clips.at(1).type, drift::ClipType::Generator);
+    QCOMPARE(clips.at(1).procedural.packageId, QStringLiteral("gen.gradient"));
+    QCOMPARE(clips.at(2).type, drift::ClipType::Generator);
+    QCOMPARE(clips.at(2).procedural.packageId, QStringLiteral("gen.noise"));
+    QCOMPARE(clips.at(3).type, drift::ClipType::Generator);
+    QCOMPARE(clips.at(3).procedural.packageId, QStringLiteral("gen.checker"));
+    QCOMPARE(clips.at(4).type, drift::ClipType::Generator);
+    QCOMPARE(clips.at(4).procedural.packageId, QStringLiteral("gen.solid"));
+    QCOMPARE(clips.at(4).procedural.parameters.value(QStringLiteral("color")).toString(),
+             QStringLiteral("#ff0000ff"));
+    QCOMPARE(clips.at(5).type, drift::ClipType::Generator);
+    QCOMPARE(clips.at(5).procedural.packageId, QStringLiteral("gen.solid"));
+    QCOMPARE(clips.at(5).name, QStringLiteral("customgen"));
+
+    bool hasGeneratorIssue = false;
+    for (const auto &issue : report.issues) {
+        if (issue.category == QLatin1String("generator"))
+            hasGeneratorIssue = true;
+    }
+    QVERIFY(hasGeneratorIssue);
+
+    const QStringList unmapped = drift::vegas::collectUnmappedPluginsFromData(veg);
+    QVERIFY(!unmapped.contains(QStringLiteral("testpattern")));
+    QVERIFY(!unmapped.contains(QStringLiteral("colorgradient")));
+    QVERIFY(!unmapped.contains(QStringLiteral("noisetexture")));
+    QVERIFY(!unmapped.contains(QStringLiteral("checkerboard")));
+    QVERIFY(!unmapped.contains(QStringLiteral("solidcolor")));
 }
 
 QTEST_MAIN(TestInterchangeVegas)

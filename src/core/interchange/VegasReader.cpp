@@ -3,6 +3,7 @@
 #include "core/project/clip/Clip.h"
 #include "core/project/media/MediaAsset.h"
 #include "core/project/Project.h"
+#include "core/project/sources/GeneratorKinds.h"
 #include "core/project/Track.h"
 #include "engine/decode/probe/MediaProbe.h"
 
@@ -700,23 +701,69 @@ bool extractTitlesAndText(const uint8_t *payload, qsizetype payloadSize,
     return true;
 }
 
+QString generatorColorHex(const QColor &c, bool includeAlpha = true)
+{
+    if (!c.isValid())
+        return includeAlpha ? QStringLiteral("#000000ff") : QStringLiteral("#000000");
+    if (includeAlpha) {
+        return QStringLiteral("#%1%2%3%4")
+            .arg(c.red(), 2, 16, QLatin1Char('0'))
+            .arg(c.green(), 2, 16, QLatin1Char('0'))
+            .arg(c.blue(), 2, 16, QLatin1Char('0'))
+            .arg(c.alpha(), 2, 16, QLatin1Char('0'));
+    }
+    return QStringLiteral("#%1%2%3")
+        .arg(c.red(), 2, 16, QLatin1Char('0'))
+        .arg(c.green(), 2, 16, QLatin1Char('0'))
+        .arg(c.blue(), 2, 16, QLatin1Char('0'));
+}
+
+bool containsUtf16Insensitive(const uint8_t *data, qsizetype size, const char *ascii)
+{
+    const qsizetype asciiLen = static_cast<qsizetype>(std::strlen(ascii));
+    if (!data || asciiLen <= 0 || size < asciiLen * 2)
+        return false;
+    auto toLowerAscii = [](uint8_t ch) -> uint8_t {
+        return (ch >= 'A' && ch <= 'Z') ? static_cast<uint8_t>(ch + ('a' - 'A')) : ch;
+    };
+    for (qsizetype i = 0; i + asciiLen * 2 <= size; i += 2) {
+        bool match = true;
+        for (qsizetype j = 0; j < asciiLen; ++j) {
+            if (data[i + j * 2 + 1] != 0
+                || toLowerAscii(data[i + j * 2]) != toLowerAscii(static_cast<uint8_t>(ascii[j]))) {
+                match = false;
+                break;
+            }
+        }
+        if (match)
+            return true;
+    }
+    return false;
+}
+
+bool extractRgbaParam(const uint8_t *payload, qsizetype payloadSize, const char *paramName, QColor *outColor)
+{
+    const qsizetype cPos = findUtf16(payload, payloadSize, paramName);
+    if (cPos < 0)
+        return false;
+    const qsizetype valPos = cPos + static_cast<qsizetype>(std::strlen(paramName) * 2) + 2;
+    if (valPos + 32 > payloadSize)
+        return false;
+    if (outColor) {
+        *outColor = QColor::fromRgbF(
+            qBound(0.0, readDoubleLE(payload + valPos), 1.0),
+            qBound(0.0, readDoubleLE(payload + valPos + 8), 1.0),
+            qBound(0.0, readDoubleLE(payload + valPos + 16), 1.0),
+            qBound(0.0, readDoubleLE(payload + valPos + 24), 1.0)
+        );
+    }
+    return true;
+}
+
 bool extractSolidColor(const uint8_t *payload, qsizetype payloadSize, QColor *outColor)
 {
-    const qsizetype cPos = findUtf16(payload, payloadSize, "Color");
-    if (cPos >= 0) {
-        const qsizetype valPos = cPos + static_cast<qsizetype>(std::strlen("Color") * 2) + 2;
-        if (valPos + 32 <= payloadSize) {
-            if (outColor) {
-                *outColor = QColor::fromRgbF(
-                    qBound(0.0, readDoubleLE(payload + valPos), 1.0),
-                    qBound(0.0, readDoubleLE(payload + valPos + 8), 1.0),
-                    qBound(0.0, readDoubleLE(payload + valPos + 16), 1.0),
-                    qBound(0.0, readDoubleLE(payload + valPos + 24), 1.0)
-                );
-            }
-            return true;
-        }
-    }
+    if (extractRgbaParam(payload, payloadSize, "Color", outColor))
+        return true;
     if (outColor)
         *outColor = Qt::black;
     return true;
@@ -2187,13 +2234,14 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
         bool isNestedProject = false;
         bool isImage = false;
         bool isTextGenerator = false;
-        bool isSolidColorGenerator = false;
+        bool isGenerator = false;
         QString textContent;
         TextStyle textStyle;
         double textScale = 1.0;
         QPointF textLocation{0.5, 0.5};
         QColor solidColor{0, 0, 0, 255};
-        QString generatorKind;
+        QString generatorKindId;
+        QMap<QString, QVariant> generatorParams;
         QList<Effect> mediaEffects;
     };
     QMap<quint32, MediaEntry> mediaPool;
@@ -2221,21 +2269,21 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                     const quint32 mid = readU32LE(payload + 60);
                     const QString winPath = extractPathFromPayload(payload, payloadSize);
 
-                    const bool isTitles = winPath.contains(QLatin1String("titlesandtext"), Qt::CaseInsensitive)
-                                          || findUtf16(payload, payloadSize, "titlesandtext") >= 0;
-                    const bool isSolid = winPath.contains(QLatin1String("solidcolor"), Qt::CaseInsensitive)
-                                         || winPath.contains(QLatin1String("02FD3B60-986B-11D4"), Qt::CaseInsensitive)
-                                         || findUtf16(payload, payloadSize, "solidcolor") >= 0;
-                    const bool isSmpte = winPath.contains(QLatin1String("colorbars"), Qt::CaseInsensitive)
-                                         || winPath.contains(QLatin1String("smptebars"), Qt::CaseInsensitive)
-                                         || findUtf16(payload, payloadSize, "colorbars") >= 0
-                                         || findUtf16(payload, payloadSize, "smptebars") >= 0;
-                    const bool isGradient = winPath.contains(QLatin1String("colorgradient"), Qt::CaseInsensitive)
-                                            || findUtf16(payload, payloadSize, "colorgradient") >= 0;
-                    const bool isCreditRoll = winPath.contains(QLatin1String("creditroll"), Qt::CaseInsensitive)
-                                              || findUtf16(payload, payloadSize, "creditroll") >= 0;
-                    const bool isTimecodeGen = winPath.contains(QLatin1String("timecode"), Qt::CaseInsensitive)
-                                               || findUtf16(payload, payloadSize, "timecode") >= 0;
+                    auto hasGenToken = [&](const char *token) {
+                        return winPath.contains(QLatin1String(token), Qt::CaseInsensitive)
+                            || containsUtf16Insensitive(payload, payloadSize, token);
+                    };
+
+                    const bool isTitles = hasGenToken("titlesandtext") || hasGenToken("protypetitler")
+                                          || hasGenToken("legacytext");
+                    const bool isSolid = hasGenToken("solidcolor") || hasGenToken("02FD3B60-986B-11D4");
+                    const bool isTestPattern = hasGenToken("testpattern");
+                    const bool isSmpte = isTestPattern || hasGenToken("colorbars") || hasGenToken("smptebars");
+                    const bool isGradient = hasGenToken("colorgradient");
+                    const bool isNoise = hasGenToken("noisetexture");
+                    const bool isChecker = hasGenToken("checkerboard");
+                    const bool isCreditRoll = hasGenToken("creditroll");
+                    const bool isTimecodeGen = hasGenToken("timecode");
 
                     if (isTitles) {
                         MediaEntry entry;
@@ -2255,8 +2303,10 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
 
                     if (isSolid) {
                         MediaEntry entry;
-                        entry.isSolidColorGenerator = true;
+                        entry.isGenerator = true;
+                        entry.generatorKindId = QStringLiteral("gen.solid");
                         extractSolidColor(payload, payloadSize, &entry.solidColor);
+                        entry.generatorParams.insert(QStringLiteral("color"), generatorColorHex(entry.solidColor, true));
                         entry.rawFilename = QStringLiteral("Solid Color");
                         entry.mediaEffects = extractVideoEffects(payload, payloadSize);
                         mediaPool.insert(mid, entry);
@@ -2264,12 +2314,85 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                         continue;
                     }
 
-                    if (isSmpte || isGradient) {
+                    if (isSmpte) {
                         MediaEntry entry;
-                        entry.isSolidColorGenerator = true;
-                        entry.generatorKind = isSmpte ? QStringLiteral("smpteBars") : QStringLiteral("colorGradient");
-                        entry.solidColor = isSmpte ? QColor(191, 191, 191, 255) : QColor(30, 80, 160, 255);
-                        entry.rawFilename = isSmpte ? QStringLiteral("SMPTE Bars") : QStringLiteral("Color Gradient");
+                        entry.isGenerator = true;
+                        if (hasGenToken("Grid") || hasGenToken("Crosshatch")) {
+                            entry.generatorKindId = QStringLiteral("gen.grid");
+                        } else {
+                            entry.generatorKindId = QStringLiteral("gen.bars");
+                            int style = 0;
+                            if (hasGenToken("Gradient") || hasGenToken("Grey") || hasGenToken("Gray"))
+                                style = 2;
+                            else if (hasGenToken("100%"))
+                                style = 1;
+                            entry.generatorParams.insert(QStringLiteral("style"), style);
+                        }
+                        entry.rawFilename = isTestPattern ? QStringLiteral("Test Pattern")
+                                                          : QStringLiteral("SMPTE Bars");
+                        entry.mediaEffects = extractVideoEffects(payload, payloadSize);
+                        mediaPool.insert(mid, entry);
+                        cpos += (csize + 7) & ~7;
+                        continue;
+                    }
+
+                    if (isGradient) {
+                        MediaEntry entry;
+                        entry.isGenerator = true;
+                        entry.generatorKindId = QStringLiteral("gen.gradient");
+                        entry.generatorParams.insert(
+                            QStringLiteral("type"),
+                            (hasGenToken("Radial") || hasGenToken("Elliptical")) ? 1 : 0);
+                        QColor c1;
+                        QColor c2;
+                        const bool hasC1 = extractRgbaParam(payload, payloadSize, "Color0", &c1)
+                                           || extractRgbaParam(payload, payloadSize, "ColorA", &c1);
+                        const bool hasC2 = extractRgbaParam(payload, payloadSize, "Color1", &c2)
+                                           || extractRgbaParam(payload, payloadSize, "ColorB", &c2);
+                        if (hasC1 && hasC2) {
+                            entry.generatorParams.insert(QStringLiteral("stops"), 2);
+                            entry.generatorParams.insert(QStringLiteral("color1"), generatorColorHex(c1, false));
+                            entry.generatorParams.insert(QStringLiteral("color2"), generatorColorHex(c2, false));
+                        }
+                        entry.rawFilename = QStringLiteral("Color Gradient");
+                        entry.mediaEffects = extractVideoEffects(payload, payloadSize);
+                        mediaPool.insert(mid, entry);
+                        cpos += (csize + 7) & ~7;
+                        continue;
+                    }
+
+                    if (isNoise) {
+                        MediaEntry entry;
+                        entry.isGenerator = true;
+                        entry.generatorKindId = QStringLiteral("gen.noise");
+                        QColor cA;
+                        QColor cB;
+                        if (extractRgbaParam(payload, payloadSize, "ColorA", &cA))
+                            entry.generatorParams.insert(QStringLiteral("colorA"), generatorColorHex(cA, true));
+                        if (extractRgbaParam(payload, payloadSize, "ColorB", &cB))
+                            entry.generatorParams.insert(QStringLiteral("colorB"), generatorColorHex(cB, true));
+                        entry.rawFilename = QStringLiteral("Noise Texture");
+                        entry.mediaEffects = extractVideoEffects(payload, payloadSize);
+                        mediaPool.insert(mid, entry);
+                        cpos += (csize + 7) & ~7;
+                        continue;
+                    }
+
+                    if (isChecker) {
+                        MediaEntry entry;
+                        entry.isGenerator = true;
+                        entry.generatorKindId = QStringLiteral("gen.checker");
+                        QColor cA;
+                        QColor cB;
+                        if (extractRgbaParam(payload, payloadSize, "Color1", &cA)
+                            || extractRgbaParam(payload, payloadSize, "ColorA", &cA)) {
+                            entry.generatorParams.insert(QStringLiteral("colorA"), generatorColorHex(cA, false));
+                        }
+                        if (extractRgbaParam(payload, payloadSize, "Color2", &cB)
+                            || extractRgbaParam(payload, payloadSize, "ColorB", &cB)) {
+                            entry.generatorParams.insert(QStringLiteral("colorB"), generatorColorHex(cB, false));
+                        }
+                        entry.rawFilename = QStringLiteral("Checkerboard");
                         entry.mediaEffects = extractVideoEffects(payload, payloadSize);
                         mediaPool.insert(mid, entry);
                         cpos += (csize + 7) & ~7;
@@ -2279,7 +2402,7 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                     if (isCreditRoll || isTimecodeGen) {
                         MediaEntry entry;
                         entry.isTextGenerator = true;
-                        entry.generatorKind = isCreditRoll ? QStringLiteral("creditRoll") : QStringLiteral("timecode");
+                        entry.generatorKindId = isCreditRoll ? QStringLiteral("creditRoll") : QStringLiteral("timecode");
                         extractTitlesAndText(payload, payloadSize, &entry.textContent, &entry.textStyle,
                                              &entry.textScale, &entry.textLocation);
                         if (entry.textContent.isEmpty()) {
@@ -2290,6 +2413,34 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                                          : QStringLiteral("Timecode");
                         entry.mediaEffects = extractVideoEffects(payload, payloadSize);
                         mediaPool.insert(mid, entry);
+                        cpos += (csize + 7) & ~7;
+                        continue;
+                    }
+
+                    const qsizetype svfxIdx = winPath.indexOf(QLatin1String("Svfx:"), 0, Qt::CaseInsensitive);
+                    if (svfxIdx >= 0) {
+                        QString pluginToken = winPath.mid(svfxIdx);
+                        const qsizetype brace = pluginToken.indexOf(QLatin1Char('}'));
+                        if (brace >= 0)
+                            pluginToken = pluginToken.left(brace);
+                        const qsizetype colon = pluginToken.lastIndexOf(QLatin1Char(':'));
+                        QString pluginLabel = (colon >= 0 ? pluginToken.mid(colon + 1) : pluginToken).trimmed();
+                        if (pluginLabel.isEmpty())
+                            pluginLabel = QStringLiteral("Generator");
+
+                        MediaEntry entry;
+                        entry.isGenerator = true;
+                        entry.generatorKindId = QStringLiteral("gen.solid");
+                        entry.generatorParams.insert(QStringLiteral("color"), QStringLiteral("#1b1f2aff"));
+                        entry.rawFilename = pluginLabel;
+                        entry.mediaEffects = extractVideoEffects(payload, payloadSize);
+                        mediaPool.insert(mid, entry);
+                        if (report) {
+                            report->add(drift::interchange::InterchangeIssue::Severity::Degraded,
+                                        QStringLiteral("generator"),
+                                        QStringLiteral("An unsupported VEGAS media generator was replaced with a solid placeholder."),
+                                        pluginLabel);
+                        }
                         cpos += (csize + 7) & ~7;
                         continue;
                     }
@@ -2823,12 +2974,17 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                                     clip.scaleX.setKeyframe(0, m.textScale);
                                                     clip.scaleY.setKeyframe(0, m.textScale);
                                                 }
-                                            } else if (m.isSolidColorGenerator) {
-                                                clip.type = ClipType::Shape;
-                                                clip.name = m.rawFilename.isEmpty() ? QStringLiteral("Solid Color") : m.rawFilename;
-                                                clip.shapeStyle.kind = ShapeKind::Rectangle;
-                                                clip.shapeStyle.setSolidFill(m.solidColor);
-                                                clip.shapeStyle.setStroke(0.0);
+                                            } else if (m.isGenerator) {
+                                                clip.type = ClipType::Generator;
+                                                clip.name = m.rawFilename.isEmpty() ? QStringLiteral("Generator") : m.rawFilename;
+                                                clip.procedural.packageId = m.generatorKindId;
+                                                if (const GeneratorKind *kind = generatorKind(m.generatorKindId)) {
+                                                    clip.procedural.parameters =
+                                                        generatorDefaultParameters(*kind, m.generatorParams);
+                                                } else {
+                                                    clip.procedural.parameters = m.generatorParams;
+                                                }
+                                                clip.procedural.seed = int(qHash(clip.id) & 0x7fffffff) % 100000;
                                                 clip.assetId.clear();
                                                 clip.path.clear();
                                             } else if (m.isNestedProject && !m.sequenceId.isEmpty()) {
@@ -2857,7 +3013,8 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
                                                 clip.type = ClipType::Audio;
                                                 clip.sequenceId = nestedSeqId;
                                             }
-                                        } else if (clip.type != ClipType::Text && clip.type != ClipType::Shape) {
+                                        } else if (clip.type != ClipType::Text && clip.type != ClipType::Shape
+                                                   && clip.type != ClipType::Generator) {
                                             if (trackType == TrackType::Video && mediaPool.contains(mid)
                                                 && mediaPool[mid].isImage) {
                                                 clip.type = ClipType::Image;
@@ -3497,10 +3654,14 @@ QStringList collectUnmappedPluginsFromData(const QByteArray &data)
         QStringLiteral("chromakeyer"),
         QStringLiteral("invert"),
         QStringLiteral("titlesandtext"),
+        QStringLiteral("protypetitler"),
+        QStringLiteral("legacytext"),
         QStringLiteral("solidcolor"),
         QStringLiteral("creditroll"),
         QStringLiteral("timecode"),
         QStringLiteral("testpattern"),
+        QStringLiteral("colorbars"),
+        QStringLiteral("smptebars"),
         QStringLiteral("colorgradient"),
         QStringLiteral("noisetexture"),
         QStringLiteral("checkerboard"),
