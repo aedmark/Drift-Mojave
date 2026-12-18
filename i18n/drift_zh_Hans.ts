@@ -164,10 +164,6 @@
         <translation>允许此设备上的助手编辑此项目，直到你关闭该权限或退出。</translation>
     </message>
     <message>
-        <source>Turn this on, then copy the setup for Cursor or Claude and paste it into that app.</source>
-        <translation>开启后，复制 Cursor 或 Claude 的配置，粘贴到对应应用中。</translation>
-    </message>
-    <message>
         <source>Access is on</source>
         <translation>访问已开启</translation>
     </message>
@@ -186,10 +182,6 @@
     <message>
         <source>New key made — copy the setup again</source>
         <translation>新密钥已生成——请重新复制配置</translation>
-    </message>
-    <message>
-        <source>Copy the setup for the assistant you use. You only need one.</source>
-        <translation>复制你所用助手的配置，只需其中一种。</translation>
     </message>
     <message>
         <source>Copy for Cursor</source>
@@ -216,10 +208,6 @@
         <translation>已复制 Claude 配置</translation>
     </message>
     <message>
-        <source>Paste that into the assistant. To help it use this editor, copy the how-to next and paste it into the chat.</source>
-        <translation>将其粘贴到助手中。要帮助它使用此编辑器，接着复制使用指南并粘贴到对话中。</translation>
-    </message>
-    <message>
         <source>Copy a how-to for the agent</source>
         <translation>复制智能体使用指南</translation>
     </message>
@@ -234,10 +222,6 @@
     <message>
         <source>More options</source>
         <translation>更多选项</translation>
-    </message>
-    <message>
-        <source>For a different assistant, copy a one-time setup. The address and key are already in the Cursor and Claude copies above.</source>
-        <translation>对于其他助手，可复制一次性配置。地址和密钥已包含在上面的 Cursor 和 Claude 配置中。</translation>
     </message>
     <message>
         <source>Copy one-time setup</source>
@@ -256,12 +240,16 @@
         <translation>启动时开启智能体</translation>
     </message>
     <message>
-        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
-        <translation>下次打开 Drift 时跳过手动开关。关闭访问权限会重置此设置。</translation>
+        <source>Localhost MCP access for Cursor, Claude, or other agents.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Let Cursor or Claude edit this project for you — add clips, change the timeline, and check how it looks. Only programs on this device. Off by default each time you open Drift, unless you turn on “Start agent on startup” below; turn it off here when you finish. The key stays the same between sessions, so a setup you pasted once keeps working.</source>
-        <translation>让 Cursor 或 Claude 代你编辑此项目——添加片段、修改时间线、查看效果。仅限此设备上的程序。每次打开 Drift 时默认关闭，除非你开启下方的“启动时开启智能体”；用完后可在此处关闭。密钥在各会话间保持不变，因此粘贴过一次的配置会持续有效。</translation>
+        <source>Only programs on this device. Off by default each time you open Drift unless “Start agent on startup” is enabled. The key persists between sessions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
+        <translation>下次打开 Drift 时跳过手动开关。关闭访问权限会重置此设置。</translation>
     </message>
 </context>
 <context>
@@ -2781,6 +2769,14 @@
         <translation>清除</translation>
     </message>
     <message>
+        <source>Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the whole clip. Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>In</source>
         <translation>入场</translation>
     </message>
@@ -2791,10 +2787,6 @@
     <message>
         <source>Custom curve</source>
         <translation>自定义曲线</translation>
-    </message>
-    <message>
-        <source>Letter and word animations live in the Text tab, under Animate. This moves the whole clip.</source>
-        <translation>文字和单词动画位于“文字”选项卡的“动画”下。此处移动的是整个片段。</translation>
     </message>
 </context>
 <context>
@@ -9028,16 +9020,8 @@
         <translation>点击“浏览音频效果”并选择一个预设。</translation>
     </message>
     <message>
-        <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
-        <translation>将 Audio FX 中的预设拖到此片段上，或点击预设卡片。</translation>
-    </message>
-    <message>
         <source>Browse audio effects</source>
         <translation>浏览音频效果</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>移至某个时间点、设置数值，然后点击菱形图标添加关键帧。开启“自动关键帧”后，拖动滑块也会自动创建关键帧。</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -9046,6 +9030,10 @@
     <message>
         <source>Auto keyframes</source>
         <translation>自动关键帧</translation>
+    </message>
+    <message>
+        <source>Drag or click a preset in Audio FX.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -13801,10 +13789,6 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>移至某个时间点、设置数值，然后点击菱形图标添加关键帧。开启“自动关键帧”后，拖动滑块也会自动创建关键帧。</translation>
-    </message>
-    <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
         <translation>将播放头移到某个时间点，设置数值，然后点击菱形图标添加关键帧。开启自动关键帧后，拖动滑块也会自动创建关键帧。</translation>
     </message>
@@ -14069,8 +14053,8 @@
         <translation>点击“浏览效果”并选择一个预设。</translation>
     </message>
     <message>
-        <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
-        <translation>从效果库中将预设拖到此片段上，或点击预设卡片。</translation>
+        <source>Drag or click a preset in Effects.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Browse effects</source>
@@ -16898,6 +16882,10 @@
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
         <translation>释放撤销内存。已撤销的步骤（重做）也会被丢弃，且清除后的步骤无法恢复。</translation>
+    </message>
+    <message>
+        <source>Cleared undo and redo steps cannot be restored.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keep last steps</source>
@@ -20100,18 +20088,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>关</translation>
     </message>
     <message>
-        <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation>点击以选择颜色相近的区域。它会添加到画笔所绘制的同一个静态蒙版中。</translation>
-    </message>
-    <message>
-        <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation>围绕区域拖动以将其填充到画笔所绘制的同一个静态蒙版中。</translation>
-    </message>
-    <message>
-        <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation>沿物体边缘点击，轮廓会自动吸附到边缘。闭合轮廓即可将其填充到画笔所绘制的同一个静态蒙版中。</translation>
-    </message>
-    <message>
         <source>Tolerance</source>
         <translation>容差</translation>
     </message>
@@ -20366,10 +20342,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Fixing this frame of “%1”. Brush fixes don&apos;t follow motion.</source>
         <translation>正在修正“%1”的此帧。画笔修正不会跟随运动。</translation>
-    </message>
-    <message>
-        <source>Brush masks are a still image. For a moving subject use AI object, or track the mask afterwards.</source>
-        <translation>画笔蒙版为静态图像。对于运动主体，请使用 AI 物体，或在之后跟踪蒙版。</translation>
     </message>
     <message>
         <source>This is a preview of this frame only. It becomes a mask when you cut out.</source>
@@ -25888,8 +25860,8 @@ If playback stutters, try another.</source>
 <context>
     <name>PropertiesEmptyState</name>
     <message>
-        <source>It&apos;s empty here</source>
-        <translation>此处为空</translation>
+        <source>No clip selected</source>
+        <translation type="unfinished">未选择剪辑</translation>
     </message>
     <message>
         <source>Tap a clip on the timeline to edit its properties</source>
@@ -28505,18 +28477,6 @@ If playback stutters, try another.</source>
         <translation>未安装</translation>
     </message>
     <message>
-        <source>Result</source>
-        <translation>结果</translation>
-    </message>
-    <message>
-        <source>Adds a mask layer under the clip. The clip itself is left alone — flip it to the background, or remove it, from the Masks tab.</source>
-        <translation>在片段下方添加蒙版图层。片段本身保持不变 —— 可在“蒙版”标签页中将其切换为背景或移除</translation>
-    </message>
-    <message>
-        <source>The cutout is only for this effect — no extra tracks are added.</source>
-        <translation>抠出仅用于此效果 —— 不会添加额外轨道</translation>
-    </message>
-    <message>
         <source>Clear points</source>
         <translation>清除标记点</translation>
     </message>
@@ -28533,12 +28493,20 @@ If playback stutters, try another.</source>
         <translation>移除背景</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>取消</translation>
+        <source>Everyone in the shot is cut out automatically.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Each moment is processed, so longer clips take longer.</source>
-        <translation>每个瞬间都需单独处理，片段越长耗时越久</translation>
+        <source>The cutout is only for this effect — no extra tracks are added. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a mask layer under the clip. Flip or remove it from the Masks tab. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
     </message>
 </context>
 <context>
@@ -33666,10 +33634,6 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
-        <translation>渲染防抖副本，或使用稀疏变换关键帧为片段添加动画</translation>
-    </message>
-    <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
         <translation>平滑度决定平滑器前后参考的帧数；数值越高可消除更多抖动，但裁剪也会更多。</translation>
     </message>
@@ -36099,10 +36063,6 @@ If playback stutters, try another.</source>
         <translation>阴影、描边、霓虹等效果——一种配方，可在下方构建图层</translation>
     </message>
     <message>
-        <source>Shadow, outline, neon… built as layers you can fine-tune below.</source>
-        <translation>阴影、描边、霓虹……以下方可微调的图层组合。</translation>
-    </message>
-    <message>
         <source>Adjust text look</source>
         <translation>调整文字外观</translation>
     </message>
@@ -36152,10 +36112,6 @@ If playback stutters, try another.</source>
     <message>
         <source>A whole text style — font, colour and effect — applied in one tap</source>
         <translation>完整的文字样式——字体、颜色和效果——一键应用</translation>
-    </message>
-    <message>
-        <source>Font, colour and effect in one tap. Save your own to reuse it.</source>
-        <translation>字体、颜色和效果一键应用。保存自己的样式以便重复使用。</translation>
     </message>
     <message>
         <source>Save style…</source>
@@ -40856,6 +40812,14 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation type="unfinished">高</translation>
     </message>
     <message>
+        <source>Scale to fill the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset position, scale, rotation, and crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -40877,6 +40841,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     </message>
     <message>
         <source>Fit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale to fit inside the canvas</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -42207,10 +42175,6 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
     <message>
         <source>Drop-frame timecode (;)</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changing size doesn’t shrink your clips — anything outside the new edges is cut off.</source>
-        <translation>更改大小不会压缩片段——新边界外的内容将被裁切。</translation>
     </message>
     <message>
         <source>Clips keep their length. A higher rate samples more pictures per second from the same footage.</source>

@@ -164,10 +164,6 @@
         <translation>Laissez un assistant sur cet appareil modifier ce projet jusqu&apos;à ce que vous le désactiviez ou quittiez l&apos;application.</translation>
     </message>
     <message>
-        <source>Turn this on, then copy the setup for Cursor or Claude and paste it into that app.</source>
-        <translation>Activez cette option, puis copiez la configuration pour Cursor ou Claude et collez-la dans cette application.</translation>
-    </message>
-    <message>
         <source>Access is on</source>
         <translation>L’accès est activé</translation>
     </message>
@@ -186,10 +182,6 @@
     <message>
         <source>New key made — copy the setup again</source>
         <translation>Nouvelle clé créée — copiez à nouveau la configuration</translation>
-    </message>
-    <message>
-        <source>Copy the setup for the assistant you use. You only need one.</source>
-        <translation>Copiez la configuration pour l’assistant que vous utilisez. Seulement une seule est nécessaire.</translation>
     </message>
     <message>
         <source>Copy for Cursor</source>
@@ -216,10 +208,6 @@
         <translation>Copié pour Claude</translation>
     </message>
     <message>
-        <source>Paste that into the assistant. To help it use this editor, copy the how-to next and paste it into the chat.</source>
-        <translation>Collez cela dans l’assistant. Pour l’aider à utiliser cet éditeur, copiez ensuite le guide et collez-le dans la discussion.</translation>
-    </message>
-    <message>
         <source>Copy a how-to for the agent</source>
         <translation>Copier le guide pour l’agent</translation>
     </message>
@@ -234,10 +222,6 @@
     <message>
         <source>More options</source>
         <translation>Plus de paramètres</translation>
-    </message>
-    <message>
-        <source>For a different assistant, copy a one-time setup. The address and key are already in the Cursor and Claude copies above.</source>
-        <translation>Pour un assistant différent, copiez la configuration unique. L’adresse et la clé sont déjà incluses dans les configurations pour Cursor et Claude ci-dessus.</translation>
     </message>
     <message>
         <source>Copy one-time setup</source>
@@ -256,12 +240,16 @@
         <translation>Démarrer l&apos;agent au démarrage</translation>
     </message>
     <message>
-        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
-        <translation>Évitez l&apos;activation manuelle la prochaine fois que vous ouvrez Drift. Désactiver l&apos;accès réinitialise ce paramètre.</translation>
+        <source>Localhost MCP access for Cursor, Claude, or other agents.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Let Cursor or Claude edit this project for you — add clips, change the timeline, and check how it looks. Only programs on this device. Off by default each time you open Drift, unless you turn on “Start agent on startup” below; turn it off here when you finish. The key stays the same between sessions, so a setup you pasted once keeps working.</source>
-        <translation>Autorisez Cursor ou Claude à modifier ce projet pour vous — ajouter des clips, modifier la ligne du temps et vérifier le résultat. Uniquement les programmes sur cet appareil. Désactivé par défaut chaque fois que vous ouvrez Drift, sauf si vous activez « Démarrer l&apos;agent au démarrage » ci-dessous; désactivez-le ici quand vous avez terminé. La clé reste la même entre les sessions, donc une configuration collée une fois continue de fonctionner.</translation>
+        <source>Only programs on this device. Off by default each time you open Drift unless “Start agent on startup” is enabled. The key persists between sessions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
+        <translation>Évitez l&apos;activation manuelle la prochaine fois que vous ouvrez Drift. Désactiver l&apos;accès réinitialise ce paramètre.</translation>
     </message>
 </context>
 <context>
@@ -2784,6 +2772,14 @@
         <translation>Effacer</translation>
     </message>
     <message>
+        <source>Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the whole clip. Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>In</source>
         <translation>Entrée</translation>
     </message>
@@ -2794,10 +2790,6 @@
     <message>
         <source>Custom curve</source>
         <translation>Courbe personnalisée</translation>
-    </message>
-    <message>
-        <source>Letter and word animations live in the Text tab, under Animate. This moves the whole clip.</source>
-        <translation>Les animations de lettres et de mots se trouvent dans l&apos;onglet Texte, sous Animer. Ceci déplace le clip entier.</translation>
     </message>
 </context>
 <context>
@@ -9070,16 +9062,8 @@
         <translation>Touchez Parcourir les effets audio et choisissez un préréglage.</translation>
     </message>
     <message>
-        <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
-        <translation>Faites glisser un préréglage depuis Audio FX sur ce clip, ou cliquez sur une carte de préréglage.</translation>
-    </message>
-    <message>
         <source>Browse audio effects</source>
         <translation>Parcourir les effets audio</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Placez-vous à un instant, réglez une valeur, puis touchez le losange pour ajouter une image clé. Avec Images clés automatiques activé, déplacer un curseur en crée également.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -9088,6 +9072,10 @@
     <message>
         <source>Auto keyframes</source>
         <translation>Cadres clés automatiques</translation>
+    </message>
+    <message>
+        <source>Drag or click a preset in Audio FX.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -13859,10 +13847,6 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Placez-vous à un instant, réglez une valeur, puis touchez le losange pour ajouter une image clé. Avec Images clés automatiques activé, déplacer un curseur en crée également.</translation>
-    </message>
-    <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
         <translation>Déplacez‑vous à une heure, définissez une valeur, puis cliquez sur le diamant pour ajouter un cadre clé. Avec les cadres clés automatiques activés, faire glisser un curseur crée également des cadres clés.</translation>
     </message>
@@ -14127,8 +14111,8 @@
         <translation>Touchez Parcourir les effets et choisissez un préréglage.</translation>
     </message>
     <message>
-        <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
-        <translation>Faites glisser un préréglage depuis la bibliothèque Effets sur ce clip, ou cliquez sur une carte de préréglage.</translation>
+        <source>Drag or click a preset in Effects.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Browse effects</source>
@@ -16966,6 +16950,10 @@
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
         <translation>Libère la mémoire d’annulation. Les étapes annulées (rétablir) sont également supprimées et les étapes effacées ne peuvent pas être restaurées.</translation>
+    </message>
+    <message>
+        <source>Cleared undo and redo steps cannot be restored.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keep last steps</source>
@@ -20182,18 +20170,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>Désactivé</translation>
     </message>
     <message>
-        <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation>Cliquez pour sélectionner la zone de couleur similaire. Elle est ajoutée au même masque fixe que le Pinceau peint.</translation>
-    </message>
-    <message>
-        <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation>Faites glisser autour d’une zone pour la remplir dans le même masque fixe que le Pinceau peint.</translation>
-    </message>
-    <message>
-        <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation>Cliquez le long du bord d’un objet ; le contour s’y aimante. Fermez le contour pour le remplir dans le même masque fixe que le Pinceau peint.</translation>
-    </message>
-    <message>
         <source>Tolerance</source>
         <translation>Tolérance</translation>
     </message>
@@ -20450,10 +20426,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Fixing this frame of “%1”. Brush fixes don&apos;t follow motion.</source>
         <translation>Correction de cette image de « %1 ». Les corrections au pinceau ne suivent pas le mouvement.</translation>
-    </message>
-    <message>
-        <source>Brush masks are a still image. For a moving subject use AI object, or track the mask afterwards.</source>
-        <translation>Les masques au pinceau sont une image fixe. Pour un sujet en mouvement, utilisez Objet IA ou suivez le masque ensuite.</translation>
     </message>
     <message>
         <source>This is a preview of this frame only. It becomes a mask when you cut out.</source>
@@ -26014,8 +25986,8 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
 <context>
     <name>PropertiesEmptyState</name>
     <message>
-        <source>It&apos;s empty here</source>
-        <translation>Il est vide ici</translation>
+        <source>No clip selected</source>
+        <translation type="unfinished">Aucun clip sélectionné</translation>
     </message>
     <message>
         <source>Tap a clip on the timeline to edit its properties</source>
@@ -28635,18 +28607,6 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>non installé</translation>
     </message>
     <message>
-        <source>Result</source>
-        <translation>Résultat</translation>
-    </message>
-    <message>
-        <source>Adds a mask layer under the clip. The clip itself is left alone — flip it to the background, or remove it, from the Masks tab.</source>
-        <translation>Ajoute un calque de masque sous le clip. Le clip lui-même reste inchangé — inversez-le avec l&apos;arrière-plan ou supprimez-le à partir de l&apos;onglet Masques.</translation>
-    </message>
-    <message>
-        <source>The cutout is only for this effect — no extra tracks are added.</source>
-        <translation>Le découpage est uniquement pour cet effet — aucune piste supplémentaire n’est ajoutée.</translation>
-    </message>
-    <message>
         <source>Clear points</source>
         <translation>Effacer les points</translation>
     </message>
@@ -28663,12 +28623,20 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Supprimer l’arrière-plan</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Annuler</translation>
+        <source>Everyone in the shot is cut out automatically.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Each moment is processed, so longer clips take longer.</source>
-        <translation>Chaque instant est traité, donc les clips plus longs prennent plus de temps.</translation>
+        <source>The cutout is only for this effect — no extra tracks are added. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a mask layer under the clip. Flip or remove it from the Masks tab. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
     </message>
 </context>
 <context>
@@ -33800,10 +33768,6 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
-        <translation>Rendre une copie stabilisée, ou animer le clip avec des clés de transformation clairsemées</translation>
-    </message>
-    <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
         <translation>Le lissage indique combien d’images le stabilisateur examine avant et après ; des valeurs plus élevées masquent plus de secousses mais rognent davantage.</translation>
     </message>
@@ -36243,10 +36207,6 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Ombre, contour, néon et autres — une recette qui crée les calques ci-dessous</translation>
     </message>
     <message>
-        <source>Shadow, outline, neon… built as layers you can fine-tune below.</source>
-        <translation>Ombre, contour, néon… conçus sous forme de calques que vous pouvez affiner ci-dessous.</translation>
-    </message>
-    <message>
         <source>Adjust text look</source>
         <translation>Ajuster le style texte</translation>
     </message>
@@ -36296,10 +36256,6 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     <message>
         <source>A whole text style — font, colour and effect — applied in one tap</source>
         <translation>Un style de texte complet — police, couleur et effet — appliqué en un seul toucher</translation>
-    </message>
-    <message>
-        <source>Font, colour and effect in one tap. Save your own to reuse it.</source>
-        <translation>Police, couleur et effet en un seul toucher. Enregistrez le vôtre pour le réutiliser.</translation>
     </message>
     <message>
         <source>Save style…</source>
@@ -41006,6 +40962,14 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation type="unfinished">Élevée</translation>
     </message>
     <message>
+        <source>Scale to fill the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset position, scale, rotation, and crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -41028,6 +40992,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Fit</source>
         <translation type="unfinished">Ajuster</translation>
+    </message>
+    <message>
+        <source>Scale to fit inside the canvas</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill</source>
@@ -42364,10 +42332,6 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
     <message>
         <source>Drop-frame timecode (;)</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changing size doesn’t shrink your clips — anything outside the new edges is cut off.</source>
-        <translation>Modifier la taille ne réduit pas vos clips — tout ce qui dépasse les nouvelles limites sera coupé.</translation>
     </message>
     <message>
         <source>Clips keep their length. A higher rate samples more pictures per second from the same footage.</source>

@@ -164,10 +164,6 @@
         <translation>オフにするか終了するまで、このデバイス上のアシスタントがこのプロジェクトを編集できるようにします。</translation>
     </message>
     <message>
-        <source>Turn this on, then copy the setup for Cursor or Claude and paste it into that app.</source>
-        <translation>これをオンにして、Cursor または Claude のセットアップをコピーし、そのアプリに貼り付けてください。</translation>
-    </message>
-    <message>
         <source>Access is on</source>
         <translation>アクセスがオンです</translation>
     </message>
@@ -186,10 +182,6 @@
     <message>
         <source>New key made — copy the setup again</source>
         <translation>新しいキーを作成 — 設定を再度コピー</translation>
-    </message>
-    <message>
-        <source>Copy the setup for the assistant you use. You only need one.</source>
-        <translation>使用するアシスタントのセットアップをコピーしてください。いずれか 1つで十分です。</translation>
     </message>
     <message>
         <source>Copy for Cursor</source>
@@ -216,10 +208,6 @@
         <translation>Claude 用にコピーしました</translation>
     </message>
     <message>
-        <source>Paste that into the assistant. To help it use this editor, copy the how-to next and paste it into the chat.</source>
-        <translation>それをアシスタントに貼り付けてください。このエディターの使い方をアシスタントに教えるには、次にある使い方をコピーしてチャットに貼り付けてください。</translation>
-    </message>
-    <message>
         <source>Copy a how-to for the agent</source>
         <translation>エージェント用の使い方をコピー</translation>
     </message>
@@ -234,10 +222,6 @@
     <message>
         <source>More options</source>
         <translation>その他のオプション</translation>
-    </message>
-    <message>
-        <source>For a different assistant, copy a one-time setup. The address and key are already in the Cursor and Claude copies above.</source>
-        <translation>別のアシスタントの場合は、一回限りのセットアップをコピーしてください。アドレスとキーは既に上の Cursor と Claude のコピーに含まれています。</translation>
     </message>
     <message>
         <source>Copy one-time setup</source>
@@ -256,12 +240,16 @@
         <translation>起動時にエージェントを開始する</translation>
     </message>
     <message>
-        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
-        <translation>次回 Drift を開くときは、手動切り替えをスキップします。アクセスをオフにすると、これがリセットされます。</translation>
+        <source>Localhost MCP access for Cursor, Claude, or other agents.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Let Cursor or Claude edit this project for you — add clips, change the timeline, and check how it looks. Only programs on this device. Off by default each time you open Drift, unless you turn on “Start agent on startup” below; turn it off here when you finish. The key stays the same between sessions, so a setup you pasted once keeps working.</source>
-        <translation>CursorやClaudeにこのプロジェクトの編集 (クリップの追加、タイムラインの変更、プレビュー確認など) を任せることができます。対象となるのは、このデバイス上のプログラムのみです。Drift を起動するたびにデフォルトでオフになりますが、以下の「起動時にエージェントを開始」を有効にしている場合は例外です。作業終了時には、ここでオフにしてください。キーはセッション間でも保持されるため、一度貼り付けた設定は引き続き機能します。</translation>
+        <source>Only programs on this device. Off by default each time you open Drift unless “Start agent on startup” is enabled. The key persists between sessions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
+        <translation>次回 Drift を開くときは、手動切り替えをスキップします。アクセスをオフにすると、これがリセットされます。</translation>
     </message>
 </context>
 <context>
@@ -2781,6 +2769,14 @@
         <translation>クリア</translation>
     </message>
     <message>
+        <source>Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the whole clip. Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>In</source>
         <translation>イン</translation>
     </message>
@@ -2791,10 +2787,6 @@
     <message>
         <source>Custom curve</source>
         <translation>カスタムカーブ</translation>
-    </message>
-    <message>
-        <source>Letter and word animations live in the Text tab, under Animate. This moves the whole clip.</source>
-        <translation>文字や単語のアニメーションは、「テキスト」タブの「アニメーション」にあります。これらはクリップ全体を動かすものです。</translation>
     </message>
 </context>
 <context>
@@ -9028,16 +9020,8 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
-        <translation>オーディオ FX からプリセットをこのクリップにドラッグするか、プリセットカードをクリックしてください。</translation>
-    </message>
-    <message>
         <source>Browse audio effects</source>
         <translation>オーディオエフェクトを参照</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -9046,6 +9030,10 @@
     <message>
         <source>Auto keyframes</source>
         <translation>自動キーフレーム</translation>
+    </message>
+    <message>
+        <source>Drag or click a preset in Audio FX.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -13801,10 +13789,6 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
         <translation>時間を移動し、値を設定して、ダイヤモンドをクリックしてキーフレームを追加します。自動キーフレームがオンの場合、スライダーをドラッグしてもキーフレームが作成されます。</translation>
     </message>
@@ -14069,8 +14053,8 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
-        <translation>エフェクトライブラリからプリセットをこのクリップにドラッグするか、プリセットカードをクリックしてください。</translation>
+        <source>Drag or click a preset in Effects.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Browse effects</source>
@@ -16897,6 +16881,10 @@
     </message>
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cleared undo and redo steps cannot be restored.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -20100,18 +20088,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>オフ</translation>
     </message>
     <message>
-        <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Tolerance</source>
         <translation type="unfinished"></translation>
     </message>
@@ -20366,10 +20342,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Fixing this frame of “%1”. Brush fixes don&apos;t follow motion.</source>
         <translation>「%1」のこのフレームを修正中です。ブラシによる修正は動きに追従しません。</translation>
-    </message>
-    <message>
-        <source>Brush masks are a still image. For a moving subject use AI object, or track the mask afterwards.</source>
-        <translation>ブラシマスクは静止画です。動く被写体には AI オブジェクトを使用するか、後でマスクをトラッキングしてください。</translation>
     </message>
     <message>
         <source>This is a preview of this frame only. It becomes a mask when you cut out.</source>
@@ -25888,8 +25860,8 @@ If playback stutters, try another.</source>
 <context>
     <name>PropertiesEmptyState</name>
     <message>
-        <source>It&apos;s empty here</source>
-        <translation>ここは空です</translation>
+        <source>No clip selected</source>
+        <translation type="unfinished">クリップが選択されていません</translation>
     </message>
     <message>
         <source>Tap a clip on the timeline to edit its properties</source>
@@ -28505,18 +28477,6 @@ If playback stutters, try another.</source>
         <translation>インストールされていません</translation>
     </message>
     <message>
-        <source>Result</source>
-        <translation>結果</translation>
-    </message>
-    <message>
-        <source>Adds a mask layer under the clip. The clip itself is left alone — flip it to the background, or remove it, from the Masks tab.</source>
-        <translation>クリップの下にマスクレイヤーを追加します。クリップ自体はそのまま残ります — 背景への切り替えや削除は「マスク」タブから行えます。</translation>
-    </message>
-    <message>
-        <source>The cutout is only for this effect — no extra tracks are added.</source>
-        <translation>切り抜きはこのエフェクト専用です — 追加のトラックは作成されません。</translation>
-    </message>
-    <message>
         <source>Clear points</source>
         <translation>ポイントをクリア</translation>
     </message>
@@ -28533,12 +28493,20 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>キャンセル</translation>
+        <source>Everyone in the shot is cut out automatically.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Each moment is processed, so longer clips take longer.</source>
-        <translation>各瞬間が処理されるため、長いクリップほど時間がかかります。</translation>
+        <source>The cutout is only for this effect — no extra tracks are added. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a mask layer under the clip. Flip or remove it from the Masks tab. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
     </message>
 </context>
 <context>
@@ -33666,10 +33634,6 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
-        <translation>手ぶれ補正済みのコピーをレンダリングするか、疎なトランスフォームキーでクリップをアニメーション化します</translation>
-    </message>
-    <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -36099,10 +36063,6 @@ If playback stutters, try another.</source>
         <translation>シャドウ、アウトライン、ネオンなど — 下のレイヤーを構築するレシピ</translation>
     </message>
     <message>
-        <source>Shadow, outline, neon… built as layers you can fine-tune below.</source>
-        <translation>シャドウ、アウトライン、ネオン… 下で微調整できるレイヤーとして構築されます。</translation>
-    </message>
-    <message>
         <source>Adjust text look</source>
         <translation>テキストルックを調整</translation>
     </message>
@@ -36152,10 +36112,6 @@ If playback stutters, try another.</source>
     <message>
         <source>A whole text style — font, colour and effect — applied in one tap</source>
         <translation>テキストスタイル全体 — フォント、色、エフェクト — をワンタップで適用</translation>
-    </message>
-    <message>
-        <source>Font, colour and effect in one tap. Save your own to reuse it.</source>
-        <translation>フォント、色、エフェクトをワンタップで。独自のものは保存して再利用できます。</translation>
     </message>
     <message>
         <source>Save style…</source>
@@ -40856,6 +40812,14 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation type="unfinished">高</translation>
     </message>
     <message>
+        <source>Scale to fill the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset position, scale, rotation, and crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -40878,6 +40842,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Fit</source>
         <translation type="unfinished">フィット</translation>
+    </message>
+    <message>
+        <source>Scale to fit inside the canvas</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill</source>
@@ -42207,10 +42175,6 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
     <message>
         <source>Drop-frame timecode (;)</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changing size doesn’t shrink your clips — anything outside the new edges is cut off.</source>
-        <translation>サイズを変更してもクリップは縮小されません — 新しい端より外側は切り落とされます。</translation>
     </message>
     <message>
         <source>Clips keep their length. A higher rate samples more pictures per second from the same footage.</source>

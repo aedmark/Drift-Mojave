@@ -164,10 +164,6 @@
         <translation>이 장치의 어시스턴트가 접근 권한을 끄거나 앱을 종료할 때까지 이 프로젝트를 편집할 수 있도록 허용합니다.</translation>
     </message>
     <message>
-        <source>Turn this on, then copy the setup for Cursor or Claude and paste it into that app.</source>
-        <translation>이 기능을 켠 다음 Cursor 또는 Claude용 설정을 복사하여 해당 앱에 붙여넣으세요.</translation>
-    </message>
-    <message>
         <source>Access is on</source>
         <translation>접근 권한이 켜져 있습니다</translation>
     </message>
@@ -186,10 +182,6 @@
     <message>
         <source>New key made — copy the setup again</source>
         <translation>새 키가 생성되었습니다 — 설정을 다시 복사하세요</translation>
-    </message>
-    <message>
-        <source>Copy the setup for the assistant you use. You only need one.</source>
-        <translation>사용 중인 어시스턴트의 설정을 복사하세요. 하나만 있으면 됩니다.</translation>
     </message>
     <message>
         <source>Copy for Cursor</source>
@@ -216,10 +208,6 @@
         <translation>Claude용으로 복사됨</translation>
     </message>
     <message>
-        <source>Paste that into the assistant. To help it use this editor, copy the how-to next and paste it into the chat.</source>
-        <translation>어시스턴트에 이것을 붙여넣으세요. 이 편집기를 사용할 수 있도록 다음 사용법도 복사하여 채팅에 붙여넣으세요.</translation>
-    </message>
-    <message>
         <source>Copy a how-to for the agent</source>
         <translation>에이전트 사용법 복사</translation>
     </message>
@@ -234,10 +222,6 @@
     <message>
         <source>More options</source>
         <translation>추가 옵션</translation>
-    </message>
-    <message>
-        <source>For a different assistant, copy a one-time setup. The address and key are already in the Cursor and Claude copies above.</source>
-        <translation>다른 어시스턴트에서는 1회용 설정을 복사하세요. 주소와 키는 위의 Cursor 및 Claude 복사본에 이미 포함되어 있습니다.</translation>
     </message>
     <message>
         <source>Copy one-time setup</source>
@@ -256,12 +240,16 @@
         <translation>시작 시 에이전트 실행</translation>
     </message>
     <message>
-        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
-        <translation>다음에 Drift를 열 때 수동으로 전환할 필요가 없습니다. 접근 권한을 끄면 이 설정이 초기화됩니다.</translation>
+        <source>Localhost MCP access for Cursor, Claude, or other agents.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Let Cursor or Claude edit this project for you — add clips, change the timeline, and check how it looks. Only programs on this device. Off by default each time you open Drift, unless you turn on “Start agent on startup” below; turn it off here when you finish. The key stays the same between sessions, so a setup you pasted once keeps working.</source>
-        <translation>Cursor 또는 Claude가 대신 이 프로젝트를 편집하도록 허용하세요. 클립을 추가하고 타임라인을 변경하며 결과를 확인할 수 있습니다. 이 장치의 프로그램만 사용할 수 있습니다. 아래의 “시작 시 에이전트 실행”을 켜지 않는 한 Drift를 열 때마다 기본적으로 꺼져 있습니다. 작업을 마치면 여기에서 접근 권한을 끄세요. 키는 세션 간에 유지되므로 한 번 붙여넣은 설정을 계속 사용할 수 있습니다.</translation>
+        <source>Only programs on this device. Off by default each time you open Drift unless “Start agent on startup” is enabled. The key persists between sessions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
+        <translation>다음에 Drift를 열 때 수동으로 전환할 필요가 없습니다. 접근 권한을 끄면 이 설정이 초기화됩니다.</translation>
     </message>
 </context>
 <context>
@@ -2781,6 +2769,14 @@
         <translation>지우기</translation>
     </message>
     <message>
+        <source>Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the whole clip. Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>In</source>
         <translation>시작</translation>
     </message>
@@ -2791,10 +2787,6 @@
     <message>
         <source>Custom curve</source>
         <translation>사용자 지정 곡선</translation>
-    </message>
-    <message>
-        <source>Letter and word animations live in the Text tab, under Animate. This moves the whole clip.</source>
-        <translation>문자 및 단어 애니메이션은 텍스트 탭의 애니메이션에서 설정합니다. 이 기능은 전체 클립을 이동합니다.</translation>
     </message>
 </context>
 <context>
@@ -9028,16 +9020,8 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
-        <translation>Audio FX에서 프리셋을 이 클립으로 드래그하거나 프리셋 카드를 클릭하세요.</translation>
-    </message>
-    <message>
         <source>Browse audio effects</source>
         <translation>오디오 효과 찾아보기</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -9046,6 +9030,10 @@
     <message>
         <source>Auto keyframes</source>
         <translation>자동 키프레임</translation>
+    </message>
+    <message>
+        <source>Drag or click a preset in Audio FX.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -13801,10 +13789,6 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
         <translation>시간 위치로 이동하고 값을 설정한 다음 다이아몬드를 클릭하여 키프레임을 추가하세요. 자동 키프레임이 켜져 있으면 슬라이더를 드래그해도 키프레임이 생성됩니다.</translation>
     </message>
@@ -14069,8 +14053,8 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
-        <translation>효과 라이브러리에서 프리셋을 이 클립으로 드래그하거나 프리셋 카드를 클릭하세요.</translation>
+        <source>Drag or click a preset in Effects.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Browse effects</source>
@@ -16897,6 +16881,10 @@
     </message>
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cleared undo and redo steps cannot be restored.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -20100,18 +20088,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>끄기</translation>
     </message>
     <message>
-        <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Tolerance</source>
         <translation type="unfinished"></translation>
     </message>
@@ -20366,10 +20342,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Fixing this frame of “%1”. Brush fixes don&apos;t follow motion.</source>
         <translation>“%1”의 이 프레임을 수정하는 중입니다. 브러시 수정은 움직임을 따라가지 않습니다.</translation>
-    </message>
-    <message>
-        <source>Brush masks are a still image. For a moving subject use AI object, or track the mask afterwards.</source>
-        <translation>브러시 마스크는 정지 이미지입니다. 움직이는 피사체에는 AI 개체를 사용하거나 나중에 마스크를 트래킹하세요.</translation>
     </message>
     <message>
         <source>This is a preview of this frame only. It becomes a mask when you cut out.</source>
@@ -25881,8 +25853,8 @@ If playback stutters, try another.</source>
 <context>
     <name>PropertiesEmptyState</name>
     <message>
-        <source>It&apos;s empty here</source>
-        <translation>여기는 비어 있습니다</translation>
+        <source>No clip selected</source>
+        <translation type="unfinished">선택된 클립 없음</translation>
     </message>
     <message>
         <source>Tap a clip on the timeline to edit its properties</source>
@@ -28497,18 +28469,6 @@ If playback stutters, try another.</source>
         <translation>설치되지 않음</translation>
     </message>
     <message>
-        <source>Result</source>
-        <translation>결과</translation>
-    </message>
-    <message>
-        <source>Adds a mask layer under the clip. The clip itself is left alone — flip it to the background, or remove it, from the Masks tab.</source>
-        <translation>클립 아래에 마스크 레이어를 추가합니다. 클립 자체는 그대로 유지되며, 마스크 탭에서 배경으로 뒤집거나 제거할 수 있습니다.</translation>
-    </message>
-    <message>
-        <source>The cutout is only for this effect — no extra tracks are added.</source>
-        <translation>이 효과에만 적용되는 분리 결과입니다 — 추가 트랙은 생성되지 않습니다.</translation>
-    </message>
-    <message>
         <source>Clear points</source>
         <translation>점 지우기</translation>
     </message>
@@ -28525,12 +28485,20 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>취소</translation>
+        <source>Everyone in the shot is cut out automatically.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Each moment is processed, so longer clips take longer.</source>
-        <translation>각 순간을 처리하므로 클립이 길수록 오래 걸립니다.</translation>
+        <source>The cutout is only for this effect — no extra tracks are added. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a mask layer under the clip. Flip or remove it from the Masks tab. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>취소</translation>
     </message>
 </context>
 <context>
@@ -33658,10 +33626,6 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
-        <translation>흔들림 보정된 사본을 렌더링하거나 희소 변형 키로 클립에 애니메이션을 적용합니다</translation>
-    </message>
-    <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -36090,10 +36054,6 @@ If playback stutters, try another.</source>
         <translation>그림자, 윤곽선, 네온 등 — 아래 레이어를 만드는 조합</translation>
     </message>
     <message>
-        <source>Shadow, outline, neon… built as layers you can fine-tune below.</source>
-        <translation>그림자, 윤곽선, 네온… 아래에서 세밀하게 조정할 수 있는 레이어로 구성됩니다.</translation>
-    </message>
-    <message>
         <source>Adjust text look</source>
         <translation>텍스트 룩 조정</translation>
     </message>
@@ -36143,10 +36103,6 @@ If playback stutters, try another.</source>
     <message>
         <source>A whole text style — font, colour and effect — applied in one tap</source>
         <translation>한 번의 탭으로 적용하는 전체 텍스트 스타일 — 글꼴, 색상 및 효과</translation>
-    </message>
-    <message>
-        <source>Font, colour and effect in one tap. Save your own to reuse it.</source>
-        <translation>한 번의 탭으로 글꼴, 색상 및 효과를 적용합니다. 직접 만든 스타일을 저장하여 재사용하세요.</translation>
     </message>
     <message>
         <source>Save style…</source>
@@ -40847,6 +40803,14 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation type="unfinished">높음</translation>
     </message>
     <message>
+        <source>Scale to fill the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset position, scale, rotation, and crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -40869,6 +40833,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Fit</source>
         <translation type="unfinished">맞춤</translation>
+    </message>
+    <message>
+        <source>Scale to fit inside the canvas</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill</source>
@@ -42198,10 +42166,6 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
     <message>
         <source>Drop-frame timecode (;)</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changing size doesn’t shrink your clips — anything outside the new edges is cut off.</source>
-        <translation>크기를 변경해도 클립 자체가 축소되지는 않습니다 — 새 가장자리 밖의 모든 부분이 잘립니다.</translation>
     </message>
     <message>
         <source>Clips keep their length. A higher rate samples more pictures per second from the same footage.</source>

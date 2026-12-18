@@ -156,10 +156,6 @@
 <context>
     <name>AgentAccessControls</name>
     <message>
-        <source>Let Cursor or Claude edit this project for you — add clips, change the timeline, and check how it looks. Only programs on this device. Off by default each time you open Drift, unless you turn on “Start agent on startup” below; turn it off here when you finish. The key stays the same between sessions, so a setup you pasted once keeps working.</source>
-        <translation>اسمح لـ Cursor أو Claude بتعديل هذا المشروع نيابةً عنك — إضافة مقاطع، وتغيير المخطط الزمني، والتحقق من مظهره. البرامج الموجودة على هذا الجهاز فقط. يكون معطلاً افتراضيًا في كل مرة تفتح فيها Drift، ما لم تُفعّل “تشغيل الوكيل عند بدء التشغيل” أدناه؛ أوقفه هنا عند الانتهاء. يظل المفتاح كما هو بين الجلسات، لذا فإن الإعداد الذي لصقته مرة واحدة سيستمر في العمل.</translation>
-    </message>
-    <message>
         <source>Allow for this session</source>
         <translation>السماح لهذه الجلسة</translation>
     </message>
@@ -174,10 +170,6 @@
     <message>
         <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
         <translation>تجاوز التبديل اليدوي في المرة القادمة التي تفتح فيها Drift. يؤدي إيقاف تشغيل الوصول إلى إعادة تعيين هذا.</translation>
-    </message>
-    <message>
-        <source>Turn this on, then copy the setup for Cursor or Claude and paste it into that app.</source>
-        <translation>شغّل هذا، ثم انسخ إعداد Cursor أو Claude والصقه في ذلك التطبيق.</translation>
     </message>
     <message>
         <source>Access is on</source>
@@ -200,8 +192,12 @@
         <translation>تم إنشاء مفتاح جديد — انسخ الإعداد مرة أخرى</translation>
     </message>
     <message>
-        <source>Copy the setup for the assistant you use. You only need one.</source>
-        <translation>انسخ إعداد المساعد الذي تستخدمه. أنت تحتاج إلى واحد فقط.</translation>
+        <source>Localhost MCP access for Cursor, Claude, or other agents.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only programs on this device. Off by default each time you open Drift unless “Start agent on startup” is enabled. The key persists between sessions.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Copy for Cursor</source>
@@ -228,10 +224,6 @@
         <translation>تم النسخ لـ Claude</translation>
     </message>
     <message>
-        <source>Paste that into the assistant. To help it use this editor, copy the how-to next and paste it into the chat.</source>
-        <translation>الصق ذلك في المساعد. ولمساعدته في استخدام هذا المحرر، انسخ دليل الإرشادات التالي والصقه في المحادثة.</translation>
-    </message>
-    <message>
         <source>Copy a how-to for the agent</source>
         <translation>انسخ دليل الإرشادات للوكيل</translation>
     </message>
@@ -246,10 +238,6 @@
     <message>
         <source>More options</source>
         <translation>المزيد من الخيارات</translation>
-    </message>
-    <message>
-        <source>For a different assistant, copy a one-time setup. The address and key are already in the Cursor and Claude copies above.</source>
-        <translation>لمساعد مختلف، انسخ إعدادًا لمرة واحدة. العنوان والمفتاح موجودان بالفعل في نسختي Cursor وClaude أعلاه.</translation>
     </message>
     <message>
         <source>Copy one-time setup</source>
@@ -2796,6 +2784,14 @@
         <translation>مسح</translation>
     </message>
     <message>
+        <source>Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the whole clip. Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>In</source>
         <translation>دخول</translation>
     </message>
@@ -2806,10 +2802,6 @@
     <message>
         <source>Custom curve</source>
         <translation>منحنى مخصص</translation>
-    </message>
-    <message>
-        <source>Letter and word animations live in the Text tab, under Animate. This moves the whole clip.</source>
-        <translation>توجد حركات الحروف والكلمات في تبويب النص، ضمن تحريك. هذا الإجراء يحرّك المقطع بأكمله.</translation>
     </message>
 </context>
 <context>
@@ -9238,16 +9230,8 @@
         <translation>انقر على تصفح التأثيرات الصوتية واختر إعدادًا مسبقًا.</translation>
     </message>
     <message>
-        <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
-        <translation>اسحب إعدادًا مسبقًا من Audio FX إلى هذا المقطع، أو انقر على بطاقة الإعداد المسبق.</translation>
-    </message>
-    <message>
         <source>Browse audio effects</source>
         <translation>تصفح التأثيرات الصوتية</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>انتقل إلى وقت معين، وحدد قيمة، ثم انقر على المعين لإضافة إطار مفتاحي. عند تفعيل الإطارات المفتاحية التلقائية، يؤدي سحب شريط التمرير إلى إنشائها أيضًا.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -9256,6 +9240,10 @@
     <message>
         <source>Auto keyframes</source>
         <translation>إطارات مفتاحية تلقائية</translation>
+    </message>
+    <message>
+        <source>Drag or click a preset in Audio FX.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -14091,10 +14079,6 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>انتقل إلى وقت معين، وحدد قيمة، ثم انقر على المعين لإضافة إطار مفتاحي. عند تفعيل الإطارات المفتاحية التلقائية، يؤدي سحب شريط التمرير إلى إنشائها أيضًا.</translation>
-    </message>
-    <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
         <translation>انتقل إلى وقت محدد، وعيّن قيمة، ثم انقر على رمز المعين لإضافة إطار مفتاحي. عند تفعيل الإطارات المفتاحية التلقائية، يؤدي سحب شريط التمرير إلى إنشائها أيضًا.</translation>
     </message>
@@ -14359,8 +14343,8 @@
         <translation>انقر على تصفح التأثيرات واختر إعدادًا مسبقًا.</translation>
     </message>
     <message>
-        <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
-        <translation>اسحب إعدادًا مسبقًا من مكتبة التأثيرات إلى هذا المقطع، أو انقر على بطاقة إعداد مسبق.</translation>
+        <source>Drag or click a preset in Effects.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Browse effects</source>
@@ -17233,6 +17217,10 @@
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
         <translation>يحرر ذاكرة التراجع. تُحذف الخطوات المتراجَع عنها (الإعادة) أيضًا، ولا يمكن استعادة الخطوات الممسوحة.</translation>
+    </message>
+    <message>
+        <source>Cleared undo and redo steps cannot be restored.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keep last steps</source>
@@ -20505,18 +20493,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>إيقاف</translation>
     </message>
     <message>
-        <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation>انقر لتحديد المنطقة ذات اللون المتشابه. تُضاف إلى نفس القناع الثابت الذي ترسمه الفرشاة.</translation>
-    </message>
-    <message>
-        <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation>اسحب حول منطقة لملئها في نفس القناع الثابت الذي ترسمه الفرشاة.</translation>
-    </message>
-    <message>
-        <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation>انقر على طول حافة العنصر؛ ينجذب المخطط التفصيلي إليها. أغلق المخطط التفصيلي لملئه في نفس القناع الثابت الذي ترسمه الفرشاة.</translation>
-    </message>
-    <message>
         <source>Tolerance</source>
         <translation>التسامح</translation>
     </message>
@@ -20781,10 +20757,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Fixing this frame of “%1”. Brush fixes don&apos;t follow motion.</source>
         <translation>جارٍ تصحيح هذا الإطار من ”%1“. لا تتبع تصحيحات الفرشاة الحركة.</translation>
-    </message>
-    <message>
-        <source>Brush masks are a still image. For a moving subject use AI object, or track the mask afterwards.</source>
-        <translation>أقنعة الفرشاة عبارة عن صورة ثابتة. لعنصر متحرك استخدم عنصر الذكاء الاصطناعي، أو تتبع القناع بعد ذلك.</translation>
     </message>
     <message>
         <source>This is a preview of this frame only. It becomes a mask when you cut out.</source>
@@ -26517,8 +26489,8 @@ If playback stutters, try another.</source>
 <context>
     <name>PropertiesEmptyState</name>
     <message>
-        <source>It&apos;s empty here</source>
-        <translation>المكان فارغ هنا</translation>
+        <source>No clip selected</source>
+        <translation type="unfinished">لم يتم تحديد أي مقطع</translation>
     </message>
     <message>
         <source>Tap a clip on the timeline to edit its properties</source>
@@ -29154,18 +29126,6 @@ If playback stutters, try another.</source>
         <translation>غير مثبت</translation>
     </message>
     <message>
-        <source>Result</source>
-        <translation>النتيجة</translation>
-    </message>
-    <message>
-        <source>Adds a mask layer under the clip. The clip itself is left alone — flip it to the background, or remove it, from the Masks tab.</source>
-        <translation>يضيف طبقة قناع أسفل المقطع. يبقى المقطع نفسه كما هو — انقله إلى الخلفية، أو أزله، من تبويب الأقنعة.</translation>
-    </message>
-    <message>
-        <source>The cutout is only for this effect — no extra tracks are added.</source>
-        <translation>العزل مخصص لهذا التأثير فقط — لا تتم إضافة أي مسارات إضافية.</translation>
-    </message>
-    <message>
         <source>Clear points</source>
         <translation>مسح النقاط</translation>
     </message>
@@ -29182,12 +29142,20 @@ If playback stutters, try another.</source>
         <translation>إزالة الخلفية</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>إلغاء</translation>
+        <source>Everyone in the shot is cut out automatically.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Each moment is processed, so longer clips take longer.</source>
-        <translation>تتم معالجة كل لحظة، لذا تستغرق المقاطع الأطول وقتًا أطول.</translation>
+        <source>The cutout is only for this effect — no extra tracks are added. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a mask layer under the clip. Flip or remove it from the Masks tab. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
     </message>
 </context>
 <context>
@@ -34335,10 +34303,6 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
-        <translation>عرض نسخة مثبتة، أو تحريك المقطع باستخدام مفاتيح تحويل متباعدة</translation>
-    </message>
-    <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
         <translation>التنعيم هو عدد الإطارات التي ينظر إليها المنعّم للأمام والخلف؛ القيم الأعلى تخفي اهتزازًا أكثر لكنها تقص مساحة أكبر.</translation>
     </message>
@@ -36808,10 +36772,6 @@ If playback stutters, try another.</source>
         <translation>الظل، والإطار الخارجي، والنيون وغيرها — تركيبة تبني الطبقات أدناه</translation>
     </message>
     <message>
-        <source>Shadow, outline, neon… built as layers you can fine-tune below.</source>
-        <translation>الظل، والإطار الخارجي، والنيون… مبنية كطبقات يمكنك ضبطها بدقة أدناه.</translation>
-    </message>
-    <message>
         <source>Adjust text look</source>
         <translation>ضبط مظهر النص</translation>
     </message>
@@ -36861,10 +36821,6 @@ If playback stutters, try another.</source>
     <message>
         <source>A whole text style — font, colour and effect — applied in one tap</source>
         <translation>نمط نص كامل — الخط، واللون، والتأثير — يُطبَّق بنقرة واحدة</translation>
-    </message>
-    <message>
-        <source>Font, colour and effect in one tap. Save your own to reuse it.</source>
-        <translation>الخط واللون والتأثير بنقرة واحدة. احفظ نمطك الخاص لإعادة استخدامه.</translation>
     </message>
     <message>
         <source>Save style…</source>
@@ -41595,6 +41551,14 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation type="unfinished">عالية</translation>
     </message>
     <message>
+        <source>Scale to fill the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset position, scale, rotation, and crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -41617,6 +41581,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Fit</source>
         <translation type="unfinished">ملاءمة</translation>
+    </message>
+    <message>
+        <source>Scale to fit inside the canvas</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill</source>
@@ -42981,10 +42949,6 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
     <message>
         <source>Drop-frame timecode (;)</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changing size doesn’t shrink your clips — anything outside the new edges is cut off.</source>
-        <translation>تغيير الحجم لا يؤدي إلى تقليص مقاطعك — سيتم اقتطاع أي شيء خارج الحواف الجديدة.</translation>
     </message>
     <message>
         <source>Clips keep their length. A higher rate samples more pictures per second from the same footage.</source>

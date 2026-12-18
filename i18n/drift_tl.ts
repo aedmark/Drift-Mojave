@@ -164,10 +164,6 @@
         <translation>Hayaang baguhin ng isang assistant sa device na ito ang proyektong ito hanggang sa i-off mo ito o lumabas ka.</translation>
     </message>
     <message>
-        <source>Turn this on, then copy the setup for Cursor or Claude and paste it into that app.</source>
-        <translation>I-on ito, pagkatapos ay kopyahin ang setup para sa Cursor o Claude at i-paste ito sa app na iyon.</translation>
-    </message>
-    <message>
         <source>Access is on</source>
         <translation>Naka-on ang access</translation>
     </message>
@@ -186,10 +182,6 @@
     <message>
         <source>New key made — copy the setup again</source>
         <translation>Nakagawa ng bagong key — kopyahin muli ang setup</translation>
-    </message>
-    <message>
-        <source>Copy the setup for the assistant you use. You only need one.</source>
-        <translation>Kopyahin ang setup para sa assistant na ginagamit mo. Isa lang ang kailangan mo.</translation>
     </message>
     <message>
         <source>Copy for Cursor</source>
@@ -216,10 +208,6 @@
         <translation>Nakopya para sa Claude</translation>
     </message>
     <message>
-        <source>Paste that into the assistant. To help it use this editor, copy the how-to next and paste it into the chat.</source>
-        <translation>I-paste iyon sa assistant. Para matulungan itong gamitin ang editor na ito, kopyahin ang gabay kasunod nito at i-paste sa chat.</translation>
-    </message>
-    <message>
         <source>Copy a how-to for the agent</source>
         <translation>Kopyahin ang gabay para sa agent</translation>
     </message>
@@ -234,10 +222,6 @@
     <message>
         <source>More options</source>
         <translation>Higit pang mga opsyon</translation>
-    </message>
-    <message>
-        <source>For a different assistant, copy a one-time setup. The address and key are already in the Cursor and Claude copies above.</source>
-        <translation>Para sa ibang assistant, kopyahin ang isang beses na setup. Ang address at key ay nasa mga kinopyang Cursor at Claude na sa itaas.</translation>
     </message>
     <message>
         <source>Copy one-time setup</source>
@@ -256,12 +240,16 @@
         <translation>Simulan ang agent sa pag-startup</translation>
     </message>
     <message>
-        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
-        <translation>Laktawan ang manu-manong pag-toggle sa susunod na buksan mo ang Drift. Nare-reset ito kapag ini-off ang access.</translation>
+        <source>Localhost MCP access for Cursor, Claude, or other agents.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Let Cursor or Claude edit this project for you — add clips, change the timeline, and check how it looks. Only programs on this device. Off by default each time you open Drift, unless you turn on “Start agent on startup” below; turn it off here when you finish. The key stays the same between sessions, so a setup you pasted once keeps working.</source>
-        <translation>Hayaang baguhin ng Cursor o Claude ang proyektong ito para sa iyo — magdagdag ng mga clip, baguhin ang timeline, at tingnan kung ano ang itsura nito. Mga programa lang sa device na ito. Naka-off bilang default sa bawat oras na buksan mo ang Drift, maliban kung i-on mo ang “Simulan ang agent sa pag-startup” sa ibaba; i-off ito rito kapag natapos ka na. Nananatiling pareho ang key sa bawat sesyon, kaya patuloy na gagana ang setup na minsan mong na-paste.</translation>
+        <source>Only programs on this device. Off by default each time you open Drift unless “Start agent on startup” is enabled. The key persists between sessions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
+        <translation>Laktawan ang manu-manong pag-toggle sa susunod na buksan mo ang Drift. Nare-reset ito kapag ini-off ang access.</translation>
     </message>
 </context>
 <context>
@@ -2784,6 +2772,14 @@
         <translation>I-clear</translation>
     </message>
     <message>
+        <source>Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the whole clip. Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>In</source>
         <translation>In</translation>
     </message>
@@ -2794,10 +2790,6 @@
     <message>
         <source>Custom curve</source>
         <translation>Custom na curve</translation>
-    </message>
-    <message>
-        <source>Letter and word animations live in the Text tab, under Animate. This moves the whole clip.</source>
-        <translation>Nasa tab ng Teksto ang mga animasyon ng titik at salita, sa ilalim ng I-animate. Ginagalaw nito ang buong clip.</translation>
     </message>
 </context>
 <context>
@@ -9070,16 +9062,8 @@
         <translation>I-tap ang Mag-browse ng mga audio effect at pumili ng preset.</translation>
     </message>
     <message>
-        <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
-        <translation>Mag-drag ng preset mula sa Audio FX sa clip na ito, o i-click ang preset card.</translation>
-    </message>
-    <message>
         <source>Browse audio effects</source>
         <translation>Mag-browse ng mga epektong audio</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Pumunta sa isang oras, magtakda ng halaga, pagkatapos ay i-tap ang diyamante upang magdagdag ng keyframe. Kapag naka-on ang Awtomatikong keyframe, ang pag-drag ng slider ay gumagawa rin nito.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -9088,6 +9072,10 @@
     <message>
         <source>Auto keyframes</source>
         <translation>Awtomatikong mga keyframe</translation>
+    </message>
+    <message>
+        <source>Drag or click a preset in Audio FX.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -13859,10 +13847,6 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Pumunta sa isang oras, magtakda ng halaga, pagkatapos ay i-tap ang diyamante upang magdagdag ng keyframe. Kapag naka-on ang Awtomatikong keyframe, ang pag-drag ng slider ay gumagawa rin nito.</translation>
-    </message>
-    <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
         <translation>Pumunta sa isang oras, magtakda ng halaga, pagkatapos ay i-click ang diamond upang magdagdag ng keyframe. Kapag naka-on ang Awtomatikong keyframe, lumilikha rin ang pag-drag ng slider ng mga ito.</translation>
     </message>
@@ -14127,8 +14111,8 @@
         <translation>I-tap ang Mag-browse ng mga epekto at pumili ng preset.</translation>
     </message>
     <message>
-        <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
-        <translation>Mag-drag ng preset mula sa library ng Effects sa clip na ito, o i-click ang preset card.</translation>
+        <source>Drag or click a preset in Effects.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Browse effects</source>
@@ -16965,6 +16949,10 @@
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
         <translation>Nagpapalaya ng memory sa pag-undo. Tinatanggal din ang mga na-undo na hakbang (redo), at hindi na maibabalik ang mga na-clear na hakbang.</translation>
+    </message>
+    <message>
+        <source>Cleared undo and redo steps cannot be restored.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keep last steps</source>
@@ -20181,18 +20169,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>Naka-off</translation>
     </message>
     <message>
-        <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation>I-click upang piliin ang rehiyong may katulad na kulay. Idinaragdag ito sa parehong still mask na pinipintura ng Brush.</translation>
-    </message>
-    <message>
-        <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation>I-drag sa paligid ng isang lugar upang punan ito sa parehong still mask na pinipintura ng Brush.</translation>
-    </message>
-    <message>
-        <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation>I-click sa kahabaan ng gilid ng bagay; dumidikit dito ang outline. Isara ang outline upang punan ito sa parehong still mask na pinipintura ng Brush.</translation>
-    </message>
-    <message>
         <source>Tolerance</source>
         <translation>Tolerance</translation>
     </message>
@@ -20449,10 +20425,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Fixing this frame of “%1”. Brush fixes don&apos;t follow motion.</source>
         <translation>Inaayos ang frame na ito ng “%1”. Hindi sumusunod sa galaw ang mga pag-aayos ng brush.</translation>
-    </message>
-    <message>
-        <source>Brush masks are a still image. For a moving subject use AI object, or track the mask afterwards.</source>
-        <translation>Ang mga brush mask ay isang still image. Para sa gumagalaw na paksa gumamit ng AI object, o i-track ang mask pagkatapos.</translation>
     </message>
     <message>
         <source>This is a preview of this frame only. It becomes a mask when you cut out.</source>
@@ -26014,8 +25986,8 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
 <context>
     <name>PropertiesEmptyState</name>
     <message>
-        <source>It&apos;s empty here</source>
-        <translation>Walang laman dito</translation>
+        <source>No clip selected</source>
+        <translation type="unfinished">Walang napiling clip</translation>
     </message>
     <message>
         <source>Tap a clip on the timeline to edit its properties</source>
@@ -28635,18 +28607,6 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>hindi naka-install</translation>
     </message>
     <message>
-        <source>Result</source>
-        <translation>Resulta</translation>
-    </message>
-    <message>
-        <source>Adds a mask layer under the clip. The clip itself is left alone — flip it to the background, or remove it, from the Masks tab.</source>
-        <translation>Nagdaragdag ng mask layer sa ilalim ng clip. Ang clip mismo ay hindi ginalaw — i-flip ito sa background, o alisin ito, mula sa tab ng Masks.</translation>
-    </message>
-    <message>
-        <source>The cutout is only for this effect — no extra tracks are added.</source>
-        <translation>Para lamang sa epektong ito ang cutout — walang mga karagdagang track na idinagdag.</translation>
-    </message>
-    <message>
         <source>Clear points</source>
         <translation>I-clear ang mga punto</translation>
     </message>
@@ -28663,12 +28623,20 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Alisin ang background</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Kanselahin</translation>
+        <source>Everyone in the shot is cut out automatically.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Each moment is processed, so longer clips take longer.</source>
-        <translation>Pinoproseso ang bawat sandali, kaya mas matagal ang mas mahabang mga clip.</translation>
+        <source>The cutout is only for this effect — no extra tracks are added. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a mask layer under the clip. Flip or remove it from the Masks tab. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Kanselahin</translation>
     </message>
 </context>
 <context>
@@ -33800,10 +33768,6 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
-        <translation>Mag-render ng napatatag na kopya, o i-animate ang clip gamit ang mga sparse transform key</translation>
-    </message>
-    <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
         <translation>Ang pagpapakinis ay kung ilang frame sa unahan at likuran ang tinitingnan ng pampakinis; itinatago ng mas matataas na halaga ang mas maraming pagkalog ngunit mas marami ang kina-crop.</translation>
     </message>
@@ -36241,10 +36205,6 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Anino, outline, neon at mga katulad — isang resipe na bumubuo sa mga layer sa ibaba</translation>
     </message>
     <message>
-        <source>Shadow, outline, neon… built as layers you can fine-tune below.</source>
-        <translation>Anino, outline, neon… binuo bilang mga layer na maaari mong pinuhin sa ibaba.</translation>
-    </message>
-    <message>
         <source>Adjust text look</source>
         <translation>I-adjust ang hitsura ng teksto</translation>
     </message>
@@ -36294,10 +36254,6 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>A whole text style — font, colour and effect — applied in one tap</source>
         <translation>Isang buong estilo ng teksto — font, kulay at epekto — inilalapat sa isang tap</translation>
-    </message>
-    <message>
-        <source>Font, colour and effect in one tap. Save your own to reuse it.</source>
-        <translation>Font, kulay at epekto sa isang tap. I-save ang sarili mo upang magamit itong muli.</translation>
     </message>
     <message>
         <source>Save style…</source>
@@ -41004,6 +40960,14 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation type="unfinished">Mataas</translation>
     </message>
     <message>
+        <source>Scale to fill the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset position, scale, rotation, and crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -41026,6 +40990,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Fit</source>
         <translation type="unfinished">Iakma</translation>
+    </message>
+    <message>
+        <source>Scale to fit inside the canvas</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill</source>
@@ -42362,10 +42330,6 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
     <message>
         <source>Drop-frame timecode (;)</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changing size doesn’t shrink your clips — anything outside the new edges is cut off.</source>
-        <translation>Hindi pinapaliit ng pagpapalit ng laki ang iyong mga clip — anumang nasa labas ng mga bagong gilid ay mapuputol.</translation>
     </message>
     <message>
         <source>Clips keep their length. A higher rate samples more pictures per second from the same footage.</source>

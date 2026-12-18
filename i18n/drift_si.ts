@@ -164,10 +164,6 @@
         <translation>ඔබ එය අක්‍රිය කරන තෙක් හෝ ඉවත් වන තෙක් මෙම උපාංගයේ ඇති සහායකයෙකුට මෙම ව්‍යාපෘතිය සංස්කරණය කිරීමට ඉඩ දෙන්න.</translation>
     </message>
     <message>
-        <source>Turn this on, then copy the setup for Cursor or Claude and paste it into that app.</source>
-        <translation>මෙය ක්‍රියාත්මක කර Cursor හෝ Claude සඳහා සැකසුම පිටපත් කර එම යෙදුමට අලවන්න.</translation>
-    </message>
-    <message>
         <source>Access is on</source>
         <translation>ප්‍රවේශය ක්‍රියාත්මකයි</translation>
     </message>
@@ -186,10 +182,6 @@
     <message>
         <source>New key made — copy the setup again</source>
         <translation>නව යතුරක් සාදන ලදී — නැවත සැකසුම පිටපත් කරන්න</translation>
-    </message>
-    <message>
-        <source>Copy the setup for the assistant you use. You only need one.</source>
-        <translation>ඔබ භාවිත කරන සහායකයා සඳහා සැකසුම පිටපත් කරන්න. ඔබට අවශ්‍ය වන්නේ එකක් පමණි.</translation>
     </message>
     <message>
         <source>Copy for Cursor</source>
@@ -216,10 +208,6 @@
         <translation>Claude සඳහා පිටපත් කරන ලදී</translation>
     </message>
     <message>
-        <source>Paste that into the assistant. To help it use this editor, copy the how-to next and paste it into the chat.</source>
-        <translation>එය සහායකයා වෙත අලවන්න. මෙම සංස්කාරකය භාවිත කිරීමට ඊට සහාය වීමට, ඊළඟට උපදෙස් පිටපත් කර කතාබහට (chat) අලවන්න.</translation>
-    </message>
-    <message>
         <source>Copy a how-to for the agent</source>
         <translation>නියෝජිතයා සඳහා උපදෙස් පිටපත් කරන්න</translation>
     </message>
@@ -234,10 +222,6 @@
     <message>
         <source>More options</source>
         <translation>තවත් විකල්ප</translation>
-    </message>
-    <message>
-        <source>For a different assistant, copy a one-time setup. The address and key are already in the Cursor and Claude copies above.</source>
-        <translation>වෙනත් සහායකයෙකු සඳහා, එක් වරක් කරන සැකසුම පිටපත් කරන්න. ලිපිනය සහ යතුර දැනටමත් ඉහත Cursor සහ Claude පිටපත්වල අඩංගු වේ.</translation>
     </message>
     <message>
         <source>Copy one-time setup</source>
@@ -256,12 +240,16 @@
         <translation>ආරම්භයේදීම නියෝජිතයා (agent) ආරම්භ කරන්න</translation>
     </message>
     <message>
-        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
-        <translation>මීළඟ වතාවේ ඔබ Drift විවෘත කරන විට අතින් මාරු කිරීම මඟහරින්න. ප්‍රවේශය අක්‍රිය කිරීමෙන් මෙය යළි සැකසේ.</translation>
+        <source>Localhost MCP access for Cursor, Claude, or other agents.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Let Cursor or Claude edit this project for you — add clips, change the timeline, and check how it looks. Only programs on this device. Off by default each time you open Drift, unless you turn on “Start agent on startup” below; turn it off here when you finish. The key stays the same between sessions, so a setup you pasted once keeps working.</source>
-        <translation>Cursor හෝ Claude හට ඔබ වෙනුවෙන් මෙම ව්‍යාපෘතිය සංස්කරණය කිරීමට ඉඩ දෙන්න — ක්ලිප් එක් කිරීම, කාලරේඛාව වෙනස් කිරීම සහ එහි පෙනුම පරීක්ෂා කිරීම සිදු කළ හැක. මෙම උපාංගයේ ඇති වැඩසටහන් සඳහා පමණි. පහතින් “ආරම්භයේදීම නියෝජිතයා ආරම්භ කරන්න” ක්‍රියාත්මක කර නොමැති නම්, ඔබ Drift විවෘත කරන සෑම අවස්ථාවකදීම පෙරනිමියෙන් අක්‍රිය වේ; ඔබ අවසන් වූ පසු මෙතැනින් එය අක්‍රිය කරන්න. සැසි අතරතුර යතුර එලෙසම පවතින බැවින්, ඔබ එක් වරක් ඇලවූ සැකසුම දිගටම ක්‍රියාත්මක වේ.</translation>
+        <source>Only programs on this device. Off by default each time you open Drift unless “Start agent on startup” is enabled. The key persists between sessions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
+        <translation>මීළඟ වතාවේ ඔබ Drift විවෘත කරන විට අතින් මාරු කිරීම මඟහරින්න. ප්‍රවේශය අක්‍රිය කිරීමෙන් මෙය යළි සැකසේ.</translation>
     </message>
 </context>
 <context>
@@ -2784,6 +2772,14 @@
         <translation>හිස් කරන්න</translation>
     </message>
     <message>
+        <source>Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the whole clip. Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>In</source>
         <translation>පිවිසුම (In)</translation>
     </message>
@@ -2794,10 +2790,6 @@
     <message>
         <source>Custom curve</source>
         <translation>අභිරුචි වක්‍රය</translation>
-    </message>
-    <message>
-        <source>Letter and word animations live in the Text tab, under Animate. This moves the whole clip.</source>
-        <translation>අකුරු සහ වචන සජීවීකරණ ඇත්තේ පෙළ (Text) පටිත්තෙහි Animate යටතේය. මෙමඟින් මුළු ක්ලිපයම චලනය වේ.</translation>
     </message>
 </context>
 <context>
@@ -9070,16 +9062,8 @@
         <translation>ශ්‍රව්‍ය ප්‍රයෝග පිරික්සන්න තට්ටු කර පෙරසැකසුමක් තෝරන්න.</translation>
     </message>
     <message>
-        <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
-        <translation>ශ්‍රව්‍ය FX වෙතින් පෙරසැකසුමක් මෙම ක්ලිපය මතට අදින්න, නැතහොත් පෙරසැකසුම් කාඩ්පතක් ක්ලික් කරන්න.</translation>
-    </message>
-    <message>
         <source>Browse audio effects</source>
         <translation>ශ්‍රව්‍ය ප්‍රයෝග ගවේෂණය කරන්න</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>වේලාවකට ගොස්, අගයක් සකසා, කීෆ්‍රේමයක් එක් කිරීමට දියමන්තිය තට්ටු කරන්න. ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක විට, ස්ලයිඩරයක් ඇදගෙන යාමෙන් ද ඒවා නිර්මාණය වේ.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -9088,6 +9072,10 @@
     <message>
         <source>Auto keyframes</source>
         <translation>ස්වයංක්‍රීය කීෆ්‍රේම</translation>
+    </message>
+    <message>
+        <source>Drag or click a preset in Audio FX.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -13859,10 +13847,6 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>වේලාවකට ගොස්, අගයක් සකසා, කීෆ්‍රේමයක් එක් කිරීමට දියමන්තිය තට්ටු කරන්න. ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක විට, ස්ලයිඩරයක් ඇදගෙන යාමෙන් ද ඒවා නිර්මාණය වේ.</translation>
-    </message>
-    <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
         <translation>වේලාවකට ගොස් අගයක් සකසා කීෆ්‍රේමයක් එක් කිරීමට දියමන්ති ලකුණ ක්ලික් කරන්න. ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක විට, ස්ලයිඩරයක් ඇදීමෙන් ද ඒවා නිර්මාණය වේ.</translation>
     </message>
@@ -14127,8 +14111,8 @@
         <translation>ප්‍රයෝග පිරික්සන්න තට්ටු කර පෙරසැකසුමක් තෝරන්න.</translation>
     </message>
     <message>
-        <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
-        <translation>ප්‍රයෝග එකතුවෙන් පෙරසැකසුමක් මෙම ක්ලිපය මතට අදින්න, නැතහොත් පෙරසැකසුම් කාඩ්පතක් ක්ලික් කරන්න.</translation>
+        <source>Drag or click a preset in Effects.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Browse effects</source>
@@ -16965,6 +16949,10 @@
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
         <translation>අහෝසි කිරීමේ මතකය නිදහස් කරයි. නැවත කළ පියවර (Redo) ද ඉවත් වන අතර, හිස් කළ පියවර නැවත පිහිටුවිය නොහැක.</translation>
+    </message>
+    <message>
+        <source>Cleared undo and redo steps cannot be restored.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keep last steps</source>
@@ -20181,18 +20169,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>අක්‍රියයි</translation>
     </message>
     <message>
-        <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation>සමාන වර්ණයකින් යුත් කලාපය තේරීමට ක්ලික් කරන්න. එය බුරුසුව තීන්ත ආලේප කරන එම නිශ්චල ආවරණයටම එක් කෙරේ.</translation>
-    </message>
-    <message>
-        <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation>බුරුසුව තීන්ත ආලේප කරන එම නිශ්චල ආවරණයටම එය පිරවීමට ප්‍රදේශයක් වටා අදින්න.</translation>
-    </message>
-    <message>
-        <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation>වස්තුවක දාරයක් දිගේ ක්ලික් කරන්න; දළ සටහන එයට ස්නැප් වේ. බුරුසුව තීන්ත ආලේප කරන එම නිශ්චල ආවරණයටම එය පිරවීමට දළ සටහන වසන්න.</translation>
-    </message>
-    <message>
         <source>Tolerance</source>
         <translation>ඉවසීම (Tolerance)</translation>
     </message>
@@ -20449,10 +20425,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Fixing this frame of “%1”. Brush fixes don&apos;t follow motion.</source>
         <translation>“%1” හි මෙම රාමුව නිවැරදි කරමින්. බුරුසු නිවැරදි කිරීම් චලනය අනුගමනය නොකරයි.</translation>
-    </message>
-    <message>
-        <source>Brush masks are a still image. For a moving subject use AI object, or track the mask afterwards.</source>
-        <translation>බුරුසු ආවරණ යනු නිශ්චල රූපයකි. චලනය වන විෂයයක් සඳහා AI object භාවිත කරන්න, නැතහොත් පසුව ආවරණය track කරන්න.</translation>
     </message>
     <message>
         <source>This is a preview of this frame only. It becomes a mask when you cut out.</source>
@@ -26013,8 +25985,8 @@ If playback stutters, try another.</source>
 <context>
     <name>PropertiesEmptyState</name>
     <message>
-        <source>It&apos;s empty here</source>
-        <translation>මෙහි කිසිවක් නැත</translation>
+        <source>No clip selected</source>
+        <translation type="unfinished">කිසිදු ක්ලිප් එකක් තෝරාගෙන නැත</translation>
     </message>
     <message>
         <source>Tap a clip on the timeline to edit its properties</source>
@@ -28634,18 +28606,6 @@ If playback stutters, try another.</source>
         <translation>ස්ථාපනය කර නැත</translation>
     </message>
     <message>
-        <source>Result</source>
-        <translation>ප්‍රතිඵලය</translation>
-    </message>
-    <message>
-        <source>Adds a mask layer under the clip. The clip itself is left alone — flip it to the background, or remove it, from the Masks tab.</source>
-        <translation>ක්ලිපය යටින් ආවරණ ස්තරයක් එක් කරයි. ක්ලිපයට කිසිදු වෙනසක් සිදු නොවේ — එය පසුබිමට මාරු කරන්න, නැතහොත් ආවරණ ටැබයෙන් එය ඉවත් කරන්න.</translation>
-    </message>
-    <message>
-        <source>The cutout is only for this effect — no extra tracks are added.</source>
-        <translation>විෂය වෙන් කිරීම මෙම ප්‍රයෝගය සඳහා පමණි — අමතර ට්‍රැක් එක් නොකෙරේ.</translation>
-    </message>
-    <message>
         <source>Clear points</source>
         <translation>ලක්ෂ්‍ය ඉවත් කරන්න</translation>
     </message>
@@ -28662,12 +28622,20 @@ If playback stutters, try another.</source>
         <translation>පසුබිම ඉවත් කරන්න</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>අවලංගු කරන්න</translation>
+        <source>Everyone in the shot is cut out automatically.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Each moment is processed, so longer clips take longer.</source>
-        <translation>සෑම මොහොතක්ම සකසනු ලබයි, එබැවින් දිගු ක්ලිප් සඳහා වැඩි කාලයක් ගත වේ.</translation>
+        <source>The cutout is only for this effect — no extra tracks are added. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a mask layer under the clip. Flip or remove it from the Masks tab. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>අවලංගු කරන්න</translation>
     </message>
 </context>
 <context>
@@ -33799,10 +33767,6 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
-        <translation>ස්ථාවර කළ පිටපතක් රෙන්ඩර් කරන්න, නැතහොත් විරල පරිවර්තන කී සමඟ ක්ලිප් එක සජීවිකරණය කරන්න</translation>
-    </message>
-    <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
         <translation>සුමට කිරීම යනු සුමටකාරකය ඉදිරියෙන් සහ පිටුපසින් බලන රාමු ගණනයි; ඉහළ අගයන් වැඩි සෙලවීම් සඟවන නමුත් වැඩිපුර කප්පාදු කරයි.</translation>
     </message>
@@ -36240,10 +36204,6 @@ If playback stutters, try another.</source>
         <translation>සෙවණැලි, දළ සටහන්, නියොන් ආදිය — පහත ස්තර ගොඩනඟන සංයෝජනයක්</translation>
     </message>
     <message>
-        <source>Shadow, outline, neon… built as layers you can fine-tune below.</source>
-        <translation>සෙවණැලි, දළ සටහන්, නියොන්… ඔබට පහතින් සකස් කළ හැකි ස්තර ලෙස ගොඩනගා ඇත.</translation>
-    </message>
-    <message>
         <source>Adjust text look</source>
         <translation>පෙළ පෙනුම සීරුමාරු කරන්න</translation>
     </message>
@@ -36293,10 +36253,6 @@ If playback stutters, try another.</source>
     <message>
         <source>A whole text style — font, colour and effect — applied in one tap</source>
         <translation>සම්පූර්ණ පෙළ විලාසයක් — අකුරු, වර්ණ සහ ප්‍රයෝග — එකවර යොදනු ලැබේ</translation>
-    </message>
-    <message>
-        <source>Font, colour and effect in one tap. Save your own to reuse it.</source>
-        <translation>එක් තට්ටු කිරීමකින් අකුරු, වර්ණ සහ ප්‍රයෝග. නැවත භාවිතයට ඔබේම ඒවා සුරකින්න.</translation>
     </message>
     <message>
         <source>Save style…</source>
@@ -41003,6 +40959,14 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation type="unfinished">ඉහළ</translation>
     </message>
     <message>
+        <source>Scale to fill the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset position, scale, rotation, and crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -41025,6 +40989,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Fit</source>
         <translation type="unfinished">සරිලන (Fit)</translation>
+    </message>
+    <message>
+        <source>Scale to fit inside the canvas</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill</source>
@@ -42361,10 +42329,6 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
     <message>
         <source>Drop-frame timecode (;)</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changing size doesn’t shrink your clips — anything outside the new edges is cut off.</source>
-        <translation>ප්‍රමාණය වෙනස් කිරීමෙන් ඔබේ ක්ලිප් හැකිලෙන්නේ නැත — නව දාරවලින් පිටත ඇති සියල්ල කපා හැරේ.</translation>
     </message>
     <message>
         <source>Clips keep their length. A higher rate samples more pictures per second from the same footage.</source>

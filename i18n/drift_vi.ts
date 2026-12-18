@@ -164,10 +164,6 @@
         <translation>Hãy để trợ lý trên thiết bị này chỉnh sửa dự án này cho đến khi bạn tắt hoặc thoát dự án.</translation>
     </message>
     <message>
-        <source>Turn this on, then copy the setup for Cursor or Claude and paste it into that app.</source>
-        <translation>Bật tính năng này lên, sau đó sao chép thiết lập cho Cursor hoặc Claude và dán vào ứng dụng đó.</translation>
-    </message>
-    <message>
         <source>Access is on</source>
         <translation>Quyền truy cập đang bật</translation>
     </message>
@@ -186,10 +182,6 @@
     <message>
         <source>New key made — copy the setup again</source>
         <translation>Đã tạo khóa mới - sao chép lại thiết lập</translation>
-    </message>
-    <message>
-        <source>Copy the setup for the assistant you use. You only need one.</source>
-        <translation>Sao chép thiết lập cho trợ lý bạn sử dụng. Bạn chỉ cần một.</translation>
     </message>
     <message>
         <source>Copy for Cursor</source>
@@ -216,10 +208,6 @@
         <translation>Đã sao chép cho Claude</translation>
     </message>
     <message>
-        <source>Paste that into the assistant. To help it use this editor, copy the how-to next and paste it into the chat.</source>
-        <translation>Dán nó vào trợ lý. Để giúp nó sử dụng trình chỉnh sửa này, hãy sao chép phần hướng dẫn tiếp theo và dán vào cuộc trò chuyện.</translation>
-    </message>
-    <message>
         <source>Copy a how-to for the agent</source>
         <translation>Sao chép hướng dẫn cho trợ lý</translation>
     </message>
@@ -234,10 +222,6 @@
     <message>
         <source>More options</source>
         <translation>Tùy chọn bổ sung</translation>
-    </message>
-    <message>
-        <source>For a different assistant, copy a one-time setup. The address and key are already in the Cursor and Claude copies above.</source>
-        <translation>Đối với một trợ lý khác, hãy sao chép thiết lập một lần. Địa chỉ và khóa đã có trong bản sao Cursor và Claude ở trên.</translation>
     </message>
     <message>
         <source>Copy one-time setup</source>
@@ -256,12 +240,16 @@
         <translation>Khởi chạy trợ lý khi khởi động</translation>
     </message>
     <message>
-        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
-        <translation>Bỏ qua chuyển đổi thủ công vào lần tiếp theo bạn mở Drift. Tắt quyền truy cập sẽ đặt lại điều này.</translation>
+        <source>Localhost MCP access for Cursor, Claude, or other agents.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Let Cursor or Claude edit this project for you — add clips, change the timeline, and check how it looks. Only programs on this device. Off by default each time you open Drift, unless you turn on “Start agent on startup” below; turn it off here when you finish. The key stays the same between sessions, so a setup you pasted once keeps working.</source>
-        <translation>Hãy để Cursor hoặc Claude chỉnh sửa dự án này cho bạn — thêm clip, thay đổi dòng thời gian và kiểm tra xem nó trông như thế nào. Chỉ các chương trình trên thiết bị này. Tắt theo mặc định mỗi khi bạn mở Drift, trừ khi bạn bật “Khởi chạy trợ lý khi khởi động” bên dưới; tắt nó ở đây khi bạn hoàn thành. Khóa vẫn giữ nguyên giữa các phiên, do đó, thiết lập bạn đã dán một lần vẫn tiếp tục hoạt động.</translation>
+        <source>Only programs on this device. Off by default each time you open Drift unless “Start agent on startup” is enabled. The key persists between sessions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
+        <translation>Bỏ qua chuyển đổi thủ công vào lần tiếp theo bạn mở Drift. Tắt quyền truy cập sẽ đặt lại điều này.</translation>
     </message>
 </context>
 <context>
@@ -2781,6 +2769,14 @@
         <translation>Xóa</translation>
     </message>
     <message>
+        <source>Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the whole clip. Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>In</source>
         <translation>Vào</translation>
     </message>
@@ -2791,10 +2787,6 @@
     <message>
         <source>Custom curve</source>
         <translation>Tùy chỉnh đường cong</translation>
-    </message>
-    <message>
-        <source>Letter and word animations live in the Text tab, under Animate. This moves the whole clip.</source>
-        <translation>Hoạt ảnh chữ và từ nằm trong thẻ Văn bản, bên dưới Hiệu ứng. Điều này di chuyển toàn bộ clip.</translation>
     </message>
 </context>
 <context>
@@ -9028,16 +9020,8 @@
         <translation>Nhấn Duyệt hiệu ứng âm thanh và chọn một preset.</translation>
     </message>
     <message>
-        <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
-        <translation>Kéo một preset từ Audio FX vào clip này hoặc nhấp vào thẻ preset.</translation>
-    </message>
-    <message>
         <source>Browse audio effects</source>
         <translation>Duyệt hiệu ứng âm thanh</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Di chuyển đến một thời điểm, đặt giá trị, rồi nhấn vào hình thoi để thêm keyframe. Khi bật Tự động keyframe, việc kéo thanh trượt cũng sẽ tạo keyframe.</translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -9046,6 +9030,10 @@
     <message>
         <source>Auto keyframes</source>
         <translation>Keyframe tự động</translation>
+    </message>
+    <message>
+        <source>Drag or click a preset in Audio FX.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -13801,10 +13789,6 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Di chuyển đến một thời điểm, đặt giá trị, rồi nhấn vào hình thoi để thêm keyframe. Khi bật Tự động keyframe, việc kéo thanh trượt cũng sẽ tạo keyframe.</translation>
-    </message>
-    <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
         <translation>Di chuyển đến một thời điểm, đặt giá trị, sau đó nhấp vào hình thoi để thêm khung hình chính. Khi bật keyframe Tự động, việc kéo thanh trượt cũng sẽ tạo ra chúng.</translation>
     </message>
@@ -14069,8 +14053,8 @@
         <translation>Nhấn Duyệt hiệu ứng và chọn một preset.</translation>
     </message>
     <message>
-        <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
-        <translation>Kéo preset từ thư viện Hiệu ứng vào clip này hoặc nhấp vào thẻ preset.</translation>
+        <source>Drag or click a preset in Effects.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Browse effects</source>
@@ -16898,6 +16882,10 @@
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
         <translation>Giải phóng bộ nhớ hoàn tác. Các bước đã hoàn tác (khôi phục) cũng bị bỏ qua và các bước đã xóa không thể khôi phục được.</translation>
+    </message>
+    <message>
+        <source>Cleared undo and redo steps cannot be restored.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keep last steps</source>
@@ -20100,18 +20088,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>Tắt</translation>
     </message>
     <message>
-        <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation>Nhấp để chọn vùng có màu tương tự. Vùng này được thêm vào cùng mặt nạ tĩnh mà Cọ vẽ tô lên.</translation>
-    </message>
-    <message>
-        <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation>Kéo quanh một khu vực để tô nó vào cùng mặt nạ tĩnh mà Cọ vẽ tô lên.</translation>
-    </message>
-    <message>
-        <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation>Nhấp dọc theo cạnh của đối tượng; đường viền sẽ tự bắt dính vào cạnh. Đóng đường viền để tô nó vào cùng mặt nạ tĩnh mà Cọ vẽ tô lên.</translation>
-    </message>
-    <message>
         <source>Tolerance</source>
         <translation>Dung sai</translation>
     </message>
@@ -20366,10 +20342,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Fixing this frame of “%1”. Brush fixes don&apos;t follow motion.</source>
         <translation>Đang sửa khung hình này của “%1”. Các bản sửa bằng cọ không bám theo chuyển động.</translation>
-    </message>
-    <message>
-        <source>Brush masks are a still image. For a moving subject use AI object, or track the mask afterwards.</source>
-        <translation>Mặt nạ cọ là ảnh tĩnh. Đối với chủ thể chuyển động, hãy dùng vật thể AI hoặc theo dõi mặt nạ sau đó.</translation>
     </message>
     <message>
         <source>This is a preview of this frame only. It becomes a mask when you cut out.</source>
@@ -25888,8 +25860,8 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
 <context>
     <name>PropertiesEmptyState</name>
     <message>
-        <source>It&apos;s empty here</source>
-        <translation>Ở đây trống rỗng</translation>
+        <source>No clip selected</source>
+        <translation type="unfinished">Chưa chọn clip nào</translation>
     </message>
     <message>
         <source>Tap a clip on the timeline to edit its properties</source>
@@ -28505,18 +28477,6 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>chưa được cài đặt</translation>
     </message>
     <message>
-        <source>Result</source>
-        <translation>Kết quả</translation>
-    </message>
-    <message>
-        <source>Adds a mask layer under the clip. The clip itself is left alone — flip it to the background, or remove it, from the Masks tab.</source>
-        <translation>Thêm một lớp mặt nạ dưới clip. Bản thân clip được để nguyên - lật nó sang nền hoặc xóa nó khỏi thẻ Mặt nạ.</translation>
-    </message>
-    <message>
-        <source>The cutout is only for this effect — no extra tracks are added.</source>
-        <translation>Phần cắt ra chỉ dành cho hiệu ứng này - không có track bổ sung nào được thêm vào.</translation>
-    </message>
-    <message>
         <source>Clear points</source>
         <translation>Xóa điểm</translation>
     </message>
@@ -28533,12 +28493,20 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>Xóa nền</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Hủy bỏ</translation>
+        <source>Everyone in the shot is cut out automatically.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Each moment is processed, so longer clips take longer.</source>
-        <translation>Mỗi khoảnh khắc đều được xử lý nên các clip dài hơn sẽ mất nhiều thời gian hơn.</translation>
+        <source>The cutout is only for this effect — no extra tracks are added. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a mask layer under the clip. Flip or remove it from the Masks tab. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Hủy bỏ</translation>
     </message>
 </context>
 <context>
@@ -33666,10 +33634,6 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
-        <translation>Kết xuất một bản sao đã ổn định, hoặc tạo hoạt ảnh cho clip bằng các khóa biến đổi thưa</translation>
-    </message>
-    <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
         <translation>Độ làm mượt là số khung hình mà bộ làm mượt nhìn tới trước và lùi lại sau; giá trị cao hơn giảm rung nhiều hơn nhưng cắt khung nhiều hơn.</translation>
     </message>
@@ -36099,10 +36063,6 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>Bóng, đường viền, ánh đèn neon và những thứ tương tự — một công thức tạo nên các lớp bên dưới</translation>
     </message>
     <message>
-        <source>Shadow, outline, neon… built as layers you can fine-tune below.</source>
-        <translation>Bóng, đường viền, neon… được xây dựng dưới dạng các lớp mà bạn có thể tinh chỉnh bên dưới.</translation>
-    </message>
-    <message>
         <source>Adjust text look</source>
         <translation>Điều chỉnh giao diện văn bản</translation>
     </message>
@@ -36152,10 +36112,6 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>A whole text style — font, colour and effect — applied in one tap</source>
         <translation>Toàn bộ kiểu chữ — phông chữ, màu sắc và hiệu ứng — được áp dụng chỉ bằng một lần chạm</translation>
-    </message>
-    <message>
-        <source>Font, colour and effect in one tap. Save your own to reuse it.</source>
-        <translation>Chỉ với một lần chạm, bạn có thể thay đổi phông chữ, màu sắc và hiệu ứng. Lưu lại để sử dụng lại.</translation>
     </message>
     <message>
         <source>Save style…</source>
@@ -40864,6 +40820,14 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation type="unfinished">Cao</translation>
     </message>
     <message>
+        <source>Scale to fill the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset position, scale, rotation, and crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -40886,6 +40850,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Fit</source>
         <translation type="unfinished">Vừa</translation>
+    </message>
+    <message>
+        <source>Scale to fit inside the canvas</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill</source>
@@ -42207,10 +42175,6 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
     <message>
         <source>Drop-frame timecode (;)</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changing size doesn’t shrink your clips — anything outside the new edges is cut off.</source>
-        <translation>Thay đổi kích thước không làm clip nhỏ lại — mọi thứ nằm ngoài mép mới sẽ bị cắt bỏ.</translation>
     </message>
     <message>
         <source>Clips keep their length. A higher rate samples more pictures per second from the same footage.</source>

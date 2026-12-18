@@ -164,10 +164,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Turn this on, then copy the setup for Cursor or Claude and paste it into that app.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Access is on</source>
         <translation type="unfinished"></translation>
     </message>
@@ -185,10 +181,6 @@
     </message>
     <message>
         <source>New key made — copy the setup again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copy the setup for the assistant you use. You only need one.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -216,10 +208,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Paste that into the assistant. To help it use this editor, copy the how-to next and paste it into the chat.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Copy a how-to for the agent</source>
         <translation type="unfinished"></translation>
     </message>
@@ -233,10 +221,6 @@
     </message>
     <message>
         <source>More options</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>For a different assistant, copy a one-time setup. The address and key are already in the Cursor and Claude copies above.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -256,11 +240,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
+        <source>Localhost MCP access for Cursor, Claude, or other agents.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Let Cursor or Claude edit this project for you — add clips, change the timeline, and check how it looks. Only programs on this device. Off by default each time you open Drift, unless you turn on “Start agent on startup” below; turn it off here when you finish. The key stays the same between sessions, so a setup you pasted once keeps working.</source>
+        <source>Only programs on this device. Off by default each time you open Drift unless “Start agent on startup” is enabled. The key persists between sessions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2784,6 +2772,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the whole clip. Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>In</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2793,10 +2789,6 @@
     </message>
     <message>
         <source>Custom curve</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Letter and word animations live in the Text tab, under Animate. This moves the whole clip.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -9070,15 +9062,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Browse audio effects</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9087,6 +9071,10 @@
     </message>
     <message>
         <source>Auto keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag or click a preset in Audio FX.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -13859,10 +13847,6 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -14127,7 +14111,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
+        <source>Drag or click a preset in Effects.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -16964,6 +16948,10 @@
     </message>
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cleared undo and redo steps cannot be restored.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -20181,18 +20169,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Tolerance</source>
         <translation type="unfinished"></translation>
     </message>
@@ -20448,10 +20424,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     </message>
     <message>
         <source>Fixing this frame of “%1”. Brush fixes don&apos;t follow motion.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Brush masks are a still image. For a moving subject use AI object, or track the mask afterwards.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -26007,7 +25979,7 @@ If playback stutters, try another.</source>
 <context>
     <name>PropertiesEmptyState</name>
     <message>
-        <source>It&apos;s empty here</source>
+        <source>No clip selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -28627,18 +28599,6 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Result</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Adds a mask layer under the clip. The clip itself is left alone — flip it to the background, or remove it, from the Masks tab.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The cutout is only for this effect — no extra tracks are added.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Clear points</source>
         <translation type="unfinished"></translation>
     </message>
@@ -28655,11 +28615,19 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cancel</source>
+        <source>Everyone in the shot is cut out automatically.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Each moment is processed, so longer clips take longer.</source>
+        <source>The cutout is only for this effect — no extra tracks are added. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a mask layer under the clip. Flip or remove it from the Masks tab. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -33792,10 +33760,6 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -36232,10 +36196,6 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Shadow, outline, neon… built as layers you can fine-tune below.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Adjust text look</source>
         <translation type="unfinished"></translation>
     </message>
@@ -36284,10 +36244,6 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>A whole text style — font, colour and effect — applied in one tap</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Font, colour and effect in one tap. Save your own to reuse it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -40995,6 +40951,14 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Scale to fill the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset position, scale, rotation, and crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -41016,6 +40980,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     </message>
     <message>
         <source>Fit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale to fit inside the canvas</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -42352,10 +42320,6 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
     </message>
     <message>
         <source>Drop-frame timecode (;)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changing size doesn’t shrink your clips — anything outside the new edges is cut off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

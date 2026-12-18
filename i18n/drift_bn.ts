@@ -164,10 +164,6 @@
         <translation>এই ডিভাইসের একজন সহকারীকে এই প্রকল্পটি সম্পাদনা করতে দিন যতক্ষণ না আপনি এটি বন্ধ করেন বা প্রস্থান করেন.</translation>
     </message>
     <message>
-        <source>Turn this on, then copy the setup for Cursor or Claude and paste it into that app.</source>
-        <translation>এটি চালু করুন, তারপরে Cursor বা Claudeের জন্য সেটআপটি অনুলিপি করুন এবং সেই অ্যাপে পেস্ট করুন.</translation>
-    </message>
-    <message>
         <source>Access is on</source>
         <translation>অ্যাক্সেস চালু আছে</translation>
     </message>
@@ -186,10 +182,6 @@
     <message>
         <source>New key made — copy the setup again</source>
         <translation>নতুন কী তৈরি — সেটআপটি আবার কপি করুন</translation>
-    </message>
-    <message>
-        <source>Copy the setup for the assistant you use. You only need one.</source>
-        <translation>আপনি যে সহকারী ব্যবহার করেন তার সেটআপ কপি করুন। আপনি শুধুমাত্র একটি প্রয়োজন.</translation>
     </message>
     <message>
         <source>Copy for Cursor</source>
@@ -216,10 +208,6 @@
         <translation>Claude-এর জন্য কপি করা হয়েছে</translation>
     </message>
     <message>
-        <source>Paste that into the assistant. To help it use this editor, copy the how-to next and paste it into the chat.</source>
-        <translation>সহকারীতে পেস্ট করুন। এই এডিটরটি ব্যবহার করতে সাহায্য করতে, পরবর্তী কিভাবে করতে হবে সেটি কপি করুন এবং চ্যাটে পেস্ট করুন.</translation>
-    </message>
-    <message>
         <source>Copy a how-to for the agent</source>
         <translation>এজেন্টের জন্য নির্দেশনা কপি করুন</translation>
     </message>
@@ -234,10 +222,6 @@
     <message>
         <source>More options</source>
         <translation>আরও বিকল্প</translation>
-    </message>
-    <message>
-        <source>For a different assistant, copy a one-time setup. The address and key are already in the Cursor and Claude copies above.</source>
-        <translation>একটি ভিন্ন সহকারীর জন্য, একটি এককালীন সেটআপ কপি করুন। ঠিকানা এবং কী ইতিমধ্যেই উপরে Cursor এবং Claude কপিগুলিতে রয়েছে.</translation>
     </message>
     <message>
         <source>Copy one-time setup</source>
@@ -256,12 +240,16 @@
         <translation>অ্যাপ চালু হলে এজেন্ট চালু করুন</translation>
     </message>
     <message>
-        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
-        <translation>পরের বার যখন আপনি Drift খুলবেন ম্যানুয়াল টগলটি এড়িয়ে যান। অ্যাক্সেস বন্ধ করা এটি পুনরায় সেট করে.</translation>
+        <source>Localhost MCP access for Cursor, Claude, or other agents.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Let Cursor or Claude edit this project for you — add clips, change the timeline, and check how it looks. Only programs on this device. Off by default each time you open Drift, unless you turn on “Start agent on startup” below; turn it off here when you finish. The key stays the same between sessions, so a setup you pasted once keeps working.</source>
-        <translation>Cursor বা Claudeকে আপনার জন্য এই প্রকল্পটি সম্পাদনা করতে দিন — ক্লিপ যোগ করুন, টাইমলাইন পরিবর্তন করুন এবং এটি কেমন দেখাচ্ছে তা পরীক্ষা করুন। এই ডিভাইসে শুধুমাত্র প্রোগ্রাম. আপনি যখনই Drift খুলবেন তখন ডিফল্টরূপে বন্ধ থাকবে, যদি না আপনি নীচের “স্টার্টআপে স্টার্ট এজেন্ট” চালু করেন; আপনি শেষ হলে এটি এখানে বন্ধ করুন। সেশনের মধ্যে কী একই থাকে, তাই আপনি একবার পেস্ট করা সেটআপ কাজ করতে থাকে.</translation>
+        <source>Only programs on this device. Off by default each time you open Drift unless “Start agent on startup” is enabled. The key persists between sessions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip the manual toggle next time you open Drift. Turning access off resets this.</source>
+        <translation>পরের বার যখন আপনি Drift খুলবেন ম্যানুয়াল টগলটি এড়িয়ে যান। অ্যাক্সেস বন্ধ করা এটি পুনরায় সেট করে.</translation>
     </message>
 </context>
 <context>
@@ -2784,6 +2772,14 @@
         <translation>মুছুন</translation>
     </message>
     <message>
+        <source>Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves the whole clip. Letter and word animations live in the Text tab, under Animate.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>In</source>
         <translation>ইন</translation>
     </message>
@@ -2794,10 +2790,6 @@
     <message>
         <source>Custom curve</source>
         <translation>কাস্টম কার্ভ</translation>
-    </message>
-    <message>
-        <source>Letter and word animations live in the Text tab, under Animate. This moves the whole clip.</source>
-        <translation>অক্ষর এবং শব্দ অ্যানিমেশনগুলি অ্যানিমেটের অধীনে টেক্সট ট্যাবে থাকে। এই পুরো ক্লিপ সরানো.</translation>
     </message>
 </context>
 <context>
@@ -9070,16 +9062,8 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Drag a preset from Audio FX onto this clip, or click a preset card.</source>
-        <translation>এই ক্লিপে অডিও এফএক্স থেকে একটি প্রিসেট টেনে আনুন, অথবা একটি প্রিসেট কার্ডে ক্লিক করুন.</translation>
-    </message>
-    <message>
         <source>Browse audio effects</source>
         <translation>অডিও ইফেক্ট ব্রাউজ করুন</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
@@ -9088,6 +9072,10 @@
     <message>
         <source>Auto keyframes</source>
         <translation>অটো কীফ্রেম</translation>
+    </message>
+    <message>
+        <source>Drag or click a preset in Audio FX.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -13859,10 +13847,6 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
         <translation>একটি সময়ে সরান, একটি মান সেট করুন, তারপর একটি কীফ্রেম যুক্ত করতে হীরাতে ক্লিক করুন। অটো কীফ্রেম চালু থাকলে, একটি স্লাইডার টেনে আনলে সেগুলিও তৈরি হয়.</translation>
     </message>
@@ -14127,8 +14111,8 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Drag a preset from the Effects library onto this clip, or click a preset card.</source>
-        <translation>ইফেক্ট লাইব্রেরি থেকে এই ক্লিপে একটি প্রিসেট টেনে আনুন, অথবা একটি প্রিসেট কার্ডে ক্লিক করুন.</translation>
+        <source>Drag or click a preset in Effects.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Browse effects</source>
@@ -16964,6 +16948,10 @@
     </message>
     <message>
         <source>Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can&apos;t be restored.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cleared undo and redo steps cannot be restored.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -20181,18 +20169,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>বন্ধ</translation>
     </message>
     <message>
-        <source>Click to select the region of similar colour. It is added to the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Drag around an area to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Click along an object&apos;s edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Tolerance</source>
         <translation type="unfinished"></translation>
     </message>
@@ -20449,10 +20425,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Fixing this frame of “%1”. Brush fixes don&apos;t follow motion.</source>
         <translation>“%1”-এর এই ফ্রেমটি ঠিক করা হচ্ছে। ব্রাশ ফিক্স গতি অনুসরণ করে না।</translation>
-    </message>
-    <message>
-        <source>Brush masks are a still image. For a moving subject use AI object, or track the mask afterwards.</source>
-        <translation>ব্রাশ মাস্ক একটি স্থির ছবি। চলমান সাবজেক্টের জন্য AI অবজেক্ট ব্যবহার করুন, অথবা পরে মাস্কটি ট্র্যাক করুন।</translation>
     </message>
     <message>
         <source>This is a preview of this frame only. It becomes a mask when you cut out.</source>
@@ -26013,8 +25985,8 @@ If playback stutters, try another.</source>
 <context>
     <name>PropertiesEmptyState</name>
     <message>
-        <source>It&apos;s empty here</source>
-        <translation>এখানে খালি</translation>
+        <source>No clip selected</source>
+        <translation type="unfinished">কোনো ক্লিপ নির্বাচিত নেই</translation>
     </message>
     <message>
         <source>Tap a clip on the timeline to edit its properties</source>
@@ -28634,18 +28606,6 @@ If playback stutters, try another.</source>
         <translation>ইনস্টল করা নেই</translation>
     </message>
     <message>
-        <source>Result</source>
-        <translation>ফলাফল</translation>
-    </message>
-    <message>
-        <source>Adds a mask layer under the clip. The clip itself is left alone — flip it to the background, or remove it, from the Masks tab.</source>
-        <translation>ক্লিপের নিচে একটি মাস্ক লেয়ার যোগ করে। ক্লিপটি নিজেই একা থাকে — এটিকে ব্যাকগ্রাউন্ডে ফ্লিপ করুন বা মাস্ক ট্যাব থেকে সরিয়ে দিন.</translation>
-    </message>
-    <message>
-        <source>The cutout is only for this effect — no extra tracks are added.</source>
-        <translation>কাটআউট শুধুমাত্র এই ইফেক্টের জন্য - কোন অতিরিক্ত ট্র্যাক যোগ করা হয় না.</translation>
-    </message>
-    <message>
         <source>Clear points</source>
         <translation>ক্লিয়ার পয়েন্ট</translation>
     </message>
@@ -28662,12 +28622,20 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>বাতিল করুন</translation>
+        <source>Everyone in the shot is cut out automatically.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Each moment is processed, so longer clips take longer.</source>
-        <translation>প্রতিটি মুহূর্ত প্রক্রিয়া করা হয়, তাই দীর্ঘ ক্লিপ আরো বেশি সময় নেয়.</translation>
+        <source>The cutout is only for this effect — no extra tracks are added. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a mask layer under the clip. Flip or remove it from the Masks tab. Longer clips take longer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>বাতিল করুন</translation>
     </message>
 </context>
 <context>
@@ -33799,10 +33767,6 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Render a stabilized copy, or animate the clip with sparse transform keys</source>
-        <translation>একটি স্থিতিশীল অনুলিপি রেন্ডার করুন, বা স্পার্স ট্রান্সফর্ম কী দিয়ে ক্লিপটিকে অ্যানিমেট করুন</translation>
-    </message>
-    <message>
         <source>Smoothing is how many frames the smoother looks ahead and behind; higher values hide more shake but crop more.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -36240,10 +36204,6 @@ If playback stutters, try another.</source>
         <translation>ছায়া, রূপরেখা, নিয়ন এবং বন্ধুরা — একটি রেসিপি যা নীচের স্তরগুলি তৈরি করে</translation>
     </message>
     <message>
-        <source>Shadow, outline, neon… built as layers you can fine-tune below.</source>
-        <translation>ছায়া, আউটলাইন, নিয়ন... স্তর হিসাবে তৈরি আপনি নীচে সূক্ষ্ম-টিউন করতে পারেন.</translation>
-    </message>
-    <message>
         <source>Adjust text look</source>
         <translation>টেক্সটের চেহারা সামঞ্জস্য করুন</translation>
     </message>
@@ -36293,10 +36253,6 @@ If playback stutters, try another.</source>
     <message>
         <source>A whole text style — font, colour and effect — applied in one tap</source>
         <translation>একটি সম্পূর্ণ টেক্সট শৈলী — ফন্ট, রঙ এবং ইফেক্ট — এক ট্যাপে প্রয়োগ করা হয়েছে।</translation>
-    </message>
-    <message>
-        <source>Font, colour and effect in one tap. Save your own to reuse it.</source>
-        <translation>এক ট্যাপে ফন্ট, রঙ এবং ইফেক্ট। এটি পুনরায় ব্যবহার করতে আপনার নিজের সংরক্ষণ করুন.</translation>
     </message>
     <message>
         <source>Save style…</source>
@@ -41003,6 +40959,14 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
         <translation type="unfinished">উচ্চ</translation>
     </message>
     <message>
+        <source>Scale to fill the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset position, scale, rotation, and crop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blurs the clip&apos;s keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -41025,6 +40989,10 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Fit</source>
         <translation type="unfinished">মানানসই করুন</translation>
+    </message>
+    <message>
+        <source>Scale to fit inside the canvas</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill</source>
@@ -42361,10 +42329,6 @@ Transcoding runs in the background using multi-threaded FFmpeg without modifying
     <message>
         <source>Drop-frame timecode (;)</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Changing size doesn’t shrink your clips — anything outside the new edges is cut off.</source>
-        <translation>আকার বদলালে ক্লিপ ছোট হয় না — নতুন সীমানার বাইরের অংশ কেটে বাদ দেওয়া হয়.</translation>
     </message>
     <message>
         <source>Clips keep their length. A higher rate samples more pictures per second from the same footage.</source>
