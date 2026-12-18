@@ -47,7 +47,7 @@ ThemedDialog {
             tone: "default"
             size: "base"
             font.weight: Font.DemiBold
-            font.pixelSize: Theme.fontSizeLg
+            font.pixelSize: Theme.fontSizeBase * 1.25
             elide: Text.ElideRight
         }
 
@@ -209,14 +209,12 @@ ThemedDialog {
 
             ThemedButton {
                 visible: root.missingCount > 0
-                text: qsTr("Locate Missing Media Folder…")
+                text: qsTr("Relink missing media…")
                 variant: "primary"
                 onClicked: {
-                    var folder = FileDialogs.openDirectory(qsTr("Locate Missing Media Folder"), "")
-                    if (folder != "") {
-                        EditorState.projectFile.relinkMissingMediaInFolder(folder)
-                        root.report = EditorState.projectFile.lastVegasImportReport
-                    }
+                    root.close()
+                    if (ShellBridge.main)
+                        ShellBridge.main.openRelinkMediaDialog()
                 }
             }
 

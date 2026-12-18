@@ -60,7 +60,7 @@ EditorWindow {
     visibility: Window.Hidden
     title: {
         const name = EditorState.projectFile.projectName
-        const dirty = EditorState.projectDirty ? " *" : ""
+        const dirty = EditorState.projectFile.hasUnsavedChanges ? " *" : ""
         return name.length > 0 ? (name + dirty + " — Drift Mojave") : "Drift Mojave"
     }
     // Alpha stays 1 unless this process was started with a translucent surface.
@@ -558,6 +558,13 @@ EditorWindow {
         id: vegasImportSummaryDialogLoader
         sourceComponent: Component {
             VegasImportSummaryDialog { onClosed: window.focusEditor() }
+        }
+    }
+
+    LazyLoader {
+        id: relinkMediaDialogLoader
+        sourceComponent: Component {
+            RelinkMediaDialog { onClosed: window.focusEditor() }
         }
     }
 
@@ -1100,6 +1107,10 @@ EditorWindow {
         helpDialogLoader.ensure().open()
     }
 
+    function openRelinkMediaDialog(): void {
+        relinkMediaDialogLoader.ensure().openDialog()
+    }
+
     function checkForUpdates(): void {
         if (Updates.updateAvailable) {
             openUpdateDialog()
@@ -1364,7 +1375,7 @@ EditorWindow {
             if (multicamWindowLoader.item)
                 (multicamWindowLoader.item as ToolWindow).close()
             if (trimmerWindowLoader.item)
-                trimmerWindowLoader.item.close()
+                (trimmerWindowLoader.item as ToolWindow).close()
         }
 
         function onOpenMulticamWindowRequested() {
@@ -1497,6 +1508,11 @@ EditorWindow {
                             : qsTr("This project uses %n font(s) that aren't installed", "", names.length),
                         undefined, qsTr("Details"),
                         function () { missingFontsDialogLoader.ensure().openFor() })
+        }
+
+        function onMissingMediaDetected(count) {
+            if (count > 0)
+                window.openRelinkMediaDialog()
         }
 
         function onPackageFinished(ok, message) {
