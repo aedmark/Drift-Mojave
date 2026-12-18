@@ -17153,14 +17153,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>Sony/MAGIX VEGAS Pro</translation>
     </message>
     <message>
-        <source>Effects other than Levels, Color Corrector and Sharpen are dropped.</source>
-        <translation>除了色階、色彩校正器與銳化之外的效果將會被略過。</translation>
-    </message>
-    <message>
-        <source>Envelopes and keyframes are not read.</source>
-        <translation>不會讀取包絡線與關鍵影格。</translation>
-    </message>
-    <message>
         <source>Nested projects that cannot be opened are left out.</source>
         <translation>無法開啟的巢狀項目將會被略過。</translation>
     </message>
@@ -17339,6 +17331,14 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>OpenTimelineIO</source>
         <translation>OpenTimelineIO</translation>
+    </message>
+    <message>
+        <source>Third-party OFX/DirectX plugins and unsupported video/audio FX are dropped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Complex effect keyframes and 3D track motion are simplified or dropped.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Marker colours are dropped.</source>
@@ -17590,6 +17590,10 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Export</source>
         <translation>導出</translation>
+    </message>
+    <message>
+        <source>Analyzes the project before importing.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Choose file…</source>

@@ -17153,14 +17153,6 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Effects other than Levels, Color Corrector and Sharpen are dropped.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Envelopes and keyframes are not read.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Nested projects that cannot be opened are left out.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -17338,6 +17330,14 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     </message>
     <message>
         <source>OpenTimelineIO</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Third-party OFX/DirectX plugins and unsupported video/audio FX are dropped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Complex effect keyframes and 3D track motion are simplified or dropped.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -17590,6 +17590,10 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
     <message>
         <source>Export</source>
         <translation type="unfinished">내보내기</translation>
+    </message>
+    <message>
+        <source>Analyzes the project before importing.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Choose file…</source>
