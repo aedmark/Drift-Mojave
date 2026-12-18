@@ -40993,7 +40993,7 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message numerus="yes">
         <source>+%n more</source>
         <translation>
-            <numerusform>+%1 mục nữa</numerusform>
+            <numerusform>+%n mục nữa</numerusform>
         </translation>
     </message>
 </context>
