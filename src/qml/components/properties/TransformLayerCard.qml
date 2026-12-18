@@ -77,16 +77,12 @@ Column {
     }
 
     Text {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        text: qsTr("Moves, scales, turns and fades every track under it as one. Each clip keeps its own transform inside the group.")
-        color: Theme.c.transformLayerCard.foregroundMuted
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeXs
-    }
-
-    Text {
         text: qsTr("Covers")
+        HoverHandler { id: coversHover }
+        ThemedToolTip {
+            text: qsTr("Moves, scales, turns and fades every track under it as one. Each clip keeps its own transform inside the group.")
+            visible: coversHover.hovered
+        }
         color: Theme.c.transformLayerCard.foregroundMuted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeXs
@@ -96,6 +92,7 @@ Column {
     ThemedComboBox {
         width: parent.width
         enabled: root.options.length > 0
+        tooltip: qsTr("Moves, scales, turns and fades every track under it as one. Each clip keeps its own transform inside the group.")
         model: root.options.map((o) => root.optionLabel(o))
         currentIndex: {
             for (let i = 0; i < root.options.length; ++i) {

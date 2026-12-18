@@ -39,7 +39,7 @@ Item {
     Column {
         id: contentCol
         width: root.width
-        spacing: Theme.spacingXl
+        spacing: Theme.spacingMd
 
         EmptyState {
             visible: !root.hasAudio
@@ -75,26 +75,15 @@ Item {
             glyph: Theme.icons.audioLines
             title: qsTr("No audio effects yet")
             hint: Theme.touchInput ? qsTr("Tap Browse audio effects and pick a preset.")
-                                   : qsTr("Drag a preset from Audio FX onto this clip, or click a preset card.")
+                                   : qsTr("Drag or click a preset in Audio FX.")
             actionText: qsTr("Browse audio effects")
             onActionTriggered: root.browseAudioEffectsRequested()
         }
 
         Column {
             width: parent.width
-            spacing: 10
+            spacing: Theme.spacingSm
             visible: root.hasAudio && root.selectedAudioEffects.length > 0
-
-            Text {
-                visible: !(Theme.touchInput && Theme.compact)
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: Theme.touchInput ? qsTr("Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.")
-                                   : qsTr("Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.")
-                color: Theme.c.audioEffectsInspector.foregroundMuted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeXs
-            }
 
             Row {
                 width: parent.width
@@ -104,6 +93,10 @@ Item {
                     id: autoKeyChip
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("Auto keyframes")
+                    tooltip: qsTr("Auto keyframes")
+                    tooltipBody: Theme.touchInput
+                        ? qsTr("Tap a diamond to keyframe a value, or let Auto add one as you drag.")
+                        : qsTr("Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.")
                     selected: EditorState.autoKeyEnabled
                     onClicked: EditorState.autoKeyEnabled = !EditorState.autoKeyEnabled
                 }

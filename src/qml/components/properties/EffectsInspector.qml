@@ -82,7 +82,7 @@ Item {
     Column {
         id: contentCol
         width: root.width
-        spacing: Theme.spacingXl
+        spacing: Theme.spacingMd
         EffectsFaceSection {
             width: parent.width
             clipDataRevision: root.clipDataRevision
@@ -111,7 +111,7 @@ Item {
             glyph: Theme.icons.wand
             title: qsTr("No effects yet")
             hint: Theme.touchInput ? qsTr("Tap Browse effects and pick a preset.")
-                                   : qsTr("Drag a preset from the Effects library onto this clip, or click a preset card.")
+                                   : qsTr("Drag or click a preset in Effects.")
             actionText: qsTr("Browse effects")
             onActionTriggered: root.browseEffectsRequested()
         }

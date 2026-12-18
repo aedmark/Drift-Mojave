@@ -140,11 +140,11 @@ Item {
     Column {
         id: contentCol
         width: root.width
-        spacing: Theme.spacingXl
+        spacing: Theme.spacingMd
 
         Column {
             width: root.width
-            spacing: 10
+            spacing: Theme.spacingSm
 
             TransformLayerCard {
                 visible: root.isTransformLayer
@@ -173,22 +173,16 @@ Item {
                 }
             }
 
-            Text {
-                visible: !Theme.phone
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: Theme.touchInput ? qsTr("Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.")
-                                     : qsTr("Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.")
-                color: Theme.c.transformInspector.foregroundMuted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.touchInput ? Theme.fontSizeSm : Theme.fontSizeXs
-            }
             Row {
                 width: parent.width
                 spacing: Theme.spacingMd
                 ThemedChip {
                     id: autoKeyChip
                     text: qsTr("Auto keyframes")
+                    tooltip: qsTr("Auto keyframes")
+                    tooltipBody: Theme.touchInput
+                        ? qsTr("Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.")
+                        : qsTr("Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.")
                     selected: EditorState.autoKeyEnabled
                     onClicked: EditorState.autoKeyEnabled = !EditorState.autoKeyEnabled
                 }
@@ -741,6 +735,11 @@ Item {
             Text {
                 visible: root.clipKind === "video"
                 text: qsTr("Fix orientation")
+                HoverHandler { id: fixOrientationHover }
+                ThemedToolTip {
+                    text: qsTr("Corrects the source's own rotation losslessly — unlike Rotation above, this changes decoding, not just the on-screen box.")
+                    visible: fixOrientationHover.hovered
+                }
                 SearchAnchor {
                     searchId: "transform-fix-orientation"
                     title: qsTr("Fix orientation")
@@ -752,16 +751,6 @@ Item {
                 font.weight: Font.Medium
             }
 
-            Text {
-                visible: root.clipKind === "video"
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: qsTr("Corrects the source's own rotation losslessly — unlike Rotation above, this changes decoding, not just the on-screen box.")
-                color: Theme.c.transformInspector.foregroundMuted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeXs
-            }
-
             Flow {
                 visible: root.clipKind === "video"
                 width: parent.width
@@ -771,6 +760,7 @@ Item {
                     delegate: ThemedChip {
                         required property int modelData
                         text: modelData + "°"
+                        tooltip: qsTr("Corrects the source's own rotation losslessly — unlike Rotation above, this changes decoding, not just the on-screen box.")
                         selected: {
                             void root.clipDataRevision
                             return Number(root.clipData.orientation) === modelData
@@ -820,23 +810,18 @@ Item {
                 }
             }
 
-            Text {
-                visible: root.supportsMotionBlur
-                text: qsTr("Motion blur")
-                SearchAnchor {
-                    searchId: "transform-motion-blur"
-                    title: qsTr("Motion blur")
-                    keywords: "shutter blur movement keyframe"
-                }
-                color: Theme.touchInput ? Theme.c.transformInspector.foreground : Theme.c.transformInspector.foregroundMuted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.touchInput ? Theme.fontSizeSm : Theme.fontSizeXs
-                font.weight: Font.Medium
+            SearchAnchor {
+                searchId: "transform-motion-blur"
+                title: qsTr("Motion blur")
+                keywords: "shutter blur movement keyframe"
+                target: motionBlurSwitch
             }
 
             ThemedSwitch {
+                id: motionBlurSwitch
                 visible: root.supportsMotionBlur
                 text: qsTr("Motion blur")
+                tooltip: qsTr("Blurs the clip's keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.")
                 Binding on checked {
                     value: {
                         void root.clipDataRevision
@@ -896,16 +881,6 @@ Item {
                 }
             }
 
-            Text {
-                visible: root.supportsMotionBlur
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: qsTr("Blurs the clip's keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.")
-                color: Theme.c.transformInspector.foregroundMuted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeXs
-            }
-
             ShapeCropSection {
                 visible: root.clipKind === "video" || root.clipKind === "image"
                 width: parent.width
@@ -947,6 +922,7 @@ Item {
                     id: transformFitButton
                     visible: root.clipKind !== "audio"
                     text: qsTr("Fit")
+                    tooltip: qsTr("Scale to fit inside the canvas")
                     onClicked: EditorState.fitClipToFrame(
                                    EditorState.selectedTrack, EditorState.selectedClip, false)
                 }
@@ -954,12 +930,14 @@ Item {
                     id: transformFillButton
                     visible: root.clipKind !== "audio"
                     text: qsTr("Fill")
+                    tooltip: qsTr("Scale to fill the canvas")
                     onClicked: EditorState.fitClipToFrame(
                                    EditorState.selectedTrack, EditorState.selectedClip, true)
                 }
                 ThemedButton {
                     id: transformResetButton
                     text: qsTr("Reset all")
+                    tooltip: qsTr("Reset position, scale, rotation, and crop")
                     onClicked: EditorState.resetClipTransform(
                                    EditorState.selectedTrack, EditorState.selectedClip)
                 }

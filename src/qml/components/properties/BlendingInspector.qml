@@ -52,11 +52,16 @@ Item {
     Column {
         id: contentCol
         width: root.width
-        spacing: Theme.phone ? Theme.spacingMd : Theme.spacingXl
+        spacing: Theme.spacingMd
 
         Text {
             visible: !Theme.phone
             text: qsTr("Blend mode")
+            HoverHandler { id: blendModeHover }
+            ThemedToolTip {
+                text: qsTr("How this clip's colours combine with the tracks beneath it.")
+                visible: blendModeHover.hovered
+            }
             SearchAnchor {
                 searchId: "blending-blend-mode"
                 title: qsTr("Blend mode")
@@ -66,18 +71,6 @@ Item {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.touchInput ? Theme.fontSizeSm : Theme.fontSizeXs
             font.weight: Theme.touchInput ? Font.Medium : Font.Normal
-        }
-
-        // The tab was a label plus one combo with no description.
-        Text {
-            visible: !Theme.phone
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: qsTr("How this clip's colours combine with the tracks beneath it.")
-            color: Theme.c.blendingInspector.foregroundMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.touchInput ? Theme.fontSizeSm : Theme.fontSizeXs
-            opacity: 0.8
         }
 
         Repeater {
