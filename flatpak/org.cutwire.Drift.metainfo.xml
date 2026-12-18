@@ -89,6 +89,17 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="2.4.0" date="2026-12-18">
+      <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.4.0</url>
+      <description>
+        <p>Drift Mojave 2.4.0 delivers major VEGAS Pro import parity, frame-accurate timeline navigation, and upstream stability fixes:</p>
+        <ul>
+          <li>VEGAS Pro import parity: track composite blend modes and opacity, zero-gap fractional-tick cut rounding, Credit Roll text import with full-height roll-up scrolling, per-event video opacity and audio gain, SubClip in-point offsets and reverse flag, real VEGAS track and velocity envelopes, per-event audio Normalize gain, real ExpressFX Dynamics and Graphic EQ / Equalization parameter decoding, Sony Starburst glow mapping, actionable Stabilize and Color Match import notices, and event fade curve shapes</li>
+          <li>Timeline UX improvements: frame-accurate ruler ticks when zoomed in, mouse-wheel timeline zoom, and arrow-key frame jogging</li>
+          <li>Upstream stability fixes: straight-alpha GPU effect readback, oil_paint and bling_sparkle shader fixes, MSVC v48 save migration and Glaze QByteArray fixes, Qt 6.11 QML KeyValueEntry and UI fixes, updated translation catalogues, and Drift Mojave smoke_load support</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.3.0" date="2026-12-16">
       <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.3.0</url>
       <description>
