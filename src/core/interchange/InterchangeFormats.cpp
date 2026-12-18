@@ -49,8 +49,8 @@ QList<InterchangeFormat> buildFormats()
     QList<InterchangeFormat> rows;
 
     rows.append(makeFormat(QStringLiteral("veg"), untranslated(QT_TRANSLATE_NOOP("Interchange", "Sony/MAGIX VEGAS Pro")), {QStringLiteral("veg")}, true,
-                           {untranslated(QT_TRANSLATE_NOOP("Interchange", "Effects other than Levels, Color Corrector and Sharpen are dropped.")),
-                            untranslated(QT_TRANSLATE_NOOP("Interchange", "Envelopes and keyframes are not read.")),
+                           {untranslated(QT_TRANSLATE_NOOP("Interchange", "Third-party OFX/DirectX plugins and unsupported video/audio FX are dropped.")),
+                            untranslated(QT_TRANSLATE_NOOP("Interchange", "Complex effect keyframes and 3D track motion are simplified or dropped.")),
                             untranslated(QT_TRANSLATE_NOOP("Interchange", "Nested projects that cannot be opened are left out."))}));
 
     rows.append(makeFormat(QStringLiteral("prproj"), untranslated(QT_TRANSLATE_NOOP("Interchange", "Adobe Premiere Pro")),

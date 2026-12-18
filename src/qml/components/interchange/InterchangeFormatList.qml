@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Layouts
 import Drift
 
 Rectangle {
@@ -17,6 +18,7 @@ Rectangle {
     radius: Theme.c.interchange.radius
 
     ListView {
+        id: list
         anchors.fill: parent
         anchors.margins: Theme.spacingSm
         clip: true
@@ -29,8 +31,12 @@ Rectangle {
 
             required property var modelData
 
-            width: ListView.view.width
-            implicitHeight: info.implicitHeight + Theme.spacingLg * 2
+            width: list.width
+            leftPadding: Theme.spacingMd
+            rightPadding: Theme.spacingMd
+            topPadding: Theme.spacingSm
+            bottomPadding: Theme.spacingSm
+            implicitHeight: info.implicitHeight + topPadding + bottomPadding
             hoverEnabled: true
             focusPolicy: Qt.StrongFocus
             onClicked: root.selected(row.modelData.id)
@@ -42,30 +48,37 @@ Rectangle {
                 radius: Theme.c.interchange.radius
                 color: root.currentId === row.modelData.id ? Theme.c.interchange.itemSelected
                        : row.hovered ? Theme.c.interchange.itemHover : "transparent"
+                border.width: root.currentId === row.modelData.id ? Theme.c.interchange.borderWidth : 0
+                border.color: Theme.c.interchange.panelBorder
             }
 
-            contentItem: Column {
+            contentItem: ColumnLayout {
                 id: info
                 spacing: Theme.spacingXs
 
-                Row {
-                    spacing: Theme.spacingMd
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spacingSm
 
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
                         text: row.modelData.name
                         color: Theme.c.interchange.foreground
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeBase
+                        font.weight: root.currentId === row.modelData.id ? Font.DemiBold : Font.Normal
                     }
 
                     InterchangeStabilityChip {
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.alignment: Qt.AlignVCenter
                         stability: row.modelData.stability
                     }
                 }
 
                 Text {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                     text: row.modelData.extensions.map(e => "." + e).join("  ")
                     color: Theme.c.interchange.foregroundMuted
                     font.family: Theme.fontFamily

@@ -9,8 +9,8 @@ Rectangle {
     readonly property string label: root.stability === "stable" ? qsTr("Stable")
                                     : root.stability === "beta" ? qsTr("Beta") : qsTr("Experimental")
 
-    implicitWidth: chipText.implicitWidth + Theme.spacingLg
-    implicitHeight: chipText.implicitHeight + Theme.spacingXs * 2
+    implicitWidth: chipText.implicitWidth + Theme.spacingMd
+    implicitHeight: chipText.implicitHeight + Theme.spacingXs
     radius: Theme.c.interchange.chipRadius
     color: Theme.c.interchange.chipBackground
 

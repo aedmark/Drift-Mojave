@@ -1,46 +1,59 @@
 import QtQuick
 import Drift
 
-Column {
+Rectangle {
     id: root
 
     property var gaps: []
 
-    spacing: Theme.spacingSm
     visible: root.gaps.length > 0
+    color: Theme.c.interchange.summaryBackground
+    radius: Theme.c.interchange.radius
+    border.width: Theme.c.interchange.borderWidth
+    border.color: Theme.c.interchange.panelBorder
+    implicitHeight: gapColumn.implicitHeight + Theme.spacingMd * 2
 
-    ThemedLabel {
-        width: parent.width
-        tone: "default"
-        size: "sm"
-        text: qsTr("Known limitations")
-    }
+    Column {
+        id: gapColumn
 
-    Repeater {
-        model: root.gaps
+        anchors.fill: parent
+        anchors.margins: Theme.spacingMd
+        spacing: Theme.spacingSm
 
-        Row {
-            id: gap
+        ThemedLabel {
+            width: parent.width
+            tone: "muted"
+            size: "xs"
+            text: qsTr("Known limitations")
+        }
 
-            required property string modelData
+        Repeater {
+            model: root.gaps
 
-            width: root.width
-            spacing: Theme.spacingMd
+            Row {
+                id: gap
 
-            Text {
-                text: "•"
-                color: Theme.c.interchange.foregroundMuted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeBase
-            }
+                required property string modelData
 
-            Text {
-                width: parent.width - Theme.spacingMd - Theme.fontSizeBase
-                text: gap.modelData
-                color: Theme.c.interchange.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeBase
-                wrapMode: Text.WordWrap
+                width: parent.width
+                spacing: Theme.spacingSm
+
+                Text {
+                    id: bullet
+                    text: "•"
+                    color: Theme.c.interchange.foregroundMuted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSm
+                }
+
+                Text {
+                    width: parent.width - Theme.spacingSm - bullet.implicitWidth
+                    text: gap.modelData
+                    color: Theme.c.interchange.foreground
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSm
+                    wrapMode: Text.WordWrap
+                }
             }
         }
     }

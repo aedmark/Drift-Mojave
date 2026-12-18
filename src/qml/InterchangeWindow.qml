@@ -35,8 +35,8 @@ ToolWindow {
     readonly property var importFormat: root.importFormats.find(f => f.id === root.importFormatId) ?? null
     readonly property var exportFormat: root.exportFormats.find(f => f.id === root.exportFormatId) ?? null
 
-    width: 1000
-    height: 700
+    width: 920
+    height: 620
     minimumWidth: 760
     minimumHeight: 520
     title: qsTr("Import / Export")
@@ -148,8 +148,8 @@ ToolWindow {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Theme.spacingXl
-        spacing: Theme.spacingLg
+        anchors.margins: Theme.spacingLg
+        spacing: Theme.spacingMd
 
         Row {
             spacing: Theme.spacingSm
@@ -173,10 +173,10 @@ ToolWindow {
             currentIndex: root.tab === "export" ? 1 : 0
 
             RowLayout {
-                spacing: Theme.spacingXl
+                spacing: Theme.spacingLg
 
                 InterchangeFormatList {
-                    Layout.preferredWidth: 280
+                    Layout.preferredWidth: 300
                     Layout.fillHeight: true
                     model: root.importFormats
                     currentId: root.importFormatId
@@ -187,122 +187,176 @@ ToolWindow {
                     }
                 }
 
-                ColumnLayout {
+                Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: Theme.spacingLg
-
-                    BusyIndicator {
-                        Layout.alignment: Qt.AlignHCenter
-                        visible: root.interchange.busy
-                        running: visible
-                    }
+                    color: Theme.c.interchange.panelBackground
+                    border.width: Theme.c.interchange.borderWidth
+                    border.color: Theme.c.interchange.panelBorder
+                    radius: Theme.c.interchange.radius
 
                     ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !root.interchange.busy && !root.hasAnalysis
+                        anchors.fill: parent
+                        anchors.margins: Theme.spacingXl
                         spacing: Theme.spacingLg
 
-                        Text {
-                            Layout.fillWidth: true
-                            text: root.importFormat ? root.importFormat.name : ""
-                            color: Theme.c.interchange.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeBase * 1.3
-                            font.bold: true
+                        BusyIndicator {
+                            Layout.alignment: Qt.AlignHCenter
+                            visible: root.interchange.busy
+                            running: visible
                         }
 
-                        InterchangeGapList {
-                            Layout.fillWidth: true
-                            gaps: root.importFormat ? root.importFormat.knownGaps : []
-                        }
-
-                        ThemedButton {
-                            variant: "primary"
-                            text: qsTr("Choose file…")
-                            onClicked: root.chooseFile()
-                        }
-
-                        Item { Layout.fillHeight: true }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        visible: !root.interchange.busy && root.hasAnalysis
-                        spacing: Theme.spacingLg
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.spacingMd
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: (root.analysis.fileName ?? "")
-                                      + (root.analysis.formatName ? "  ·  " + root.analysis.formatName : "")
-                                color: Theme.c.interchange.foreground
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeBase * 1.3
-                                font.bold: true
-                                elide: Text.ElideMiddle
-                            }
-
-                            InterchangeStabilityChip {
-                                visible: !!root.analysis.stability
-                                stability: root.analysis.stability ?? "experimental"
-                            }
-
-                            ThemedButton {
-                                variant: "ghost"
-                                text: qsTr("Choose another file…")
-                                onClicked: root.chooseFile()
-                            }
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            visible: root.analysis.ok === false
-                            text: root.analysis.error ?? ""
-                            color: Theme.c.interchange.severityError
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeBase
-                            wrapMode: Text.WordWrap
-                        }
-
-                        InterchangeReportView {
+                        ColumnLayout {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            visible: root.analysis.ok === true
-                            report: root.analysis
-                            emptyText: qsTr("Nothing is lost in this import.")
-                        }
-
-                        Item {
-                            Layout.fillHeight: true
-                            visible: root.analysis.ok !== true
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            visible: root.analysis.ok === true
+                            visible: !root.interchange.busy && !root.hasAnalysis
                             spacing: Theme.spacingLg
 
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.spacingXs
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.spacingMd
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: root.importFormat ? root.importFormat.name : ""
+                                        color: Theme.c.interchange.foreground
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSizeBase * 1.25
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+
+                                    InterchangeStabilityChip {
+                                        visible: root.importFormat !== null
+                                        stability: root.importFormat ? root.importFormat.stability : "experimental"
+                                    }
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.importFormat ? root.importFormat.extensions.map(e => "." + e).join("  ") : ""
+                                    color: Theme.c.interchange.foregroundMuted
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSizeXs
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: Theme.c.interchange.borderWidth
+                                color: Theme.c.interchange.panelBorder
+                            }
+
+                            InterchangeGapList {
+                                Layout.fillWidth: true
+                                gaps: root.importFormat ? root.importFormat.knownGaps : []
+                            }
+
+                            Item { Layout.fillHeight: true }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.spacingMd
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Analyzes the project before importing.")
+                                    color: Theme.c.interchange.foregroundMuted
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSizeXs
+                                    wrapMode: Text.WordWrap
+                                }
+
+                                ThemedButton {
+                                    variant: "primary"
+                                    text: qsTr("Choose file…")
+                                    onClicked: root.chooseFile()
+                                }
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            visible: !root.interchange.busy && root.hasAnalysis
+                            spacing: Theme.spacingLg
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.spacingMd
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: (root.analysis.fileName ?? "")
+                                          + (root.analysis.formatName ? "  ·  " + root.analysis.formatName : "")
+                                    color: Theme.c.interchange.foreground
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSizeBase * 1.25
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideMiddle
+                                }
+
+                                InterchangeStabilityChip {
+                                    visible: !!root.analysis.stability
+                                    stability: root.analysis.stability ?? "experimental"
+                                }
+
+                                ThemedButton {
+                                    variant: "ghost"
+                                    text: qsTr("Choose another file…")
+                                    onClicked: root.chooseFile()
+                                }
+                            }
+
                             Text {
                                 Layout.fillWidth: true
-                                text: root.imported ? qsTr("Imported. The report stays here for reference.")
-                                      : root.analysis.isTemplate ? qsTr("Adds to the current project")
-                                      : qsTr("Opens as a new untitled project")
-                                color: root.imported ? Theme.c.interchange.success : Theme.c.interchange.foregroundMuted
+                                visible: root.analysis.ok === false
+                                text: root.analysis.error ?? ""
+                                color: Theme.c.interchange.severityError
                                 font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSm
+                                font.pixelSize: Theme.fontSizeBase
                                 wrapMode: Text.WordWrap
                             }
 
-                            ThemedButton {
-                                variant: "primary"
-                                text: root.analysis.isTemplate ? qsTr("Insert at playhead") : qsTr("Import")
-                                enabled: !root.imported
-                                onClicked: root.startImport()
+                            InterchangeReportView {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                visible: root.analysis.ok === true
+                                report: root.analysis
+                                emptyText: qsTr("Nothing is lost in this import.")
+                            }
+
+                            Item {
+                                Layout.fillHeight: true
+                                visible: root.analysis.ok !== true
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                visible: root.analysis.ok === true
+                                spacing: Theme.spacingLg
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.imported ? qsTr("Imported. The report stays here for reference.")
+                                          : root.analysis.isTemplate ? qsTr("Adds to the current project")
+                                          : qsTr("Opens as a new untitled project")
+                                    color: root.imported ? Theme.c.interchange.success : Theme.c.interchange.foregroundMuted
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSizeSm
+                                    wrapMode: Text.WordWrap
+                                }
+
+                                ThemedButton {
+                                    variant: "primary"
+                                    text: root.analysis.isTemplate ? qsTr("Insert at playhead") : qsTr("Import")
+                                    enabled: !root.imported
+                                    onClicked: root.startImport()
+                                }
                             }
                         }
                     }
@@ -310,10 +364,10 @@ ToolWindow {
             }
 
             RowLayout {
-                spacing: Theme.spacingXl
+                spacing: Theme.spacingLg
 
                 InterchangeFormatList {
-                    Layout.preferredWidth: 280
+                    Layout.preferredWidth: 300
                     Layout.fillHeight: true
                     model: root.exportFormats
                     currentId: root.exportFormatId
@@ -323,52 +377,81 @@ ToolWindow {
                     }
                 }
 
-                ColumnLayout {
+                Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: Theme.spacingLg
+                    color: Theme.c.interchange.panelBackground
+                    border.width: Theme.c.interchange.borderWidth
+                    border.color: Theme.c.interchange.panelBorder
+                    radius: Theme.c.interchange.radius
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.spacingMd
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: Theme.spacingXl
+                        spacing: Theme.spacingLg
 
-                        Text {
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            text: root.exportFormat ? root.exportFormat.name : ""
-                            color: Theme.c.interchange.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeBase * 1.3
-                            font.bold: true
+                            spacing: Theme.spacingXs
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.spacingMd
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.exportFormat ? root.exportFormat.name : ""
+                                    color: Theme.c.interchange.foreground
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSizeBase * 1.25
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
+                                }
+
+                                InterchangeStabilityChip {
+                                    visible: root.exportFormat !== null
+                                    stability: root.exportFormat ? root.exportFormat.stability : "experimental"
+                                }
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.exportFormat ? root.exportFormat.extensions.map(e => "." + e).join("  ") : ""
+                                color: Theme.c.interchange.foregroundMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeXs
+                            }
                         }
 
-                        InterchangeStabilityChip {
-                            visible: root.exportFormat !== null
-                            stability: root.exportFormat ? root.exportFormat.stability : "experimental"
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Theme.c.interchange.borderWidth
+                            color: Theme.c.interchange.panelBorder
                         }
-                    }
 
-                    InterchangeGapList {
-                        Layout.fillWidth: true
-                        gaps: root.exportFormat ? root.exportFormat.knownGaps : []
-                    }
+                        InterchangeGapList {
+                            Layout.fillWidth: true
+                            gaps: root.exportFormat ? root.exportFormat.knownGaps : []
+                        }
 
-                    InterchangeReportView {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        report: root.exportReport
-                        emptyText: qsTr("Nothing is lost in this export.")
-                    }
+                        InterchangeReportView {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            report: root.exportReport
+                            emptyText: qsTr("Nothing is lost in this export.")
+                        }
 
-                    RowLayout {
-                        Layout.fillWidth: true
+                        RowLayout {
+                            Layout.fillWidth: true
 
-                        Item { Layout.fillWidth: true }
+                            Item { Layout.fillWidth: true }
 
-                        ThemedButton {
-                            variant: "primary"
-                            text: qsTr("Export…")
-                            enabled: root.exportFormat !== null && !root.interchange.busy
-                            onClicked: root.exportFile()
+                            ThemedButton {
+                                variant: "primary"
+                                text: qsTr("Export…")
+                                enabled: root.exportFormat !== null && !root.interchange.busy
+                                onClicked: root.exportFile()
+                            }
                         }
                     }
                 }
