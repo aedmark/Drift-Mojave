@@ -92,7 +92,7 @@ Item {
     Column {
         id: shapeTabColumn
         width: root.width
-        spacing: Theme.spacingXl
+        spacing: Theme.spacingMd
 
         // One entry per ShapeKind: the catalog lists "circle" and "ellipse"
         // separately so each gets its own default aspect, but they are one kind.

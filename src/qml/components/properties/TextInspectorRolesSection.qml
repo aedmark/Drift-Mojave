@@ -76,16 +76,6 @@ CollapsibleSection {
         font.family: Theme.fontFamily
     }
 
-    Text {
-        visible: inspector.textStyle.accent.rule !== "karaoke"
-        width: parent.width
-        wrapMode: Text.WordWrap
-        text: qsTr("Active only shows when the word rule is Spoken word (karaoke).")
-        color: Theme.c.textInspectorRolesSection.foregroundMuted
-        font.pixelSize: Theme.fontSizeXs
-        font.family: Theme.fontFamily
-    }
-
     Row {
         id: roleRow
         width: parent.width
@@ -98,6 +88,7 @@ CollapsibleSection {
                 required property string modelData
                 width: Math.floor((roleRow.width - roleRow.spacing * 3) / 4)
                 text: modelData
+                tooltip: index === 0 ? qsTr("Active only shows when the word rule is Spoken word (karaoke).") : ""
                 checked: root.role === index + 1
                 onClicked: root.role = index + 1
             }

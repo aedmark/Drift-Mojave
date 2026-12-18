@@ -52,27 +52,7 @@ Item {
     Column {
         id: contentCol
         width: root.width
-        spacing: root.phone ? Theme.spacingMd : Theme.spacingXl
-
-        Text {
-            visible: !root.phone
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: root.phone
-                  ? (root.keyframeMode ? qsTr("Smooths camera shake with position keyframes. Apply to update the preview.")
-                                       : qsTr("Smooths camera shake by rendering a stabilized copy of the clip. Apply to update the preview."))
-                  : root.keyframeMode
-                  ? qsTr("Smooths camera shake by writing position keyframes. Linear pans stay as two keys far apart; only direction changes get extra keys. Changing smoothness or tripod does not update the preview until you apply.")
-                  : qsTr("Smooths camera shake. Drift scans the clip once, then renders a stabilized copy into the media bin and switches the clip to it. Changing smoothness or tripod does not update the preview until you apply.")
-            color: Theme.c.stabilizeInspector.foregroundMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: root.hintSize
-            SearchAnchor {
-                searchId: "stabilize-stabilize"
-                title: qsTr("Stabilize")
-                keywords: "shake shaky steady"
-            }
-        }
+        spacing: Theme.spacingMd
 
         Row {
             width: parent.width
@@ -101,6 +81,13 @@ Item {
             width: parent.width
             spacing: Theme.spacingSm
 
+            SearchAnchor {
+                searchId: "stabilize-stabilize"
+                title: qsTr("Stabilize")
+                keywords: "shake shaky steady"
+                target: stabilizeModeCombo
+            }
+
             Text {
                 visible: !root.phone
                 text: qsTr("Mode")
@@ -111,11 +98,14 @@ Item {
             }
 
             ThemedComboBox {
+                id: stabilizeModeCombo
                 width: root.phone ? parent.width - modeInfo.width - parent.spacing : parent.width
                 model: root.modeLabels
                 enabled: !root.stabilizing && root.available
                 currentIndex: Math.max(0, root.modeIds.indexOf(root.stabilizeMode))
-                tooltip: qsTr("Render a stabilized copy, or animate the clip with sparse transform keys")
+                tooltip: root.keyframeMode
+                    ? qsTr("Smooths camera shake by writing position keyframes. Linear pans stay as two keys far apart; only direction changes get extra keys. Changing smoothness or tripod does not update the preview until you apply.")
+                    : qsTr("Smooths camera shake. Drift scans the clip once, then renders a stabilized copy into the media bin and switches the clip to it. Changing smoothness or tripod does not update the preview until you apply.")
                 onActivated: (index) => {
                     EditorState.stabilize.setMode(
                                 EditorState.selectedTrack, EditorState.selectedClip,
@@ -139,6 +129,11 @@ Item {
             Text {
                 visible: !root.phone
                 text: qsTr("Smoothing")
+                HoverHandler { id: smoothingHover }
+                ThemedToolTip {
+                    text: qsTr("How many frames the smoother looks ahead and behind. Higher values hide more shake but crop the picture more.")
+                    visible: smoothingHover.hovered
+                }
                 SearchAnchor {
                     searchId: "stabilize-smoothing"
                     title: qsTr("Smoothing")
@@ -186,16 +181,6 @@ Item {
                     }
                 }
             }
-
-            Text {
-                visible: !root.phone
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: qsTr("How many frames the smoother looks ahead and behind. Higher values hide more shake but crop the picture more.")
-                color: Theme.c.stabilizeInspector.foregroundMuted
-                font.family: Theme.fontFamily
-                font.pixelSize: root.hintSize
-            }
         }
 
         Column {
@@ -211,20 +196,11 @@ Item {
             ThemedSwitch {
                 id: stabilizeTripodSwitch
                 text: qsTr("Tripod mode")
+                tooltip: qsTr("Locks the framing as if the camera were on a tripod. Crops more aggressively than smoothing alone.")
                 checked: root.clipData.stabilizeTripod
                 enabled: !root.stabilizing && root.available
                 onToggled: EditorState.stabilize.setTripod(
                                EditorState.selectedTrack, EditorState.selectedClip, checked)
-            }
-
-            Text {
-                visible: !root.phone
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: qsTr("Locks the framing as if the camera were on a tripod. Crops more aggressively than smoothing alone.")
-                color: Theme.c.stabilizeInspector.foregroundMuted
-                font.family: Theme.fontFamily
-                font.pixelSize: root.hintSize
             }
         }
 

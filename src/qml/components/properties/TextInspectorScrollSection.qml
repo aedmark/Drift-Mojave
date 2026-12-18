@@ -18,15 +18,8 @@ CollapsibleSection {
         width: parent.width
         model: root.modeLabels
         currentIndex: Math.max(0, root.modes.indexOf(inspector.textStyle.scroll || "none"))
+        tooltip: qsTr("The text crosses the screen over the clip's length: a longer clip scrolls slower.")
         onActivated: inspector.setTextStyleKey("scroll", root.modes[currentIndex])
-    }
-
-    ThemedLabel {
-        width: parent.width
-        visible: root.scrolling
-        size: "xs"
-        wrapMode: Text.WordWrap
-        text: qsTr("The text crosses the screen over the clip's length: a longer clip scrolls slower.")
     }
 
     Row {

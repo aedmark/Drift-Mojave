@@ -304,7 +304,7 @@ Item {
     Column {
         id: column
         width: root.width
-        spacing: Theme.spacingXl
+        spacing: Theme.spacingMd
 
         EmptyState {
             visible: !root.supportsFade
@@ -313,18 +313,6 @@ Item {
             glyph: Theme.icons.sparkles
             title: qsTr("Not available")
             hint: qsTr("Animation applies to video, image, shape, text, and audio.")
-        }
-
-        Text {
-            visible: root.supportsFade
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: root.supportsBodyAnim
-                  ? qsTr("Fade and motion combine — fade also ramps the volume.")
-                  : qsTr("Fade ramps the volume in and out.")
-            color: Theme.c.animationInspector.foregroundMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeXs
         }
 
         Flow {
@@ -349,6 +337,16 @@ Item {
                 delegate: ThemedChip {
                     required property var modelData
                     text: modelData.label
+                    tooltip: modelData.kind === "fade"
+                        ? ((root.supportsBodyAnim
+                                ? qsTr("Fade and motion combine — fade also ramps the volume.")
+                                : qsTr("Fade ramps the volume in and out."))
+                           + (root.supportsBodyAnim && root.clipKind === "text"
+                                ? " " + qsTr("Letter and word animations live in the Text tab, under Animate.")
+                                : ""))
+                        : (root.supportsBodyAnim && root.clipKind === "text"
+                            ? qsTr("Moves the whole clip. Letter and word animations live in the Text tab, under Animate.")
+                            : "")
                     selected: {
                         if (modelData.kind === "none")
                             return false
@@ -404,16 +402,6 @@ Item {
             visible: root.supportsFade
             inspector: root
             edge: "out"
-        }
-
-        Text {
-            visible: root.supportsBodyAnim && root.clipKind === "text"
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: qsTr("Letter and word animations live in the Text tab, under Animate. This moves the whole clip.")
-            color: Theme.c.animationInspector.foregroundMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeXs
         }
     }
 }

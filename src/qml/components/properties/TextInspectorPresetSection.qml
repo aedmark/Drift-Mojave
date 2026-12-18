@@ -11,15 +11,6 @@ CollapsibleSection {
     showSeparator: false
     visible: inspector.hasTextStyle
 
-    Text {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        text: qsTr("Font, colour and effect in one tap. Save your own to reuse it.")
-        color: Theme.c.textInspectorPresetSection.foregroundMuted
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeXs
-    }
-
     TextStylePackPicker {
         width: parent.width
         packId: inspector.textStyle.packId || ""

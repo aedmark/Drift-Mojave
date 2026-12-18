@@ -79,7 +79,7 @@ Item {
     Column {
         id: contentCol
         width: root.width
-        spacing: Theme.spacingXl
+        spacing: Theme.spacingMd
 
         Row {
             width: parent.width

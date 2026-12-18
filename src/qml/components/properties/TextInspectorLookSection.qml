@@ -15,15 +15,6 @@ CollapsibleSection {
     collapsible: false
     visible: inspector.hasTextStyle
 
-    Text {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        text: qsTr("Shadow, outline, neon… built as layers you can fine-tune below.")
-        color: Theme.c.textInspectorLookSection.foregroundMuted
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSizeXs
-    }
-
     TextLookPicker {
         width: parent.width
         lookId: inspector.textStyle.lookId || ""
