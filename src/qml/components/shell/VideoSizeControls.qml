@@ -6,7 +6,7 @@ import Drift
 Column {
     id: root
 
-    spacing: Theme.spacingLg
+    spacing: Theme.spacingMd
 
     signal layoutChooserOpened()
 
@@ -82,7 +82,7 @@ Column {
 
     Row {
         width: parent.width
-        spacing: Theme.spacingLg
+        spacing: Theme.spacingMd
 
         Column {
             width: (parent.width - parent.spacing) / 2
@@ -130,6 +130,7 @@ Column {
                        : parent.width
                 enabled: !EditorState.preview.canvasCropMode
                 model: root.fpsPresets.map(function (p) { return p.label })
+                tooltip: qsTr("Clips keep their length. A higher rate samples more pictures per second from the same footage.")
                 currentIndex: root.matchedFpsPresetIndex
                 onActivated: {
                     const preset = root.fpsPresets[currentIndex]
@@ -155,17 +156,5 @@ Column {
             text: qsTr("Drop-frame timecode (;)")
             onToggled: EditorState.projectFile.setProjectFpsRational(root.canvasFpsNum, root.canvasFpsDen, checked)
         }
-    }
-
-    ThemedLabel {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        text: qsTr("Changing size doesn’t shrink your clips — anything outside the new edges is cut off.")
-    }
-
-    ThemedLabel {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        text: qsTr("Clips keep their length. A higher rate samples more pictures per second from the same footage.")
     }
 }

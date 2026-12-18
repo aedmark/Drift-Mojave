@@ -40,12 +40,22 @@ Item {
     width: parent.width
     Accessible.role: Accessible.Grouping
     Accessible.name: root.title
-    height: Theme.spacingLg + contentHeight + Theme.spacingLg + divider.height
+    height: Theme.spacingMd + contentHeight + Theme.spacingMd + divider.height
+
+    HoverHandler {
+        id: rowHover
+        enabled: !Theme.touchInput && root.description.length > 0
+    }
+
+    ThemedToolTip {
+        visible: rowHover.hovered
+        text: root.description
+    }
 
     Column {
         id: textColumn
         x: 0
-        y: Theme.spacingLg
+        y: Theme.spacingMd
         width: root.isStacked ? root.width : root.width - controlHost.width - Theme.spacingXl
         spacing: Theme.spacingXs
 
@@ -60,7 +70,7 @@ Item {
 
         Text {
             width: parent.width
-            visible: text.length > 0
+            visible: Theme.touchInput && text.length > 0
             text: root.description
             color: Theme.c.settingsRow.foregroundMuted
             font.family: Theme.fontFamily
@@ -73,7 +83,7 @@ Item {
         id: controlHost
         x: root.isStacked ? 0 : root.width - width
         y: root.isStacked ? textColumn.y + textColumn.height + Theme.spacingMd
-                        : Theme.spacingLg + (root.contentHeight - height) / 2
+                        : Theme.spacingMd + (root.contentHeight - height) / 2
         width: root.isStacked ? root.width : childrenRect.width
         height: childrenRect.height
     }

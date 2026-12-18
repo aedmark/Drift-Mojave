@@ -19,14 +19,21 @@ Column {
     // it and does not need a second one.
     property bool showIntro: true
 
-    spacing: Theme.spacingXl
+    spacing: Theme.spacingMd
 
     ThemedLabel {
         width: parent.width
         size: "sm"
         wrapMode: Text.WordWrap
         visible: root.showIntro
-        text: qsTr("Let Cursor or Claude edit this project for you — add clips, change the timeline, and check how it looks. Only programs on this device. Off by default each time you open Drift, unless you turn on “Start agent on startup” below; turn it off here when you finish. The key stays the same between sessions, so a setup you pasted once keeps working.")
+        text: qsTr("Localhost MCP access for Cursor, Claude, or other agents.")
+
+        HoverHandler { id: introHover }
+
+        ThemedToolTip {
+            visible: introHover.hovered
+            text: qsTr("Only programs on this device. Off by default each time you open Drift unless “Start agent on startup” is enabled. The key persists between sessions.")
+        }
     }
 
     ThemedSwitch {
@@ -55,16 +62,9 @@ Column {
         color: Theme.c.agentAccessControls.foregroundError
     }
 
-    ThemedLabel {
-        width: parent.width
-        visible: !EditorState.mcp.running
-        wrapMode: Text.WordWrap
-        text: qsTr("Turn this on, then copy the setup for Cursor or Claude and paste it into that app.")
-    }
-
     Column {
         width: parent.width
-        spacing: Theme.spacingLg
+        spacing: Theme.spacingMd
         visible: EditorState.mcp.running
 
         Row {
@@ -108,12 +108,6 @@ Column {
             }
         }
 
-        ThemedLabel {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: qsTr("Copy the setup for the assistant you use. You only need one.")
-        }
-
         ThemedButton {
             width: parent.width
             variant: "secondary"
@@ -136,12 +130,6 @@ Column {
                 EditorState.mcp.copyClaudeCommand()
                 Toasts.success(qsTr("Copied for Claude"))
             }
-        }
-
-        ThemedLabel {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: qsTr("Paste that into the assistant. To help it use this editor, copy the how-to next and paste it into the chat.")
         }
 
         ThemedButton {
@@ -167,12 +155,6 @@ Column {
             width: parent.width
             spacing: Theme.spacingMd
             visible: root.detailsOpen
-
-            ThemedLabel {
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: qsTr("For a different assistant, copy a one-time setup. The address and key are already in the Cursor and Claude copies above.")
-            }
 
             ThemedButton {
                 width: parent.width

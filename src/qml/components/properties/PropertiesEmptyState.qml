@@ -14,12 +14,12 @@ Column {
     signal chipRequested(string id)
 
     width: Math.max(1, Math.min(260, panelWidth - 32))
-    spacing: 16
+    spacing: Theme.spacingMd
 
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
-        width: 48
-        height: 48
+        width: 40
+        height: 40
         radius: Theme.c.propertiesEmptyState.radius
         color: "transparent"
         border.width: Theme.c.propertiesEmptyState.borderWidth
@@ -28,7 +28,7 @@ Column {
         IconGlyph {
             anchors.centerIn: parent
             glyph: Theme.icons.sliders
-            iconSize: 22
+            iconSize: 20
             iconColor: Theme.c.propertiesEmptyState.icon
         }
     }
@@ -36,7 +36,7 @@ Column {
     Text {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
-        text: qsTr("It's empty here")
+        text: qsTr("No clip selected")
         color: Theme.c.propertiesEmptyState.foreground
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeBase

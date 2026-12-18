@@ -8,15 +8,14 @@ Column {
     property alias qualityBox: qualityBox
     width: 260
     height: parent.height
-    spacing: Theme.spacingLg
+    spacing: Theme.spacingMd
 
     ThemedLabel {
+        visible: Theme.touchInput
         width: parent.width
         wrapMode: Text.WordWrap
         text: EditorState.segmentation.backendUsesPoints
-              ? (Theme.touchInput
-                 ? qsTr("Tap marks the subject, press and hold marks what to exclude. Tap a marker to remove it.")
-                 : qsTr("Left-click marks the subject, right-click marks what to exclude. Click a marker to remove it."))
+              ? qsTr("Tap marks the subject, press and hold marks what to exclude. Tap a marker to remove it.")
               : qsTr("Everyone in the shot is cut out automatically — there is nothing to click.")
     }
 
@@ -63,32 +62,6 @@ Column {
         text: qsTr("AI: %1").arg(EditorState.segmentation.modelVariant() || qsTr("not installed"))
     }
 
-    Column {
-        width: parent.width
-        spacing: Theme.spacingSm
-
-        ThemedLabel { text: qsTr("Result") }
-
-        // No mode to pick any more: the cutout always lands as a mask layer on the clip's
-        // own lane. Keeping the subject or the background is one Invert toggle in the
-        // Masks tab afterwards, rather than a choice that has to be made up front and
-        // redone from scratch if it was the wrong one.
-        ThemedLabel {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            visible: !EditorState.segmentation.forTemplate
-            text: qsTr("Adds a mask layer under the clip. The clip itself is left alone — "
-                       + "flip it to the background, or remove it, from the Masks tab.")
-        }
-
-        ThemedLabel {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            visible: EditorState.segmentation.forTemplate
-            text: qsTr("The cutout is only for this effect — no extra tracks are added.")
-        }
-    }
-
     ThemedButton {
         width: parent.width
         visible: EditorState.segmentation.backendUsesPoints
@@ -106,6 +79,12 @@ Column {
               : (EditorState.segmentation.forTemplate
                  ? qsTr("Cut out & apply effect")
                  : qsTr("Remove background"))
+        tooltip: EditorState.segmentation.backendUsesPoints
+                 ? qsTr("Left-click marks the subject, right-click marks what to exclude. Click a marker to remove it.")
+                 : qsTr("Everyone in the shot is cut out automatically.")
+        tooltipBody: EditorState.segmentation.forTemplate
+                     ? qsTr("The cutout is only for this effect — no extra tracks are added. Longer clips take longer.")
+                     : qsTr("Adds a mask layer under the clip. Flip or remove it from the Masks tab. Longer clips take longer.")
         enabled: (!EditorState.segmentation.backendUsesPoints
                   || EditorState.segmentation.points.length > 0)
                  && !EditorState.segmentation.running && !EditorState.segmentation.encoding
@@ -137,12 +116,5 @@ Column {
             text: qsTr("Cancel")
             onClicked: EditorState.segmentation.cancel()
         }
-    }
-
-    ThemedLabel {
-        width: parent.width
-        wrapMode: Text.WordWrap
-        visible: !EditorState.segmentation.running
-        text: qsTr("Each moment is processed, so longer clips take longer.")
     }
 }

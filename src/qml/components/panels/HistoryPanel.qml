@@ -70,6 +70,7 @@ PanelFrame {
         text: qsTr("Clear history…")
         glyph: Theme.icons.trash
         variant: "ghost"
+        tooltip: qsTr("Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can't be restored.")
         enabled: EditorState.undoHistory.length > 0
         onClicked: {
             clearDialog.keepLast = 0
@@ -92,13 +93,13 @@ PanelFrame {
         onAccepted: EditorState.clearUndoHistory(clearDialog.keepLast)
 
         contentItem: Column {
-            spacing: Theme.spacingLg
+            spacing: Theme.spacingMd
             width: parent ? parent.width : 320
 
             ThemedLabel {
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: qsTr("Frees undo memory. Undone steps (redo) are dropped too, and cleared steps can't be restored.")
+                text: qsTr("Cleared undo and redo steps cannot be restored.")
             }
             ThemedLabel {
                 text: qsTr("Keep last steps")
@@ -355,7 +356,7 @@ PanelFrame {
             required property string modelData
             readonly property bool isCurrent: index === root.current
 
-            width: ListView.view.width
+            width: list.width
             height: 28
             color: isCurrent ? Theme.accent : (hover.hovered ? Theme.popoverHover : "transparent")
 

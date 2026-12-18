@@ -228,19 +228,6 @@ PanelFrame {
             width: parent.width
             spacing: Theme.spacingSm
 
-            Text {
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: EditorState.preview.maskingTool === "wand"
-                      ? qsTr("Click to select the region of similar colour. It is added to the same still mask the Brush paints.")
-                      : EditorState.preview.maskingTool === "lasso"
-                        ? qsTr("Drag around an area to fill it into the same still mask the Brush paints.")
-                        : qsTr("Click along an object's edge; the outline snaps to it. Close the outline to fill it into the same still mask the Brush paints.")
-                color: Theme.c.maskingPanel.foregroundMuted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeXs
-            }
-
             RowLayout {
                 visible: EditorState.preview.maskingTool === "wand"
                 width: parent.width
@@ -309,11 +296,10 @@ PanelFrame {
             spacing: Theme.spacingSm
 
             Text {
+                visible: root.stackModel.cutoutFixId !== ""
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: root.stackModel.cutoutFixId !== ""
-                      ? qsTr("Fixing this frame of “%1”. Brush fixes don't follow motion.").arg(root.stackModel.cutoutFixName)
-                      : qsTr("Brush masks are a still image. For a moving subject use AI object, or track the mask afterwards.")
+                text: qsTr("Fixing this frame of “%1”. Brush fixes don't follow motion.").arg(root.stackModel.cutoutFixName)
                 color: Theme.c.maskingPanel.foregroundMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeXs
@@ -683,12 +669,10 @@ PanelFrame {
             }
 
             Text {
-                visible: EditorState.segmentation.backendUsesPoints && root.aiBackendModel.length > 0
+                visible: Theme.touchInput && EditorState.segmentation.backendUsesPoints && root.aiBackendModel.length > 0
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: Theme.touchInput
-                      ? qsTr("Tap marks the subject, press and hold marks what to exclude. Tap a marker to remove it.")
-                      : qsTr("Left-click marks the subject, right-click marks what to exclude. Click a marker to remove it.")
+                text: qsTr("Tap marks the subject, press and hold marks what to exclude. Tap a marker to remove it.")
                 color: Theme.c.maskingPanel.foregroundMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeXs
@@ -698,6 +682,16 @@ PanelFrame {
                 visible: EditorState.segmentation.backendUsesPoints && root.aiBackendModel.length > 0
                 width: parent.width
                 spacing: Theme.spacingSm
+
+                HoverHandler {
+                    id: aiPointsHover
+                    enabled: !Theme.touchInput
+                }
+
+                ThemedToolTip {
+                    visible: aiPointsHover.hovered
+                    text: qsTr("Left-click marks the subject, right-click marks what to exclude. Click a marker to remove it.")
+                }
 
                 Text {
                     text: qsTr("%n include", "", root.aiIncludeCount)
@@ -745,20 +739,11 @@ PanelFrame {
                 spacing: Theme.spacingXs
                 enabled: root.aiIncludeCount > 0 && !EditorState.segmentation.running
 
-                Text {
-                    visible: root.aiIncludeCount > 0
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    text: qsTr("This is a preview of this frame only. It becomes a mask when you cut out.")
-                    color: Theme.c.maskingPanel.foregroundMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeXs
-                }
-
                 ThemedButton {
                     width: parent.width
                     variant: "primary"
                     text: EditorState.segmentation.sessionStill ? qsTr("Cut out") : qsTr("Cut out through whole clip")
+                    tooltip: qsTr("This is a preview of this frame only. It becomes a mask when you cut out.")
                     onClicked: root.propagateAi("both")
                 }
 
@@ -986,15 +971,18 @@ PanelFrame {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSm
                     font.weight: Font.Medium
-                }
-                Text {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    text: root.onAdjustment ? qsTr("This layer's effects apply only inside the mask.")
-                                            : qsTr("Masks keep what is inside and hide the rest. Invert to hide the inside instead.")
-                    color: Theme.c.maskingPanel.foregroundMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeXs
+
+                    HoverHandler {
+                        id: targetHintHover
+                        enabled: !Theme.touchInput
+                    }
+
+                    ThemedToolTip {
+                        visible: targetHintHover.hovered
+                        text: root.onAdjustment
+                              ? qsTr("This layer's effects apply only inside the mask.")
+                              : qsTr("Masks keep what is inside and hide the rest. Invert to hide the inside instead.")
+                    }
                 }
             }
 
