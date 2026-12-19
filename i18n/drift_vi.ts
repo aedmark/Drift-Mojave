@@ -24658,6 +24658,10 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
 <context>
     <name>PreviewTransportBar</name>
     <message>
+        <source>Shuttle active — press K or click to stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Go to start</source>
         <translation>Về đầu</translation>
     </message>

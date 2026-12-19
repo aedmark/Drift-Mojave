@@ -24879,6 +24879,10 @@ If playback stutters, try another.</source>
 <context>
     <name>PreviewTransportBar</name>
     <message>
+        <source>Shuttle active — press K or click to stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Go to start</source>
         <translation>В начало</translation>
     </message>

@@ -24880,6 +24880,10 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
 <context>
     <name>PreviewTransportBar</name>
     <message>
+        <source>Shuttle active — press K or click to stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Go to start</source>
         <translation>Przejdź na początek</translation>
     </message>
