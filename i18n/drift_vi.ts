@@ -17229,6 +17229,10 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>Các thay đổi tốc độ (M2) và chỉnh thời gian bị bỏ qua.</translation>
     </message>
     <message>
+        <source>Effects, transitions, speed curves and animated keyframes are not written.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>YouTube / Plain Chapters (TXT)</source>
         <translation type="unfinished"></translation>
     </message>

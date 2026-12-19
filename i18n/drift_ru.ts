@@ -17369,6 +17369,10 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>Изменения скорости (M2) и ретайминг отбрасываются.</translation>
     </message>
     <message>
+        <source>Effects, transitions, speed curves and animated keyframes are not written.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>YouTube / Plain Chapters (TXT)</source>
         <translation type="unfinished"></translation>
     </message>
