@@ -46,6 +46,10 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         -Werror=return-type)
     # Not probed: GCC rejects it alone ("ignored without -Wformat") although it accepts it next to -Wformat=2.
     list(APPEND _drift_warn_flags -Werror=format-security)
+    # Homebrew Qt forwarding headers use #include_next, which floods macOS Clang logs under -Wpedantic.
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        list(APPEND _drift_warn_flags -Wno-gnu-include-next)
+    endif()
     _drift_usable_flags(_drift_conv_flags -Wconversion -Wsign-conversion)
 
     if(DRIFT_HARDENING AND NOT EMSCRIPTEN)
