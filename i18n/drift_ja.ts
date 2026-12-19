@@ -14491,10 +14491,6 @@
 <context>
     <name>ExportDialogAudioSection</name>
     <message>
-        <source>Exports the timeline audio mix only — no video track.</source>
-        <translation>タイムラインのオーディオミックスのみをエクスポート — ビデオトラックは含まれません。</translation>
-    </message>
-    <message>
         <source>Audio encoder</source>
         <translation>オーディオエンコーダ</translation>
     </message>
@@ -14534,10 +14530,6 @@
 <context>
     <name>ExportDialogGifSection</name>
     <message>
-        <source>Animated GIF — no audio. Mark a work area for short loops, or export up to 60 seconds.</source>
-        <translation>アニメーション GIF — 音声なし。短いループ用にワークエリアをマークするか、最大 60 秒までエクスポートできます。</translation>
-    </message>
-    <message>
         <source>Downscale</source>
         <translation>ダウンスケール</translation>
     </message>
@@ -14550,12 +14542,12 @@
         <translation>フレームレート</translation>
     </message>
     <message>
-        <source>fps</source>
-        <translation>fps</translation>
+        <source>15 fps is a good default for small file sizes. GIF export has no audio and is limited to 60 seconds.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>15 fps is a good default for small file sizes. GIF export is limited to 60 seconds.</source>
-        <translation>15 fps はファイルサイズを小さくするための良いデフォルト値です。GIF エクスポートは 60 秒に制限されています。</translation>
+        <source>fps</source>
+        <translation>fps</translation>
     </message>
 </context>
 <context>
@@ -14678,15 +14670,7 @@
 <context>
     <name>ExportDialogVideoSection</name>
     <message>
-        <source>Saves what you see in the preview. Pick a size — the picture shape stays the same.</source>
-        <translation>プレビューで見えているものを保存します。サイズを選択します — 画像の形状は変わりません。</translation>
-    </message>
-    <message>
         <source>Format</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -25798,12 +25782,8 @@ If playback stutters, try another.</source>
         <translation>作成</translation>
     </message>
     <message>
-        <source>First clip “%1”. Choose the video size before it is placed.</source>
-        <translation>最初のクリップ「%1」。配置前にビデオサイズを選択してください。</translation>
-    </message>
-    <message>
-        <source>Choose the video size before adding your first clip.</source>
-        <translation>最初のクリップを追加する前にビデオサイズを選択してください。</translation>
+        <source>Source: %1</source>
+        <translation type="unfinished">ソース: %1</translation>
     </message>
     <message>
         <source>Aspect ratio</source>
@@ -39647,6 +39627,23 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Delete track</source>
         <translation>トラックを削除</translation>
+    </message>
+</context>
+<context>
+    <name>TrackHeaderControls</name>
+    <message>
+        <source>Track blend mode: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FX %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track audio effect(s) active</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>

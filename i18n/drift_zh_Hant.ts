@@ -14491,10 +14491,6 @@
 <context>
     <name>ExportDialogAudioSection</name>
     <message>
-        <source>Exports the timeline audio mix only — no video track.</source>
-        <translation>僅導出時間線的音頻混合內容 — 不含視頻軌。</translation>
-    </message>
-    <message>
         <source>Audio encoder</source>
         <translation>音頻編碼器</translation>
     </message>
@@ -14534,10 +14530,6 @@
 <context>
     <name>ExportDialogGifSection</name>
     <message>
-        <source>Animated GIF — no audio. Mark a work area for short loops, or export up to 60 seconds.</source>
-        <translation>動畫 GIF — 無音頻。標記工作區域可導出短循環，或最長導出 60 秒。</translation>
-    </message>
-    <message>
         <source>Downscale</source>
         <translation>縮小尺寸</translation>
     </message>
@@ -14550,12 +14542,12 @@
         <translation>格率</translation>
     </message>
     <message>
-        <source>fps</source>
-        <translation>fps</translation>
+        <source>15 fps is a good default for small file sizes. GIF export has no audio and is limited to 60 seconds.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>15 fps is a good default for small file sizes. GIF export is limited to 60 seconds.</source>
-        <translation>15 fps 是小檔案體積的不錯預設值。GIF 導出最長 60 秒。</translation>
+        <source>fps</source>
+        <translation>fps</translation>
     </message>
 </context>
 <context>
@@ -14678,16 +14670,8 @@
 <context>
     <name>ExportDialogVideoSection</name>
     <message>
-        <source>Saves what you see in the preview. Pick a size — the picture shape stays the same.</source>
-        <translation>導出預覽中看到的畫面。選擇一個尺寸，畫面比例保持不變。</translation>
-    </message>
-    <message>
         <source>Format</source>
         <translation>格式</translation>
-    </message>
-    <message>
-        <source>%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube.</source>
-        <translation>%1×%2。直向適合 TikTok、Reels 與 Shorts，寬螢幕適合 YouTube。</translation>
     </message>
     <message>
         <source>%1×%2</source>
@@ -25798,12 +25782,8 @@ If playback stutters, try another.</source>
         <translation>創建</translation>
     </message>
     <message>
-        <source>First clip “%1”. Choose the video size before it is placed.</source>
-        <translation>首個片段為“%1”。請在放置前選擇視頻尺寸。</translation>
-    </message>
-    <message>
-        <source>Choose the video size before adding your first clip.</source>
-        <translation>請在添加首個片段前選擇視頻尺寸。</translation>
+        <source>Source: %1</source>
+        <translation type="unfinished">素材：%1</translation>
     </message>
     <message>
         <source>Aspect ratio</source>
@@ -39647,6 +39627,23 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Delete track</source>
         <translation>刪除軌道</translation>
+    </message>
+</context>
+<context>
+    <name>TrackHeaderControls</name>
+    <message>
+        <source>Track blend mode: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FX %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track audio effect(s) active</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>

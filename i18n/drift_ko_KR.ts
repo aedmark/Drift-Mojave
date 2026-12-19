@@ -14491,10 +14491,6 @@
 <context>
     <name>ExportDialogAudioSection</name>
     <message>
-        <source>Exports the timeline audio mix only — no video track.</source>
-        <translation>타임라인 오디오 믹스만 내보냅니다 — 동영상 트랙 없음.</translation>
-    </message>
-    <message>
         <source>Audio encoder</source>
         <translation>오디오 인코더</translation>
     </message>
@@ -14534,10 +14530,6 @@
 <context>
     <name>ExportDialogGifSection</name>
     <message>
-        <source>Animated GIF — no audio. Mark a work area for short loops, or export up to 60 seconds.</source>
-        <translation>애니메이션 GIF — 오디오 없음. 짧은 반복 영상을 위해 작업 영역을 표시하거나 최대 60초까지 내보내세요.</translation>
-    </message>
-    <message>
         <source>Downscale</source>
         <translation>축소</translation>
     </message>
@@ -14550,12 +14542,12 @@
         <translation>프레임 속도</translation>
     </message>
     <message>
-        <source>fps</source>
-        <translation>fps</translation>
+        <source>15 fps is a good default for small file sizes. GIF export has no audio and is limited to 60 seconds.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>15 fps is a good default for small file sizes. GIF export is limited to 60 seconds.</source>
-        <translation>작은 파일 크기에는 15fps가 적당한 기본값입니다. GIF 내보내기는 60초로 제한됩니다.</translation>
+        <source>fps</source>
+        <translation>fps</translation>
     </message>
 </context>
 <context>
@@ -14678,15 +14670,7 @@
 <context>
     <name>ExportDialogVideoSection</name>
     <message>
-        <source>Saves what you see in the preview. Pick a size — the picture shape stays the same.</source>
-        <translation>미리보기에서 보이는 내용을 저장합니다. 크기를 선택해도 화면 비율은 그대로 유지됩니다.</translation>
-    </message>
-    <message>
         <source>Format</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -25791,12 +25775,8 @@ If playback stutters, try another.</source>
         <translation>만들기</translation>
     </message>
     <message>
-        <source>First clip “%1”. Choose the video size before it is placed.</source>
-        <translation>첫 번째 클립 “%1”. 배치하기 전에 동영상 크기를 선택하세요.</translation>
-    </message>
-    <message>
-        <source>Choose the video size before adding your first clip.</source>
-        <translation>첫 번째 클립을 추가하기 전에 동영상 크기를 선택하세요.</translation>
+        <source>Source: %1</source>
+        <translation type="unfinished">소스: %1</translation>
     </message>
     <message>
         <source>Aspect ratio</source>
@@ -39638,6 +39618,23 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Delete track</source>
         <translation>트랙 삭제</translation>
+    </message>
+</context>
+<context>
+    <name>TrackHeaderControls</name>
+    <message>
+        <source>Track blend mode: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FX %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track audio effect(s) active</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>

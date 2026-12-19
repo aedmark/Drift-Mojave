@@ -14552,10 +14552,6 @@
 <context>
     <name>ExportDialogAudioSection</name>
     <message>
-        <source>Exports the timeline audio mix only — no video track.</source>
-        <translation>කාලරේඛාවේ ශ්‍රව්‍ය මිශ්‍රණය පමණක් නිර්යාත කරයි — වීඩියෝ ට්‍රැකයක් නැත.</translation>
-    </message>
-    <message>
         <source>Audio encoder</source>
         <translation>ශ්‍රව්‍ය එන්කෝඩරය</translation>
     </message>
@@ -14595,10 +14591,6 @@
 <context>
     <name>ExportDialogGifSection</name>
     <message>
-        <source>Animated GIF — no audio. Mark a work area for short loops, or export up to 60 seconds.</source>
-        <translation>සජීවිකරණ GIF — ශ්‍රව්‍ය නැත. කෙටි ලූප සඳහා වැඩ කලාපයක් සලකුණු කරන්න, නැතහොත් තත්පර 60ක් දක්වා නිර්යාත කරන්න.</translation>
-    </message>
-    <message>
         <source>Downscale</source>
         <translation>පරිමාණය අඩු කරන්න</translation>
     </message>
@@ -14611,12 +14603,12 @@
         <translation>රාමු අනුපාතය</translation>
     </message>
     <message>
-        <source>fps</source>
-        <translation>fps</translation>
+        <source>15 fps is a good default for small file sizes. GIF export has no audio and is limited to 60 seconds.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>15 fps is a good default for small file sizes. GIF export is limited to 60 seconds.</source>
-        <translation>කුඩා ගොනු ප්‍රමාණ සඳහා 15 fps හොඳ පෙරනිමියකි. GIF නිර්යාතය තත්පර 60කට සීමා වේ.</translation>
+        <source>fps</source>
+        <translation>fps</translation>
     </message>
 </context>
 <context>
@@ -14739,16 +14731,8 @@
 <context>
     <name>ExportDialogVideoSection</name>
     <message>
-        <source>Saves what you see in the preview. Pick a size — the picture shape stays the same.</source>
-        <translation>පෙරදසුනේ ඔබ දකින දේ සුරකියි. ප්‍රමාණයක් තෝරන්න — පින්තූරයේ හැඩය නොවෙනස්ව පවතී.</translation>
-    </message>
-    <message>
         <source>Format</source>
         <translation>ආකෘතිය</translation>
-    </message>
-    <message>
-        <source>%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube.</source>
-        <translation>%1×%2. TikTok, Reels සහ Shorts සඳහා සිරස්, YouTube සඳහා පළල්.</translation>
     </message>
     <message>
         <source>%1×%2</source>
@@ -25923,12 +25907,8 @@ If playback stutters, try another.</source>
         <translation>සාදන්න</translation>
     </message>
     <message>
-        <source>First clip “%1”. Choose the video size before it is placed.</source>
-        <translation>පළමු ක්ලිපය “%1”. එය තැබීමට පෙර වීඩියෝ ප්‍රමාණය තෝරන්න.</translation>
-    </message>
-    <message>
-        <source>Choose the video size before adding your first clip.</source>
-        <translation>ඔබේ පළමු ක්ලිපය එක් කිරීමට පෙර වීඩියෝ ප්‍රමාණය තෝරන්න.</translation>
+        <source>Source: %1</source>
+        <translation type="unfinished">මූලාශ්‍රය: %1</translation>
     </message>
     <message>
         <source>Aspect ratio</source>
@@ -39795,6 +39775,24 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Delete track</source>
         <translation>ට්‍රැකය මකන්න</translation>
+    </message>
+</context>
+<context>
+    <name>TrackHeaderControls</name>
+    <message>
+        <source>Track blend mode: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FX %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track audio effect(s) active</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>

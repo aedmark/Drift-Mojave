@@ -14552,10 +14552,6 @@
 <context>
     <name>ExportDialogAudioSection</name>
     <message>
-        <source>Exports the timeline audio mix only — no video track.</source>
-        <translation>শুধুমাত্র টাইমলাইন অডিও মিক্স এক্সপোর্ট করে — কোন ভিডিও ট্র্যাক নেই.</translation>
-    </message>
-    <message>
         <source>Audio encoder</source>
         <translation>অডিও এনকোডার</translation>
     </message>
@@ -14595,10 +14591,6 @@
 <context>
     <name>ExportDialogGifSection</name>
     <message>
-        <source>Animated GIF — no audio. Mark a work area for short loops, or export up to 60 seconds.</source>
-        <translation>অ্যানিমেটেড GIF — কোনো অডিও নেই। ছোট লুপের জন্য একটি কাজের এলাকা চিহ্নিত করুন বা 60 সেকেন্ড পর্যন্ত এক্সপোর্ট করুন.</translation>
-    </message>
-    <message>
         <source>Downscale</source>
         <translation>রেজোলিউশন কমান</translation>
     </message>
@@ -14611,12 +14603,12 @@
         <translation>ফ্রেম রেট</translation>
     </message>
     <message>
-        <source>fps</source>
-        <translation>fps</translation>
+        <source>15 fps is a good default for small file sizes. GIF export has no audio and is limited to 60 seconds.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>15 fps is a good default for small file sizes. GIF export is limited to 60 seconds.</source>
-        <translation>15 fps ছোট ফাইল আকারের জন্য একটি ভাল ডিফল্ট। GIF এক্সপোর্ট 60 সেকেন্ডের মধ্যে সীমাবদ্ধ.</translation>
+        <source>fps</source>
+        <translation>fps</translation>
     </message>
 </context>
 <context>
@@ -14739,15 +14731,7 @@
 <context>
     <name>ExportDialogVideoSection</name>
     <message>
-        <source>Saves what you see in the preview. Pick a size — the picture shape stays the same.</source>
-        <translation>আপনি প্রিভিউতে যা দেখছেন তা সংরক্ষণ করে। একটি আকার চয়ন করুন - ছবির আকৃতি একই থাকে.</translation>
-    </message>
-    <message>
         <source>Format</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -25923,12 +25907,8 @@ If playback stutters, try another.</source>
         <translation>তৈরি করুন</translation>
     </message>
     <message>
-        <source>First clip “%1”. Choose the video size before it is placed.</source>
-        <translation>প্রথম ক্লিপ “%1”। এটি স্থাপন করার আগে ভিডিও আকার চয়ন করুন.</translation>
-    </message>
-    <message>
-        <source>Choose the video size before adding your first clip.</source>
-        <translation>আপনার প্রথম ক্লিপ যোগ করার আগে ভিডিওর আকার চয়ন করুন.</translation>
+        <source>Source: %1</source>
+        <translation type="unfinished">উৎস: %1</translation>
     </message>
     <message>
         <source>Aspect ratio</source>
@@ -39795,6 +39775,24 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Delete track</source>
         <translation>ট্র্যাক মুছুন</translation>
+    </message>
+</context>
+<context>
+    <name>TrackHeaderControls</name>
+    <message>
+        <source>Track blend mode: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FX %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track audio effect(s) active</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>

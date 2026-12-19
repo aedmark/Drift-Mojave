@@ -14552,10 +14552,6 @@
 <context>
     <name>ExportDialogAudioSection</name>
     <message>
-        <source>Exports the timeline audio mix only — no video track.</source>
-        <translation>Exporte uniquement le mélange audio de la timeline — pas de piste vidéo.</translation>
-    </message>
-    <message>
         <source>Audio encoder</source>
         <translation>Encodeur audio</translation>
     </message>
@@ -14595,10 +14591,6 @@
 <context>
     <name>ExportDialogGifSection</name>
     <message>
-        <source>Animated GIF — no audio. Mark a work area for short loops, or export up to 60 seconds.</source>
-        <translation>GIF animé — sans son. Sélectionnez une zone de travail pour des boucles courtes, ou exportez jusqu&apos;à 60 secondes.</translation>
-    </message>
-    <message>
         <source>Downscale</source>
         <translation>Réduire</translation>
     </message>
@@ -14611,12 +14603,12 @@
         <translation>Fréquence d&apos;images</translation>
     </message>
     <message>
-        <source>fps</source>
-        <translation>ips</translation>
+        <source>15 fps is a good default for small file sizes. GIF export has no audio and is limited to 60 seconds.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>15 fps is a good default for small file sizes. GIF export is limited to 60 seconds.</source>
-        <translation>15 ips est un bon réglage par défaut pour les fichiers de petite taille. L&apos;export GIF est limité à 60 secondes.</translation>
+        <source>fps</source>
+        <translation>ips</translation>
     </message>
 </context>
 <context>
@@ -14739,16 +14731,8 @@
 <context>
     <name>ExportDialogVideoSection</name>
     <message>
-        <source>Saves what you see in the preview. Pick a size — the picture shape stays the same.</source>
-        <translation>Enregistre ce que vous voyez dans l&apos;aperçu. Choisissez une taille — la forme de l&apos;image reste la même.</translation>
-    </message>
-    <message>
         <source>Format</source>
         <translation>Format</translation>
-    </message>
-    <message>
-        <source>%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube.</source>
-        <translation>%1×%2. Vertical pour TikTok, Reels et Shorts, large pour YouTube.</translation>
     </message>
     <message>
         <source>%1×%2</source>
@@ -25924,12 +25908,8 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Créer</translation>
     </message>
     <message>
-        <source>First clip “%1”. Choose the video size before it is placed.</source>
-        <translation>Premier clip “%1”. Choisissez la taille de la vidéo avant son ajout.</translation>
-    </message>
-    <message>
-        <source>Choose the video size before adding your first clip.</source>
-        <translation>Choisissez la taille de la vidéo avant d’ajouter votre premier clip.</translation>
+        <source>Source: %1</source>
+        <translation type="unfinished">Source : %1</translation>
     </message>
     <message>
         <source>Aspect ratio</source>
@@ -39798,6 +39778,24 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Delete track</source>
         <translation>Supprimer la piste</translation>
+    </message>
+</context>
+<context>
+    <name>TrackHeaderControls</name>
+    <message>
+        <source>Track blend mode: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FX %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track audio effect(s) active</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>
