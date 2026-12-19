@@ -59,27 +59,33 @@ void WindowBackdropTest::backdropResolution()
 {
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
-    const QString mica = dir.filePath(QStringLiteral("mica.json"));
+    WindowBackdrop *backdrop = WindowBackdrop::shared();
+    // A real material this platform cannot draw: Windows 11 and Server 2025 have mica, macOS has
+    // vibrancy, Linux has neither.
+    const char *unsupportedName = backdrop->supportedBackdrops().contains(QStringLiteral("mica"))
+        ? "vibrancy" : "mica";
+    QVERIFY(!backdrop->supportedBackdrops().contains(QLatin1String(unsupportedName)));
+    const QString unsupported = dir.filePath(QStringLiteral("unsupported.json"));
     const QString blur = dir.filePath(QStringLiteral("blur.json"));
-    QVERIFY(writeTheme(mica, R"({
-        "name": "wb-mica",
+    const QByteArray unsupportedTheme = QByteArrayLiteral(R"({
+        "name": "wb-unsupported",
         "variant": "dark",
-        "window": { "backdrop": "mica", "backgroundOpacity": 1.0, "translucent": true }
-    })"));
+        "window": { "backdrop": ")") + unsupportedName + QByteArrayLiteral(R"(", "backgroundOpacity": 1.0, "translucent": true }
+    })");
+    QVERIFY(writeTheme(unsupported, unsupportedTheme.constData()));
     QVERIFY(writeTheme(blur, R"({
         "name": "wb-blur",
         "variant": "light",
         "window": { "backdrop": "blur", "backgroundOpacity": 0.4, "translucent": true }
     })"));
 
-    WindowBackdrop *backdrop = WindowBackdrop::shared();
     ThemeManager *themes = ThemeManager::shared();
     WindowBackdrop::noteProcessTranslucency(false);
     QVERIFY(themes->loadTheme(QStringLiteral("dark")));
     QCOMPARE(backdrop->backdrop(), QStringLiteral("none"));
 
     // An unsupported material stays "none" even after this process is translucent.
-    QVERIFY(themes->loadTheme(mica));
+    QVERIFY(themes->loadTheme(unsupported));
     WindowBackdrop::noteProcessTranslucency(true);
     QCOMPARE(backdrop->translucencyActive(), true);
     QCOMPARE(backdrop->backdrop(), QStringLiteral("none"));
