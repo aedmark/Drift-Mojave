@@ -3502,16 +3502,8 @@ void AppController::triggerAction(const QString &actionId)
     }
     if (actionId == QStringLiteral("deleteLeft")) { splitSelectedClipLeft(); return; }
     if (actionId == QStringLiteral("deleteRight")) { splitSelectedClipRight(); return; }
-    if (actionId == QStringLiteral("speedUp")) {
-        m_playback.stepPlaybackRate(1);
-        // Reviewing long footage is the whole point of the key, so from a stopped transport
-        // the first press starts rolling rather than only arming a rate for later. This has
-        // to follow the step: setPlaybackRate restarts the transport itself when it was
-        // already playing, and would otherwise undo the resume.
-        setPlaying(true);
-        return;
-    }
-    if (actionId == QStringLiteral("speedDown")) { m_playback.stepPlaybackRate(-1); return; }
+    if (actionId == QStringLiteral("speedUp")) { m_playback.shuttleForward(); return; }
+    if (actionId == QStringLiteral("speedDown")) { m_playback.shuttleReverse(); return; }
     if (actionId == QStringLiteral("toggleTrackVolumeEnvelope")) { toggleSelectedTrackEnvelope(QStringLiteral("volume")); return; }
     if (actionId == QStringLiteral("toggleTrackPanEnvelope")) { toggleSelectedTrackEnvelope(QStringLiteral("pan")); return; }
     if (actionId == QStringLiteral("toggleTrackCompositeEnvelope")) { toggleSelectedTrackEnvelope(QStringLiteral("composite")); return; }
@@ -3520,8 +3512,7 @@ void AppController::triggerAction(const QString &actionId)
     if (actionId == QStringLiteral("pitchUp")) { nudgeSelectedClipPitch(1.0); return; }
     if (actionId == QStringLiteral("pitchDown")) { nudgeSelectedClipPitch(-1.0); return; }
     if (actionId == QStringLiteral("stop")) {
-        setPlaying(false);
-        m_playback.setPlaybackRate(1.0);
+        m_playback.shuttleStop();
         return;
     }
     if (actionId == QStringLiteral("stepBack5")) { stepFrames(-5); return; }

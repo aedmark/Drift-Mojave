@@ -1,5 +1,6 @@
 #include "playback/PlaybackEngine.h"
 #include "playback/AudioOutputChannel.h"
+#include "playback/preview/FrameGrid.h"
 
 #include "playback/stats/PerfLog.h"
 #include "engine/encode/bake/BakeFile.h"
@@ -94,7 +95,7 @@ constexpr int kScopeReadbackWidth = 256;
 
 // The rates the preview transport offers. All sit inside the stretcher's own clamp
 // (kMinCurveSpeed..kMaxCurveSpeed), and nothing outside this list is accepted.
-constexpr std::array<double, 6> kPlaybackRates{0.25, 0.5, 1.0, 1.5, 2.0, 4.0};
+constexpr std::array<double, 7> kPlaybackRates{0.25, 0.5, 1.0, 1.5, 2.0, 4.0, 8.0};
 
 // "full", "half", "quarter" and "eighth" are fractions of the preview panel (device pixels),
 // never of the project: Full matches the panel, Half/Quarter/Eighth are 1/2, 1/4 and 1/8 of
@@ -223,6 +224,8 @@ PlaybackEngine::PlaybackEngine(QObject *parent)
     m_sampleRate = m_audio->sampleRate();
 
     m_compositeTimer.setTimerType(Qt::PreciseTimer);
+    m_reverseShuttleTimer.setInterval(33);
+    connect(&m_reverseShuttleTimer, &QTimer::timeout, this, &PlaybackEngine::onReverseShuttleTick);
     // Zero interval, single shot: fires at the end of the current event-loop turn, so a drag
     // that lands a dozen edits before the loop spins again costs one composite, not a dozen.
     // Goes straight to requestComposite — refreshFrame() would invalidate the snapshot a second
@@ -320,6 +323,7 @@ void PlaybackEngine::onAudioSinkRebuilt()
 
 void PlaybackEngine::setProject(drift::Project *project)
 {
+    clearShuttle();
     m_project = project;
     m_mixer.setProject(project);
     m_compositor.setProject(project);
@@ -395,6 +399,8 @@ void PlaybackEngine::releaseScopes()
 
 void PlaybackEngine::setPlayheadUs(drift::TimeUs us)
 {
+    if (!m_inReverseShuttleTick && m_shuttleRate < 0)
+        clearShuttle();
     if (m_playing) {
         resyncAudioAt(us);
         return;
@@ -537,6 +543,93 @@ void PlaybackEngine::stepPlaybackRate(int direction)
     const int index = static_cast<int>(std::distance(kPlaybackRates.begin(), current));
     const int next = qBound(0, index + direction, static_cast<int>(kPlaybackRates.size()) - 1);
     setPlaybackRate(kPlaybackRates[next]);
+}
+
+void PlaybackEngine::setShuttleRate(int rate)
+{
+    if (m_shuttleRate == rate)
+        return;
+    m_shuttleRate = rate;
+    emit shuttleRateChanged();
+}
+
+void PlaybackEngine::clearShuttle()
+{
+    const int previous = m_shuttleRate;
+    m_reverseShuttleTimer.stop();
+    setShuttleRate(0);
+    if (previous > 0)
+        setPlaybackRate(1.0);
+}
+
+void PlaybackEngine::shuttle(int rate)
+{
+    if (!drift::isShuttleRate(rate))
+        return;
+    if (rate == 0) {
+        clearShuttle();
+        pause();
+        setPlaybackRate(1.0);
+        return;
+    }
+
+    if (rate > 0) {
+        m_reverseShuttleTimer.stop();
+        setPlaybackRate(static_cast<double>(rate));
+        play();
+        setShuttleRate(m_playing ? rate : 0);
+        return;
+    }
+
+    pause();
+    setPlaybackRate(1.0);
+    setShuttleRate(rate);
+    m_reverseShuttleOriginUs = m_playheadUs;
+    m_reverseShuttleElapsed.start();
+    m_reverseShuttleTimer.start();
+}
+
+void PlaybackEngine::onReverseShuttleTick()
+{
+    if (m_shuttleRate >= 0) {
+        m_reverseShuttleTimer.stop();
+        return;
+    }
+
+    const double travelled = static_cast<double>(m_reverseShuttleElapsed.nsecsElapsed()) / 1000.0
+                             * static_cast<double>(-m_shuttleRate);
+    const drift::TimeUs target = m_reverseShuttleOriginUs - static_cast<drift::TimeUs>(travelled);
+    const bool wasInTick = m_inReverseShuttleTick;
+    m_inReverseShuttleTick = true;
+    if (target <= 0) {
+        setPlayheadUs(0);
+        emitPlayhead();
+        m_inReverseShuttleTick = wasInTick;
+        clearShuttle();
+        return;
+    }
+    const drift::TimeUs step = frameStepUs();
+    const drift::TimeUs snapped = step > 0 ? (target / step) * step : target;
+    setPlayheadUs(snapped);
+    emitPlayhead();
+    m_inReverseShuttleTick = wasInTick;
+}
+
+void PlaybackEngine::shuttleForward()
+{
+    const int current = m_shuttleRate == 0 && m_playing ? 1 : m_shuttleRate;
+    shuttle(drift::shuttleNext(current, true));
+}
+
+void PlaybackEngine::shuttleReverse()
+{
+    const int current = m_shuttleRate == 0 && m_playing ? 1 : m_shuttleRate;
+    shuttle(drift::shuttleNext(current, false));
+}
+
+void PlaybackEngine::shuttleStop()
+{
+    shuttle(0);
 }
 
 QString PlaybackEngine::decodeMode() const
@@ -738,6 +831,10 @@ bool PlaybackEngine::hasFrame() const
 
 void PlaybackEngine::play()
 {
+    if (m_shuttleRate < 0) {
+        m_reverseShuttleTimer.stop();
+        setShuttleRate(0);
+    }
     if (m_playing)
         return;
     m_scrubbing = false;
@@ -868,6 +965,8 @@ void PlaybackEngine::requestFrameForPresentation()
 
 void PlaybackEngine::pause()
 {
+    if (m_shuttleRate != 0)
+        clearShuttle();
     if (!m_playing)
         return;
 

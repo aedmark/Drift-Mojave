@@ -66,6 +66,7 @@ class PlaybackEngine : public QObject
     Q_PROPERTY(bool playing READ isPlaying NOTIFY playingChanged FINAL)
     Q_PROPERTY(QString previewQuality READ previewQuality WRITE setPreviewQuality NOTIFY previewQualityChanged FINAL)
     Q_PROPERTY(double playbackRate READ playbackRate WRITE setPlaybackRate NOTIFY playbackRateChanged FINAL)
+    Q_PROPERTY(int shuttleRate READ shuttleRate NOTIFY shuttleRateChanged FINAL)
     Q_PROPERTY(QString decodeMode READ decodeMode WRITE setDecodeMode NOTIFY decodeModeChanged FINAL)
     Q_PROPERTY(QList<drift::DecodeModeOption> decodeModes READ decodeModes NOTIFY decodeModesChanged FINAL)
     Q_PROPERTY(bool useProxies READ useProxies WRITE setUseProxies NOTIFY useProxiesChanged FINAL)
@@ -148,6 +149,11 @@ public:
     // rather than handing the list out means a held-down key cannot wrap 4x round to 0.25x,
     // and callers never have to know which rates exist.
     Q_INVOKABLE void stepPlaybackRate(int direction);
+    int shuttleRate() const { return m_shuttleRate; }
+    Q_INVOKABLE void shuttle(int rate);
+    Q_INVOKABLE void shuttleForward();
+    Q_INVOKABLE void shuttleReverse();
+    Q_INVOKABLE void shuttleStop();
     // Preview video decode: "auto" (default, per-clip heuristic), "software", or
     // "hw:<backend>" naming one of decodeModes(). Auto keeps cheap clips on the CPU and
     // uses the GPU for 4K / heavy bitrates; the other two force that path for every
@@ -246,6 +252,7 @@ signals:
     void playingChanged();
     void previewQualityChanged();
     void playbackRateChanged();
+    void shuttleRateChanged();
     void decodeModeChanged();
     void decodeModesChanged();
     void useProxiesChanged();
@@ -269,6 +276,9 @@ public:
     std::shared_ptr<const drift::Project> projectSnapshot(const drift::Project *project);
 
 private:
+    void setShuttleRate(int rate);
+    void clearShuttle();
+    void onReverseShuttleTick();
     void onCompositeTick();
     // Pick the frame that should be on screen at the next swap and ask for it, unless it is
     // the one already requested.
@@ -334,6 +344,11 @@ private:
     // Not persisted, unlike quality: a session left at 4x would otherwise come back at 4x
     // with nothing to explain why playback runs away.
     double m_playbackRate = 1.0;
+    int m_shuttleRate = 0;
+    QTimer m_reverseShuttleTimer;
+    QElapsedTimer m_reverseShuttleElapsed;
+    drift::TimeUs m_reverseShuttleOriginUs = 0;
+    bool m_inReverseShuttleTick = false;
     // Global retiming for non-1x rates. Touched only from the audio thread; the GUI thread asks for
     // a restart by bumping the generation below rather than reaching into its state.
     drift::ClipAudioRetimer m_rateRetimer;

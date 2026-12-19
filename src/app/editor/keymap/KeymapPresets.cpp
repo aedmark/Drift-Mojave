@@ -171,7 +171,7 @@ QHash<QString, QStringList> driftChords()
         {QStringLiteral("ungroup"), {}},
         {QStringLiteral("nextTake"), {}},
         {QStringLiteral("previousTake"), {}},
-        {QStringLiteral("dynamicRamPreview"), {}},
+        {QStringLiteral("dynamicRamPreview"), {QStringLiteral("Shift+B")}},
         {QStringLiteral("addRegionFromWorkArea"), {}},
         {QStringLiteral("toggleAutoSelect"), {}},
         {QStringLiteral("toggleMixerStrip"), {}},

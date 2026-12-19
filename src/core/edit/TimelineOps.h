@@ -341,6 +341,11 @@ inline RippleMode rippleModeFromString(const QString &str)
 // If deltaUs is negative (gap closure), bookmarks within the closed gap collapse to fromUs.
 void rippleBookmarks(Project &project, TimeUs fromUs, TimeUs deltaUs);
 
+// Shifts track envelope keyframes (volume, pan, composite, mute) on `tracks` starting at or after
+// `fromUs` by `deltaUs`. For negative deltas (gap closure), points inside [fromUs, fromUs - deltaUs)
+// are dropped so downstream points land aligned with the rippled clips.
+void rippleTrackEnvelopes(Project &project, const QSet<int> &tracks, TimeUs fromUs, TimeUs deltaUs);
+
 QSet<int> rippleTrackGroup(const Project &project, int trackIndex);
 
 // Moves every clip on `tracks` that starts at or after `fromUs` (and is not in `exclude`) by

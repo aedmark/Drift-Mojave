@@ -1500,6 +1500,45 @@ void rippleBookmarks(Project &project, TimeUs fromUs, TimeUs deltaUs)
     }
 }
 
+void rippleTrackEnvelopes(Project &project, const QSet<int> &tracks, TimeUs fromUs, TimeUs deltaUs)
+{
+    if (deltaUs == 0)
+        return;
+
+    const auto shiftEnvelope = [fromUs, deltaUs](KeyframeTrack<double> &env) {
+        if (env.isEmpty())
+            return;
+        QList<QPair<TimeUs, Keyframe<double>>> kept;
+        kept.reserve(env.keyframes().size());
+        const TimeUs gapEnd = deltaUs < 0 ? fromUs - deltaUs : fromUs;
+        for (auto it = env.keyframes().constBegin(); it != env.keyframes().constEnd(); ++it) {
+            const TimeUs t = it.key();
+            if (deltaUs > 0) {
+                kept.append({t >= fromUs ? t + deltaUs : t, it.value()});
+            } else {
+                if (t < fromUs)
+                    kept.append({t, it.value()});
+                else if (t >= gapEnd)
+                    kept.append({qMax<TimeUs>(0, t + deltaUs), it.value()});
+            }
+        }
+        env.clearKeyframes();
+        for (const auto &entry : kept)
+            env.setKeyframe(entry.first, entry.second);
+    };
+
+    QList<Track> &all = project.tracks();
+    for (const int t : tracks) {
+        if (t < 0 || t >= all.size())
+            continue;
+        Track &track = all[t];
+        shiftEnvelope(track.volumeEnvelope);
+        shiftEnvelope(track.panEnvelope);
+        shiftEnvelope(track.compositeEnvelope);
+        shiftEnvelope(track.muteEnvelope);
+    }
+}
+
 QSet<int> rippleTrackGroup(const Project &project, int trackIndex)
 {
     const QList<Track> &tracks = project.tracks();
@@ -1583,6 +1622,7 @@ QStringList rippleTracks(Project &project, const QSet<int> &tracks, TimeUs fromU
             }
         }
     }
+    rippleTrackEnvelopes(project, tracks, fromUs, deltaUs);
     return moved;
 }
 

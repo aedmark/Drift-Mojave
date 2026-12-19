@@ -343,6 +343,7 @@ private slots:
     void sliceClipToTimelineRangeKeepsSourceInSync();
     void rippleGroupsFollowLinksAcrossTracks();
     void closeRippleRangesShiftsEachGroupOnce();
+    void rippleTracksShiftsTrackEnvelopes();
     void closeGapOnEmptyTracksMovesEveryFreeTrack();
     void clipLabelsRoundTripAndNumberCopies();
     void diffProjectsReportsClipChanges();
@@ -11215,6 +11216,41 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
     QVERIFY(!drift::closeRippleRanges(clamping, {{0, drift::secondsToUs(4), drift::secondsToUs(6)}}, &blocker));
     QCOMPARE(blocker, QStringLiteral("crosses-zero"));
     QCOMPARE(rippleStart(clamping, "later"), 6.0);
+}
+
+void CoreTest::rippleTracksShiftsTrackEnvelopes()
+{
+    drift::Project project;
+    drift::Track audio{.id = QStringLiteral("a0"), .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
+    audio.clips = {rippleClip("first", 0, 2), rippleClip("second", 4, 2)};
+    audio.volumeEnvelope.setKeyframe(drift::secondsToUs(1.0), 0.8);
+    audio.volumeEnvelope.setKeyframe(drift::secondsToUs(3.0), 0.4);
+    audio.volumeEnvelope.setKeyframe(drift::secondsToUs(5.0), 1.0);
+    audio.panEnvelope.setKeyframe(drift::secondsToUs(1.5), -0.5);
+    audio.panEnvelope.setKeyframe(drift::secondsToUs(4.5), 0.5);
+
+    drift::Track untouched{.id = QStringLiteral("a1"), .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
+    untouched.volumeEnvelope.setKeyframe(drift::secondsToUs(5.0), 0.25);
+
+    project.tracks() = {audio, untouched};
+
+    // Positive ripple at 2s by +2s shifts keys >= 2s forward; keys < 2s and other tracks stay put.
+    drift::rippleTracks(project, {0}, drift::secondsToUs(2.0), drift::secondsToUs(2.0));
+    QCOMPARE(project.tracks()[0].volumeEnvelope.keyframes().keys(),
+             (QList<drift::TimeUs>{drift::secondsToUs(1.0), drift::secondsToUs(5.0), drift::secondsToUs(7.0)}));
+    QCOMPARE(project.tracks()[0].panEnvelope.keyframes().keys(),
+             (QList<drift::TimeUs>{drift::secondsToUs(1.5), drift::secondsToUs(6.5)}));
+    QCOMPARE(project.tracks()[1].volumeEnvelope.keyframes().keys(),
+             (QList<drift::TimeUs>{drift::secondsToUs(5.0)}));
+
+    // Negative ripple closing [2s, 6s) drops keys inside [2s, 6s) and shifts keys >= 6s left by 4s.
+    drift::rippleTracks(project, {0}, drift::secondsToUs(2.0), -drift::secondsToUs(4.0));
+    QCOMPARE(project.tracks()[0].volumeEnvelope.keyframes().keys(),
+             (QList<drift::TimeUs>{drift::secondsToUs(1.0), drift::secondsToUs(3.0)}));
+    QCOMPARE(project.tracks()[0].panEnvelope.keyframes().keys(),
+             (QList<drift::TimeUs>{drift::secondsToUs(1.5), drift::secondsToUs(2.5)}));
+    QCOMPARE(project.tracks()[1].volumeEnvelope.keyframes().keys(),
+             (QList<drift::TimeUs>{drift::secondsToUs(5.0)}));
 }
 
 // The new piece of a split gets the next free " (N)" for its base name on the track, so the

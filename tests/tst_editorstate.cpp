@@ -3917,15 +3917,15 @@ void EditorStateTest::playbackRateStepsThroughTheOfferedRates()
 
     QCOMPARE(playback->playbackRate(), 1.0);
 
-    for (double expected : {1.5, 2.0, 4.0}) {
+    for (double expected : {1.5, 2.0, 4.0, 8.0}) {
         playback->stepPlaybackRate(1);
         QCOMPARE(playback->playbackRate(), expected);
     }
-    // Clamps at the top: a held-down key must not wrap 4x round to the slowest rate.
+    // Clamps at the top: a held-down key must not wrap 8x round to the slowest rate.
     playback->stepPlaybackRate(1);
-    QCOMPARE(playback->playbackRate(), 4.0);
+    QCOMPARE(playback->playbackRate(), 8.0);
 
-    for (double expected : {2.0, 1.5, 1.0, 0.5, 0.25}) {
+    for (double expected : {4.0, 2.0, 1.5, 1.0, 0.5, 0.25}) {
         playback->stepPlaybackRate(-1);
         QCOMPARE(playback->playbackRate(), expected);
     }
@@ -12723,9 +12723,31 @@ void EditorStateTest::quickActionsRunThroughTriggerAction()
     QCOMPARE(state.shortcutFor(QStringLiteral("openKeymap")), QStringLiteral("F1"));
 
     state.triggerAction(QStringLiteral("speedUp"));
-    QVERIFY(!qFuzzyCompare(state.playback()->playbackRate(), 1.0));
+    QCOMPARE(state.playback()->shuttleRate(), 1);
+    QCOMPARE(state.playback()->playbackRate(), 1.0);
+    state.triggerAction(QStringLiteral("speedUp"));
+    QCOMPARE(state.playback()->shuttleRate(), 2);
+    QCOMPARE(state.playback()->playbackRate(), 2.0);
+    state.triggerAction(QStringLiteral("speedUp"));
+    QCOMPARE(state.playback()->shuttleRate(), 4);
+    state.triggerAction(QStringLiteral("speedUp"));
+    QCOMPARE(state.playback()->shuttleRate(), 8);
+    // Opposite key stops first; next press from stopped enters reverse shuttle.
+    state.triggerAction(QStringLiteral("speedDown"));
+    QCOMPARE(state.playback()->shuttleRate(), 0);
+    QVERIFY(!state.playing());
+    QCOMPARE(state.playback()->playbackRate(), 1.0);
+    state.triggerAction(QStringLiteral("speedDown"));
+    QCOMPARE(state.playback()->shuttleRate(), -1);
+    state.triggerAction(QStringLiteral("speedDown"));
+    QCOMPARE(state.playback()->shuttleRate(), -2);
+    state.triggerAction(QStringLiteral("speedDown"));
+    QCOMPARE(state.playback()->shuttleRate(), -4);
+    state.triggerAction(QStringLiteral("speedDown"));
+    QCOMPARE(state.playback()->shuttleRate(), -8);
     state.triggerAction(QStringLiteral("stop"));
     QVERIFY(!state.playing());
+    QCOMPARE(state.playback()->shuttleRate(), 0);
     QCOMPARE(state.playback()->playbackRate(), 1.0);
 
     state.triggerAction(QStringLiteral("selectNextClip"));

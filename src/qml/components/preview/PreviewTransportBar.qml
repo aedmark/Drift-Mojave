@@ -44,6 +44,37 @@ Item {
             formatTimecode: bar.formatTimecode
         }
 
+        Rectangle {
+            visible: EditorState.playback.shuttleRate !== 0
+            Layout.alignment: Qt.AlignVCenter
+            height: 20
+            width: shuttleLabel.implicitWidth + Theme.spacingMd
+            radius: Theme.radiusXs
+            color: Theme.accent
+
+            Text {
+                id: shuttleLabel
+                anchors.centerIn: parent
+                text: (EditorState.playback.shuttleRate < 0 ? "◀ " : "▶ ")
+                      + Math.abs(EditorState.playback.shuttleRate) + "x"
+                color: Theme.accentForeground
+                font.family: Theme.monoFontFamily
+                font.pixelSize: Theme.fontSizeXs
+                font.weight: Font.Medium
+            }
+
+            HoverHandler { id: shuttleHover }
+
+            ThemedToolTip {
+                visible: shuttleHover.hovered
+                text: qsTr("Shuttle active — press K or click to stop")
+            }
+
+            TapHandler {
+                onTapped: EditorState.playback.shuttleStop()
+            }
+        }
+
         // Spacers on both sides keep Play optically centred while still letting the whole row
         // shrink instead of overlap.
         Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
