@@ -234,3 +234,55 @@ Status: **Shipped in `v2.1.0`**
    - Preview Fit button and canvas recentering (`#641`), anchored crop drag without readout overlap (`#647`), exact typed speed entry (`#637`), text sketch boil reseeding (`#620`), Qt 6.12 `append` fixes (`#654`), `Drift` QML module C++ type registration, and synced translations (`#636`).
 3. **Headless MCP & System Addons**:
    - Workspace-confined `list_files` and `import_url` headless MCP ops, `--mcp-host` binding and HTTP request size caps, `--install-addons` CLI, and read-only system addon root merging.
+
+---
+
+## Tier 14 — C++23 / Glaze Engine Sync & VEGAS Media Generators (`v2.3.0`)
+
+Status: **Shipped in `v2.3.0`**
+
+1. **Upstream C++23, Typed QML & Glaze Engine Sync (`55db8df4`)**:
+   - Synced upstream phases covering C++23, `std::expected`, FFmpeg RAII wrappers, typed QML and theme tokens, and Glaze JSON serialization, plus updated Mojave MCP golden fixtures.
+2. **Pre-Glaze Save Compatibility**:
+   - Preserved load-time compatibility for pre-Glaze Mojave v35 `.drift` project saves.
+3. **VEGAS Built-In Media Generators**:
+   - Mapped built-in Sony / MAGIX VEGAS media generators directly to Drift Mojave native generators on `.veg` import.
+
+---
+
+## Tier 15 — Deep `.veg` Fidelity Pass & Frame-Accurate Timeline Ergonomics (`v2.4.0`)
+
+Status: **Shipped in `v2.4.0`**
+
+1. **Deep `.veg` Fidelity**:
+   - Parsed track blend modes, opacity, and frame-rounded cuts; Credit Roll text with full-height roll-up scroll; event levels, subclip offsets, and real envelopes; event fade curve shapes; audio normalize gain and ExpressFX parameters; and starburst glow with improved `Stabilize` / `colormatch` import reporting.
+2. **Frame-Accurate Timeline Ergonomics**:
+   - Added individual frame ruler ticks when zoomed in, mouse-wheel zoom, and arrow-key frame jog.
+3. **Fixes & Regression Coverage**:
+   - Ported upstream effects, GPU, core, schema, and QML fixes, aligned extended track/crossfade checks with a 120-file `.veg` smoke test, and fixed `smoke_load.py` profile directory handling.
+
+---
+
+## Tier 16 — UX Density Pass, Batch Missing-Media Relinker & Track Header Badges (`v2.5.0`)
+
+Status: **Shipped in `v2.5.0`**
+
+1. **UX Density & Layout Polish**:
+   - Tightened transform, effects, audio FX, blending, stabilize, animation, text, settings, panel, tool, Import/Export, and Export dialog layouts with improved padding and concise mouse-over hints.
+2. **Batch Missing-Media Relinker**:
+   - Added async NAS-safe recursive scanning (`RelinkMediaDialog`) with Windows backslash/case-insensitive matching, optional transcoded-extension stem matching, and automatic prompt on project open.
+3. **Desktop Track Header Badges**:
+   - Surfaced active track blend-mode and `FX N` badges directly in desktop track headers.
+
+---
+
+## Tier 17 — Main-Timeline J/K/L Shuttle, Auto-Ripple Envelopes & Round-Trip Export Parity (`v2.6.0`)
+
+Status: **Shipped in `v2.6.0`**
+
+1. **Main-Timeline J/K/L Shuttle & Auto-Ripple Track Envelopes**:
+   - Added variable shuttle playback (`±1x` to `±8x` with reverse frame stepping and a clickable preview transport speed pill), Auto-Ripple track envelope shifting, and `Shift+B` Dynamic RAM Preview in the default keymap.
+2. **FCPXML & OTIO Round-Trip Export Parity**:
+   - Exported audio gain/volume, video opacity and static transforms, constant speed and reverse (`timeMap` / `LinearTimeWarp`), and text/title clips, with updated export analysis and round-trip tests.
+3. **Audio Mixer Polish**:
+   - Restored the Master LUFS hover tooltip and fixed an invalid theme color token in `AudioMixerStrip`.
