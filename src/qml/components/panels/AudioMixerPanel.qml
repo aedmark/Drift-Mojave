@@ -220,11 +220,13 @@ PanelFrame {
                     font.pixelSize: Theme.fontSizeXs
                     color: (root.liveLoudness.clipping || root.liveLoudness.maxHoldTruePeakDbfs > -1.0)
                            ? Theme.c.audioMixerStrip.destructive
-                           : Theme.c.audioMixerStrip.foregroundMuted
+                           : Theme.mutedForeground
                     elide: Text.ElideRight
 
                     MouseArea {
+                        id: lufsMouse
                         anchors.fill: parent
+                        hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             EditorState.resetMasterLoudness()
@@ -233,6 +235,7 @@ PanelFrame {
                     }
 
                     ThemedToolTip {
+                        visible: lufsMouse.containsMouse
                         text: qsTr("Real-time ITU-R BS.1770 / EBU R128 loudness (Momentary / Short-Term / Integrated LUFS & True Peak hold). Click to reset.")
                     }
                 }
