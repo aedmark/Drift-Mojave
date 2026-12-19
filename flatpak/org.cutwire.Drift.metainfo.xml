@@ -89,6 +89,17 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="2.6.0" date="2026-12-19">
+      <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.6.0</url>
+      <description>
+        <p>Drift Mojave 2.6.0 completes the VEGAS-grade editing ergonomics and round-trip interchange export parity roadmap:</p>
+        <ul>
+          <li>Main-timeline J/K/L variable shuttle (±1x to ±8x with timer-driven reverse frame stepping and clickable preview transport speed pill), Auto-Ripple track envelope shifting, and Shift+B Dynamic RAM Preview in the default keymap</li>
+          <li>FCPXML and OpenTimelineIO round-trip export parity: audio gain/volume, video opacity and static transforms, constant speed and reverse (timeMap / LinearTimeWarp), text/title clips, and accurate export analysis</li>
+          <li>Audio Mixer Master LUFS hover tooltip and theme color fix</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.5.0" date="2026-12-18">
       <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.5.0</url>
       <description>
