@@ -89,6 +89,17 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="2.5.0" date="2026-12-18">
+      <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.5.0</url>
+      <description>
+        <p>Drift Mojave 2.5.0 delivers an NLE UI/UX density pass, an async NAS-safe batch media relinker, and timeline track header badges:</p>
+        <ul>
+          <li>NLE UX density pass across Transform, Effects, Audio FX, Blending, Stabilize, Animation, Text, Masks, Settings, Side Panels, Export, Project Properties/Setup, and Import/Export windows — moving verbose prose into hover tooltips and fixing zero-padding &amp; hardcoded theme colors</li>
+          <li>Async NAS-safe Batch Missing-Media Relinker (RelinkMediaDialog) with Windows backslash &amp; case-insensitive matching, optional transcoded-extension stem matching, candidate disambiguation, sibling auto-locate, and auto-prompt on project open</li>
+          <li>Timeline desktop track header badges for active blend modes and track audio FX, plus updated VEGAS Pro import limitation summaries</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.4.0" date="2026-12-18">
       <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.4.0</url>
       <description>
