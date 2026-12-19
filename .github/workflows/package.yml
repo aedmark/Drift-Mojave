@@ -637,8 +637,8 @@ jobs:
           while IFS= read -r -d '' f; do
             file -b "$f" | grep -q '^ELF' || continue
             syms="$(objdump -T "$f" 2>/dev/null || true)"
-            gxx="$(grep -o 'GLIBCXX_[0-9.]*' <<<"$syms" | sed 's/GLIBCXX_//' | sort -Vu | tail -1)"
-            gl="$(grep -o 'GLIBC_[0-9.]*' <<<"$syms" | sed 's/GLIBC_//' | sort -Vu | tail -1)"
+            gxx="$({ grep -o 'GLIBCXX_[0-9.]*' <<<"$syms" || true; } | sed 's/GLIBCXX_//' | sort -Vu | tail -1)"
+            gl="$({ grep -o 'GLIBC_[0-9.]*' <<<"$syms" || true; } | sed 's/GLIBC_//' | sort -Vu | tail -1)"
             if [ -n "$gxx" ] && [ "$(printf '%s\n%s\n' "$gxx" "$max_glibcxx" | sort -V | tail -1)" != "$max_glibcxx" ]; then
               echo "::error::$f needs GLIBCXX_$gxx (> $max_glibcxx)"; fail=1
             fi
@@ -1170,15 +1170,6 @@ jobs:
             vcpkg_triplet: arm64-osx-drift
             ort_pkg: onnxruntime.cpu.osx-arm64-1.0.0.driftpkg
             homebrew_qt: true
-          # Homebrew no longer bottles anything for Intel macOS, so its Qt would be built from
-          # source (past the 6 h job limit). Intel takes the official Qt and the pinned FFmpeg
-          # instead, the way the Windows job does.
-          - arch: x86_64
-            runner: macos-15-intel
-            skia_target: mac-x64
-            vcpkg_triplet: x64-osx-drift
-            ort_pkg: onnxruntime.cpu.osx-x64-1.0.0.driftpkg
-            homebrew_qt: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
