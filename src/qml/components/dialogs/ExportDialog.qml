@@ -335,8 +335,8 @@ ThemedDialog {
 
         advancedOpen = false
         smartRender = (src.smartRender !== undefined) ? (src.smartRender === true) : true
-        normalizeLoudness = (src.normalizeLoudness === true)
-        targetLufs = (src.targetLufs !== undefined && src.targetLufs !== null) ? Number(src.targetLufs) : -14.0
+        normalizeLoudness = false
+        targetLufs = -14.0
         exportWorkAreaOnly = EditorState.workAreaActive
                 && (forceWorkArea === true || remembered.exportWorkAreaOnly === true)
         embedChapters = remembered.embedChapters
@@ -788,7 +788,7 @@ ThemedDialog {
                                 sampleLabel,
                                 1,
                                 previewExt))
-                        color: Theme.c.foregroundMuted !== undefined ? Theme.c.foregroundMuted : "#A0A0AA"
+                        color: Theme.mutedForeground
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeXs
                         elide: Text.ElideRight
@@ -823,10 +823,10 @@ ThemedDialog {
                     width: parent.width
                     visible: root.smartRender
                     radius: Theme.radiusSm
-                    color: Theme.bgElevated
+                    color: Theme.c.interchange.panelBackground
                     border.color: (root.smartRenderPlan && root.smartRenderPlan.eligible)
-                                      ? Qt.rgba(34 / 255, 197 / 255, 94 / 255, 0.35)
-                                      : Theme.borderSubtle
+                                      ? Qt.rgba(Theme.constructive.r, Theme.constructive.g, Theme.constructive.b, 0.35)
+                                      : Theme.border
                     border.width: 1
                     implicitHeight: smartRenderCol.implicitHeight + Theme.spacingSm * 2
 
@@ -847,14 +847,14 @@ ThemedDialog {
                             width: parent.width
                             height: 6
                             radius: 3
-                            color: Qt.rgba(245 / 255, 158 / 255, 11 / 255, 0.65)
+                            color: Qt.rgba(Theme.warning.r, Theme.warning.g, Theme.warning.b, 0.65)
                             visible: smartRenderCol.eligible
 
                             Rectangle {
                                 height: parent.height
                                 width: Math.round(parent.width * smartRenderCol.copiedPct / 100.0)
                                 radius: 3
-                                color: "#22C55E"
+                                color: Theme.constructive
                             }
                         }
 
@@ -862,7 +862,7 @@ ThemedDialog {
                             width: parent.width
                             wrapMode: Text.WordWrap
                             font.pixelSize: Theme.fontSizeSm
-                            color: smartRenderCol.eligible ? Theme.textPrimary : Theme.textMuted
+                            color: smartRenderCol.eligible ? Theme.foreground : Theme.mutedForeground
                             text: smartRenderCol.eligible
                                 ? (smartRenderCol.isLongGop
                                    ? qsTr("%1% stream-copied (%2 GOP(s)) · %3% re-encoded (%4 boundary GOP(s))")
@@ -881,7 +881,7 @@ ThemedDialog {
                             width: parent.width
                             wrapMode: Text.WordWrap
                             font.pixelSize: Theme.fontSizeXs
-                            color: Theme.textSecondary
+                            color: Theme.mutedForeground
                             visible: !!(root.smartRenderPlan && root.smartRenderPlan.usesSoftwareBoundaryEncoder)
                             text: (root.smartRenderPlan && root.smartRenderPlan.warnings
                                    && root.smartRenderPlan.warnings.length > 0)
@@ -1088,8 +1088,8 @@ ThemedDialog {
                         width: parent.width
                         height: 28
                         radius: Theme.radiusSm
-                        color: Theme.bgElevated
-                        border.color: Theme.borderSubtle
+                        color: Theme.c.interchange.panelBackground
+                        border.color: Theme.border
                         border.width: 1
 
                         Row {
@@ -1112,7 +1112,7 @@ ThemedDialog {
                                 id: statusTxt
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.status
-                                color: Theme.c.foregroundMuted !== undefined ? Theme.c.foregroundMuted : "#A0A0AA"
+                                color: Theme.mutedForeground
                                 font.family: Theme.monoFontFamily
                                 font.pixelSize: Theme.fontSizeXs
                             }

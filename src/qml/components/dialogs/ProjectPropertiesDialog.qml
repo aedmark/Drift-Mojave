@@ -27,38 +27,53 @@ ThemedDialog {
                                                descriptionField.text)
 
     contentItem: Column {
-        spacing: Theme.spacingLg
+        spacing: Theme.spacingMd
         width: parent ? parent.width : 400
 
-        ThemedLabel {
-            text: qsTr("Title")
-        }
-
-        ThemedTextField {
-            id: titleField
+        Column {
             width: parent.width
-            placeholderText: qsTr("Untitled Project")
+            spacing: Theme.spacingXs
+
+            ThemedLabel {
+                text: qsTr("Title")
+            }
+
+            ThemedTextField {
+                id: titleField
+                width: parent.width
+                placeholderText: qsTr("Untitled Project")
+            }
         }
 
-        ThemedLabel {
-            text: qsTr("Author")
-        }
-
-        ThemedTextField {
-            id: authorField
+        Column {
             width: parent.width
-            placeholderText: qsTr("Your name")
+            spacing: Theme.spacingXs
+
+            ThemedLabel {
+                text: qsTr("Author")
+            }
+
+            ThemedTextField {
+                id: authorField
+                width: parent.width
+                placeholderText: qsTr("Your name")
+            }
         }
 
-        ThemedLabel {
-            text: qsTr("Description / Notes")
-        }
-
-        ThemedTextArea {
-            id: descriptionField
+        Column {
             width: parent.width
-            height: 96
-            placeholderText: qsTr("What this project is or project notes")
+            spacing: Theme.spacingXs
+
+            ThemedLabel {
+                text: qsTr("Description / Notes")
+            }
+
+            ThemedTextArea {
+                id: descriptionField
+                width: parent.width
+                height: 96
+                placeholderText: qsTr("What this project is or project notes")
+            }
         }
 
         Row {

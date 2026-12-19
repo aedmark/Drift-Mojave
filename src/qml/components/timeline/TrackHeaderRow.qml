@@ -59,17 +59,23 @@ Item {
     }
     // On desktop the lanes sit below the parent's own content, or collapse into ribbons along
     // the top. The compact (phone) header keeps them as full strips at the top.
-    readonly property int laneCount: {
+    readonly property var trackClipsModel: {
         const dep = column.tracks.length
-        return EditorState.clipsModel(index).adjustmentLanes.length
+        return EditorState.clipsModel(index)
     }
+    readonly property var trackAdjustmentLanes: trackClipsModel ? trackClipsModel.adjustmentLanes : []
+    readonly property int laneCount: trackAdjustmentLanes.length
     readonly property real rowContentHeight: column.trackHeight(index)
     readonly property bool lanesCollapsed: !column.compact && column.tracks[index].lanesCollapsed === true
     readonly property real lanesPx: laneCount * (lanesCollapsed ? Theme.adjustmentRibbonHeight
                                                                 : Theme.adjustmentLaneHeight)
     readonly property real contentTop: column.compact ? lanesPx : 0
     readonly property real contentHeight: rowContentHeight - lanesPx
-    readonly property bool twoLine: !column.compact && contentHeight >= 44 && (wantMic || wantLanes)
+    readonly property string trackBlendMode: (column.tracks[index].compositeBlendMode || "normal")
+    readonly property bool hasNonNormalBlend: trackBlendMode.length > 0 && trackBlendMode !== "normal"
+    readonly property int trackAudioFxCount: (column.tracks[index].audioEffects || []).length
+    readonly property bool hasTrackBadges: hasNonNormalBlend || trackAudioFxCount > 0
+    readonly property bool twoLine: !column.compact && contentHeight >= 44 && (wantMic || wantLanes || hasTrackBadges)
     readonly property real line1Height: twoLine ? 24 : contentHeight
     readonly property real line2Height: twoLine ? 22 : 0
     readonly property real blockTop: contentTop + Math.min(3, Math.max(0, contentHeight - line1Height - line2Height))
@@ -308,7 +314,7 @@ Item {
         anchors.rightMargin: 4
         y: 0
         Repeater {
-            model: column.compact ? EditorState.clipsModel(index).adjustmentLanes : 0
+            model: column.compact ? trackLabelRow.trackAdjustmentLanes : 0
             delegate: TrackHeaderLaneEye {
                 column: trackLabelRow.column
             }
@@ -325,7 +331,7 @@ Item {
     }
 
     Repeater {
-        model: column.compact || lanesCollapsed ? 0 : EditorState.clipsModel(index).adjustmentLanes
+        model: column.compact || lanesCollapsed ? 0 : trackLabelRow.trackAdjustmentLanes
         delegate: TrackHeaderLaneRow {
             row: trackLabelRow
             y: trackLabelRow.contentHeight + index * Theme.adjustmentLaneHeight
@@ -455,7 +461,7 @@ Item {
         height: 18
         width: folderBadgeLabel.implicitWidth + 12
         radius: 4
-        color: folderBadgeMouse.containsMouse ? Theme.popoverHover : Theme.panelSecondaryBg
+        color: folderBadgeMouse.containsMouse ? Theme.popoverHover : Theme.c.trackHeaderRow.background
         border.width: 1
         border.color: Theme.border
 

@@ -11,17 +11,10 @@ Column {
     readonly property var warnings: (plan && plan.warnings) ? plan.warnings : []
 
     width: parent.width
-    spacing: Theme.spacingLg
+    spacing: Theme.spacingMd
     visible: dialog.isLosslessExport
     height: visible ? implicitHeight : 0
     clip: true
-
-    ThemedLabel {
-        width: parent.width
-        size: "sm"
-        wrapMode: Text.WordWrap
-        text: qsTr("Copies original video packets at keyframe boundaries without re-encoding — near-instant export with zero generation loss.")
-    }
 
     Column {
         width: parent.width
@@ -29,6 +22,13 @@ Column {
 
         ThemedLabel {
             text: qsTr("Keyframe cut policy")
+
+            HoverHandler { id: cutPolicyHover }
+
+            ThemedToolTip {
+                visible: cutPolicyHover.hovered
+                text: qsTr("Copies original video packets at keyframe boundaries without re-encoding — near-instant export with zero generation loss.")
+            }
         }
 
         Flow {
@@ -60,20 +60,18 @@ Column {
 
     Rectangle {
         width: parent.width
-        implicitHeight: statusCol.implicitHeight + Theme.spacingLg * 2
+        implicitHeight: statusCol.implicitHeight + Theme.spacingMd * 2
         radius: Theme.radiusMd
-        color: Theme.c.surfaceRaised !== undefined ? Theme.c.surfaceRaised : "#1F2128"
+        color: Theme.c.interchange.panelBackground
         border.width: 1
-        border.color: section.eligible
-            ? (Theme.c.panelBorder !== undefined ? Theme.c.panelBorder : "#343742")
-            : (Theme.c.destructive !== undefined ? Theme.c.destructive : "#E84A5F")
+        border.color: section.eligible ? Theme.c.interchange.panelBorder : Theme.destructive
 
         Column {
             id: statusCol
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: Theme.spacingLg
+            anchors.margins: Theme.spacingMd
             spacing: Theme.spacingSm
 
             ThemedLabel {

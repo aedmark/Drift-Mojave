@@ -14,17 +14,10 @@ Column {
     readonly property bool phone: Theme.touchInput && Theme.compact
 
     width: parent.width
-    spacing: Theme.spacingXl
+    spacing: Theme.spacingMd
     visible: dialog.exportMode === "video"
     height: visible ? implicitHeight : 0
     clip: true
-
-    ThemedLabel {
-        width: parent.width
-        size: "sm"
-        visible: !section.phone
-        text: qsTr("Saves what you see in the preview. Pick a size — the picture shape stays the same.")
-    }
 
     Column {
         width: parent.width
@@ -37,10 +30,9 @@ Column {
         ThemedLabel {
             width: parent.width
             size: "sm"
-            wrapMode: Text.WordWrap
             text: {
                 void EditorState.tracksRevision
-                return (section.phone ? qsTr("%1×%2") : qsTr("%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube."))
+                return qsTr("%1×%2")
                     .arg(EditorState.projectFile.projectWidth()).arg(EditorState.projectFile.projectHeight())
             }
         }
@@ -217,6 +209,7 @@ Column {
                 textRole: "label"
                 valueRole: "id"
                 model: dialog.videoCodecs
+                tooltip: dialog.videoHasAlpha ? qsTr("Keeps a transparent canvas. Set the project background to Transparent so holes stay empty.") : ""
                 onActivated: function (index) {
                     var item = dialog.videoCodecs[index]
                     if (!item || !item.available) {
@@ -228,13 +221,6 @@ Column {
                     dialog.refreshCodecMeta()
                     dialog.syncComboIndices()
                 }
-            }
-
-            ThemedLabel {
-                width: parent.width
-                visible: dialog.videoHasAlpha
-                wrapMode: Text.WordWrap
-                text: qsTr("Keeps a transparent canvas. Set the project background to Transparent so holes stay empty.")
             }
         }
 

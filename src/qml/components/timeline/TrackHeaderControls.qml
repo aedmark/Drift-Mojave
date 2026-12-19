@@ -121,6 +121,69 @@ Item {
     }
 
     Row {
+        id: badgeRow
+        visible: ctl.row.twoLine && ctl.row.hasTrackBadges
+        x: ctl.nameLeft
+        y: ctl.row.blockTop + ctl.row.line1Height
+        height: ctl.row.line2Height
+        spacing: Theme.spacingXs
+
+        Rectangle {
+            visible: ctl.row.hasNonNormalBlend
+            anchors.verticalCenter: parent.verticalCenter
+            height: 16
+            width: blendText.implicitWidth + Theme.spacingSm
+            radius: Theme.radiusXs
+            color: Theme.c.interchange.chipBackground
+            border.width: 1
+            border.color: Theme.border
+
+            Text {
+                id: blendText
+                anchors.centerIn: parent
+                text: ctl.row.trackBlendMode.charAt(0).toUpperCase() + ctl.row.trackBlendMode.slice(1)
+                color: Theme.c.interchange.chipForeground
+                font.family: Theme.fontFamily
+                font.pixelSize: 10
+            }
+
+            HoverHandler { id: blendHover }
+
+            ThemedToolTip {
+                visible: blendHover.hovered
+                text: qsTr("Track blend mode: %1").arg(blendText.text)
+            }
+        }
+
+        Rectangle {
+            visible: ctl.row.trackAudioFxCount > 0
+            anchors.verticalCenter: parent.verticalCenter
+            height: 16
+            width: fxText.implicitWidth + Theme.spacingSm
+            radius: Theme.radiusXs
+            color: Theme.c.interchange.chipBackground
+            border.width: 1
+            border.color: Theme.border
+
+            Text {
+                id: fxText
+                anchors.centerIn: parent
+                text: qsTr("FX %1").arg(ctl.row.trackAudioFxCount)
+                color: Theme.c.interchange.chipForeground
+                font.family: Theme.fontFamily
+                font.pixelSize: 10
+            }
+
+            HoverHandler { id: fxHover }
+
+            ThemedToolTip {
+                visible: fxHover.hovered
+                text: qsTr("%n track audio effect(s) active", "", ctl.row.trackAudioFxCount)
+            }
+        }
+    }
+
+    Row {
         id: line2
         visible: ctl.row.twoLine
         anchors.right: parent.right

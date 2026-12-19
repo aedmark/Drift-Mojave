@@ -9,16 +9,10 @@ Column {
     property alias gifFrameRateCombo: gifFrameRateCombo
 
     width: parent.width
-    spacing: Theme.spacingXl
+    spacing: Theme.spacingMd
     visible: dialog.isGifExport
     height: visible ? implicitHeight : 0
     clip: true
-
-    ThemedLabel {
-        width: parent.width
-        size: "sm"
-        text: qsTr("Animated GIF — no audio. Mark a work area for short loops, or export up to 60 seconds.")
-    }
 
     ThemedLabel {
         text: qsTr("Downscale")
@@ -63,6 +57,7 @@ Column {
                 textRole: "label"
                 valueRole: "id"
                 model: dialog.frameRateModel
+                tooltip: qsTr("15 fps is a good default for small file sizes. GIF export has no audio and is limited to 60 seconds.")
                 onActivated: function (index) {
                     dialog.applyFrameRateChoice(dialog.frameRateModel[index])
                 }
@@ -81,12 +76,6 @@ Column {
                     dialog.fpsDen = 1
                 }
             }
-        }
-
-        ThemedLabel {
-            width: parent.width
-            size: "sm"
-            text: qsTr("15 fps is a good default for small file sizes. GIF export is limited to 60 seconds.")
         }
     }
     }

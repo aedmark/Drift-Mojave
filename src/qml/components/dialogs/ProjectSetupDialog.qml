@@ -59,15 +59,14 @@ ThemedDialog {
     }
 
     contentItem: Column {
-        spacing: 12
+        spacing: Theme.spacingMd
         width: parent ? parent.width : 400
 
         ThemedLabel {
+            visible: sourceName.length > 0
             width: parent.width
             size: "sm"
-            text: sourceName.length > 0
-                  ? qsTr("First clip “%1”. Choose the video size before it is placed.").arg(sourceName)
-                  : qsTr("Choose the video size before adding your first clip.")
+            text: qsTr("Source: %1").arg(sourceName)
         }
 
         ThemedLabel {
@@ -76,7 +75,7 @@ ThemedDialog {
 
         Flow {
             width: parent.width
-            spacing: 6
+            spacing: Theme.spacingSm
 
             Repeater {
                 model: [

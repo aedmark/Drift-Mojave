@@ -13,16 +13,10 @@ Column {
     property alias tagCommentField: tagCommentField
 
     width: parent.width
-    spacing: Theme.spacingXl
+    spacing: Theme.spacingMd
     visible: dialog.isAudioOnly
     height: visible ? implicitHeight : 0
     clip: true
-
-    ThemedLabel {
-        width: parent.width
-        size: "sm"
-        text: qsTr("Exports the timeline audio mix only — no video track.")
-    }
 
     Column {
         width: parent.width
@@ -132,7 +126,7 @@ Column {
 
     Column {
         width: parent.width
-        spacing: Theme.spacingLg
+        spacing: Theme.spacingMd
         visible: dialog.advancedOpen
         height: visible ? implicitHeight : 0
         clip: true
