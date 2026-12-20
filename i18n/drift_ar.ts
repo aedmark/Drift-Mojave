@@ -6183,6 +6183,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Enable track audio effects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bypass track audio effects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track audio effects enabled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track audio effects bypassed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Reorder track audio effect</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6231,6 +6247,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Enable master audio effects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bypass master audio effects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Master audio effects enabled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Master audio effects bypassed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Reorder master audio effect</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6276,6 +6308,22 @@
     </message>
     <message>
         <source>Bus audio effect disabled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enable bus audio effects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bypass bus audio effects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bus audio effects enabled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bus audio effects bypassed</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -23452,15 +23500,7 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>تسجيل تعليق صوتي على %1</translation>
     </message>
     <message>
-        <source>Master FX (%1 active)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Master FX</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Bus FX on %1 (%2 active)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -23468,11 +23508,15 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Track FX on %1 (%2 active)</source>
+        <source>Track FX on %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Track FX on %1</source>
+        <source>%1 (%2 bypassed — right-click to enable)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (%2 — right-click to bypass)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
