@@ -376,6 +376,15 @@ void CoreTest::projectRationalFpsAndSmpteTimecode()
 
 void CoreTest::rippleTracksShiftsTrackEnvelopes()
 {
+    auto rippleClip = [](const char *id, double start, double dur, const char *link = "") {
+        drift::Clip c;
+        c.id = QString::fromLatin1(id);
+        c.timelineStart = drift::secondsToUs(start);
+        c.timelineDuration = drift::secondsToUs(dur);
+        c.srcOut = c.timelineDuration;
+        c.linkId = QString::fromLatin1(link);
+        return c;
+    };
     drift::Project project;
     drift::Track audio{.id = QStringLiteral("a0"), .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     audio.clips = {rippleClip("first", 0, 2), rippleClip("second", 4, 2)};
