@@ -1698,6 +1698,18 @@ EditorWindow {
                 timelinePanel.setZoom(timelinePanel.zoom / 1.5)
             return
         }
+        if (id === "waveformZoomIn") {
+            EditorState.preferences.stepWaveformZoom(1)
+            return
+        }
+        if (id === "waveformZoomOut") {
+            EditorState.preferences.stepWaveformZoom(-1)
+            return
+        }
+        if (id === "waveformZoomReset") {
+            EditorState.preferences.resetWaveformZoom()
+            return
+        }
         if (id === "search") {
             if (editorHeader.visible)
                 editorHeader.focusSearch()

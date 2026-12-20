@@ -373,6 +373,7 @@ private slots:
     void uiScalePersistsAcrossSessions();
     void uiLanguagePersistsAcrossSessions();
     void invertTimelineScrollPersistsAcrossSessions();
+    void waveformZoomStepsClampsAndPersists();
     void decodeModePickerListsOnlyWorkingBackends();
     void decodeModePickerMarksOffGpuBackends();
     void exportFrameRatePersistsAcrossSessions();
@@ -6975,6 +6976,61 @@ void EditorStateTest::invertTimelineScrollPersistsAcrossSessions()
 
     AppController relaunched(&library);
     QVERIFY(relaunched.preferences()->invertTimelineScroll());
+}
+
+void EditorStateTest::waveformZoomStepsClampsAndPersists()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const QString org = QCoreApplication::organizationName();
+    const QString app = QCoreApplication::applicationName();
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("DriftTest"));
+    const auto restore = qScopeGuard([&] {
+        QSettings().remove(QStringLiteral("timeline/waveformZoom"));
+        QCoreApplication::setOrganizationName(org);
+        QCoreApplication::setApplicationName(app);
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    QSettings().remove(QStringLiteral("timeline/waveformZoom"));
+
+    AssetLibrary library;
+    {
+        AppController state(&library);
+        auto *prefs = state.preferences();
+        QCOMPARE(prefs->waveformZoom(), 1.0);
+
+        QSignalSpy spy(prefs, &PreferencesController::waveformZoomChanged);
+        prefs->stepWaveformZoom(1);
+        QCOMPARE(prefs->waveformZoom(), 1.4);
+        prefs->stepWaveformZoom(1);
+        QCOMPARE(prefs->waveformZoom(), 2.0);
+        QCOMPARE(spy.count(), 2);
+
+        // Clamp upper bound at 16.0.
+        prefs->setWaveformZoom(99.0);
+        QCOMPARE(prefs->waveformZoom(), 16.0);
+        prefs->stepWaveformZoom(1);
+        QCOMPARE(prefs->waveformZoom(), 16.0);
+
+        // Reset and step down to 0.25 floor.
+        prefs->resetWaveformZoom();
+        QCOMPARE(prefs->waveformZoom(), 1.0);
+        prefs->stepWaveformZoom(-1);
+        QCOMPARE(prefs->waveformZoom(), 0.7);
+        prefs->stepWaveformZoom(-1);
+        QCOMPARE(prefs->waveformZoom(), 0.5);
+        prefs->stepWaveformZoom(-1);
+        QCOMPARE(prefs->waveformZoom(), 0.35);
+        prefs->stepWaveformZoom(-1);
+        QCOMPARE(prefs->waveformZoom(), 0.25);
+        prefs->stepWaveformZoom(-1);
+        QCOMPARE(prefs->waveformZoom(), 0.25);
+
+        prefs->setWaveformZoom(2.0);
+    }
+
+    AppController relaunched(&library);
+    QCOMPARE(relaunched.preferences()->waveformZoom(), 2.0);
 }
 
 void EditorStateTest::fitSourceFrameToStraightenInvokable()

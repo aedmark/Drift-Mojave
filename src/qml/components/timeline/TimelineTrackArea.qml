@@ -38,6 +38,7 @@ Item {
         trackDimmed: area.dimHidden && (area.trackData.hidden === true
                      || (area.trackData.type === "audio" && area.trackData.muted === true))
         slideToolActive: area.panel && area.panel.timelineTool === "slide"
+        waveformZoom: EditorState.preferences.waveformZoom
         editor: EditorState
         assets: AssetLibrary
         haptics: Haptics

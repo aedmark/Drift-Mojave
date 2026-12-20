@@ -88,6 +88,7 @@ struct SetUiPreferencesArgs
     std::optional<int> proxySize;
     std::optional<ProxyLocation> proxyLocation;
     std::optional<QString> proxyFolder;
+    std::optional<double> waveformZoom;
 };
 
 struct SetPreviewViewArgs

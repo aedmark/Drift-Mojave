@@ -108,6 +108,8 @@ QHash<QString, QStringList> driftChords()
         // Timeline zoom is QML state too, so these take the same route as the tool modes.
         {QStringLiteral("zoomIn"), {QStringLiteral("Ctrl+=")}},
         {QStringLiteral("zoomOut"), {QStringLiteral("Ctrl+-")}},
+        {QStringLiteral("waveformZoomIn"), {QStringLiteral("Shift+Up")}},
+        {QStringLiteral("waveformZoomOut"), {QStringLiteral("Shift+Down")}},
         // The global search field lives in EditorHeader, so this is QML-only as well.
         {QStringLiteral("search"), {QStringLiteral("Ctrl+K")}},
         {QStringLiteral("askCommand"), {QStringLiteral("Ctrl+Shift+K")}},

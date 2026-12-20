@@ -371,6 +371,10 @@ PreferencesController::PreferencesController(QObject *parent)
     m_invertTimelineScroll = (m_timelineWheelMode == QLatin1String("time"));
     m_autoCrossfadeOverlaps = settings.value(QStringLiteral("timeline/autoCrossfadeOverlaps"), true).toBool();
     m_autoSelectUnderPlayhead = settings.value(QStringLiteral("timeline/autoSelectUnderPlayhead"), false).toBool();
+    const double savedWaveformZoom = settings.value(QStringLiteral("timeline/waveformZoom"), 1.0).toDouble();
+    m_waveformZoom = std::isfinite(savedWaveformZoom) ? qBound(0.25, savedWaveformZoom, 16.0) : 1.0;
+    if (std::abs(m_waveformZoom - 1.0) <= 0.02)
+        m_waveformZoom = 1.0;
     m_networkProxyMode = settings.value(QStringLiteral("network/proxyMode"), QStringLiteral("system")).toString();
     m_networkProxyHost = settings.value(QStringLiteral("network/proxyHost")).toString();
     m_networkProxyPort = settings.value(QStringLiteral("network/proxyPort")).toInt();
@@ -1006,6 +1010,47 @@ void PreferencesController::setAutoSelectUnderPlayhead(bool enabled)
     QSettings settings;
     settings.setValue(QStringLiteral("timeline/autoSelectUnderPlayhead"), m_autoSelectUnderPlayhead);
     emit autoSelectUnderPlayheadChanged();
+}
+
+void PreferencesController::setWaveformZoom(double zoom)
+{
+    if (!std::isfinite(zoom))
+        return;
+    double clamped = qBound(0.25, zoom, 16.0);
+    if (std::abs(clamped - 1.0) <= 0.02)
+        clamped = 1.0;
+    if (std::abs(clamped - m_waveformZoom) < 1e-4)
+        return;
+    m_waveformZoom = clamped;
+    QSettings settings;
+    settings.setValue(QStringLiteral("timeline/waveformZoom"), m_waveformZoom);
+    emit waveformZoomChanged();
+}
+
+void PreferencesController::stepWaveformZoom(int deltaSteps)
+{
+    if (deltaSteps == 0)
+        return;
+    static constexpr double kSteps[] = {
+        0.25, 0.35, 0.5, 0.7, 1.0, 1.4, 2.0, 2.8, 4.0, 5.6, 8.0, 11.3, 16.0,
+    };
+    constexpr int kCount = static_cast<int>(std::size(kSteps));
+    int nearest = 4; // 1.0
+    double bestDist = std::abs(m_waveformZoom - kSteps[nearest]);
+    for (int i = 0; i < kCount; ++i) {
+        const double dist = std::abs(m_waveformZoom - kSteps[i]);
+        if (dist < bestDist) {
+            bestDist = dist;
+            nearest = i;
+        }
+    }
+    const int target = qBound(0, nearest + deltaSteps, kCount - 1);
+    setWaveformZoom(kSteps[target]);
+}
+
+void PreferencesController::resetWaveformZoom()
+{
+    setWaveformZoom(1.0);
 }
 
 void PreferencesController::setNetworkProxy(const QString &mode, const QString &host, int port,

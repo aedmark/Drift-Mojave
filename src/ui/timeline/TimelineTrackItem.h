@@ -82,6 +82,7 @@ class TimelineTrackItem : public QQuickItem
     Q_PROPERTY(int clipDisplay READ clipDisplay WRITE setClipDisplay NOTIFY trackChanged FINAL)
     Q_PROPERTY(bool trackDimmed READ trackDimmed WRITE setTrackDimmed NOTIFY trackChanged FINAL)
     Q_PROPERTY(bool showChannelWaveforms READ showChannelWaveforms WRITE setShowChannelWaveforms NOTIFY trackChanged FINAL)
+    Q_PROPERTY(double waveformZoom READ waveformZoom WRITE setWaveformZoom NOTIFY trackChanged FINAL)
     Q_PROPERTY(QObject *editor READ editor WRITE setEditor NOTIFY servicesChanged FINAL)
     Q_PROPERTY(QObject *assets READ assets WRITE setAssets NOTIFY servicesChanged FINAL)
     Q_PROPERTY(QObject *haptics READ haptics WRITE setHaptics NOTIFY servicesChanged FINAL)
@@ -114,6 +115,8 @@ public:
     void setTrackDimmed(bool dimmed);
     bool showChannelWaveforms() const { return m_showChannelWaveforms; }
     void setShowChannelWaveforms(bool show);
+    double waveformZoom() const { return m_waveformZoom; }
+    void setWaveformZoom(double zoom);
     QObject *editor() const;
     void setEditor(QObject *editor);
     QObject *assets() const;
@@ -362,6 +365,7 @@ private:
     QString m_trackType;
     int m_clipDisplay = 1;
     bool m_showChannelWaveforms = false;
+    double m_waveformZoom = 1.0;
     bool m_trackDimmed = false;
 
     timelinelayout::Window m_window;

@@ -391,6 +391,50 @@ Item {
             host: toolbar
         }
 
+        Rectangle {
+            id: waveformZoomPill
+            readonly property real zoom: EditorState.preferences.waveformZoom
+            readonly property string labelText: zoom < 1.0
+                ? qsTr("WF ×%1").arg(zoom.toFixed(2).replace(/0$/, ""))
+                : qsTr("WF ×%1").arg(zoom.toFixed(1))
+
+            visible: Math.abs(zoom - 1.0) > 0.01
+            anchors.verticalCenter: parent.verticalCenter
+            height: 20
+            width: waveformZoomLabel.implicitWidth + 12
+            radius: Theme.radiusSm
+            color: waveformZoomMouse.containsMouse
+                ? Theme.c.timelineToolbar.border
+                : Theme.c.timelineToolbar.background
+            border.width: 1
+            border.color: Theme.c.timelineToolbar.border
+
+            Text {
+                id: waveformZoomLabel
+                anchors.centerIn: parent
+                text: waveformZoomPill.labelText
+                color: Theme.c.timelineToolbarZoomReadout.foregroundMuted
+                font.family: Theme.monoFontFamily
+                font.pixelSize: Theme.fontSizeTick
+            }
+
+            ThemedToolTip {
+                text: qsTr("Waveform vertical zoom (%1×). Does not affect audio gain. Click to reset, or use Shift+Up / Shift+Down.")
+                    .arg(waveformZoomPill.zoom < 1.0
+                         ? waveformZoomPill.zoom.toFixed(2).replace(/0$/, "")
+                         : waveformZoomPill.zoom.toFixed(1))
+                visible: waveformZoomMouse.containsMouse
+            }
+
+            MouseArea {
+                id: waveformZoomMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: EditorState.preferences.resetWaveformZoom()
+            }
+        }
+
         TimelineToolbarSeparator { }
 
         TimelineToolbarToolButton {

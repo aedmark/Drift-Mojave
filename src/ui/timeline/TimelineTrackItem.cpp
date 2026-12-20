@@ -651,6 +651,18 @@ void TimelineTrackItem::setShowChannelWaveforms(bool show)
     scheduleRebuild();
 }
 
+void TimelineTrackItem::setWaveformZoom(double zoom)
+{
+    if (!std::isfinite(zoom))
+        return;
+    const double clamped = qBound(0.25, zoom, 16.0);
+    if (std::abs(m_waveformZoom - clamped) < 1e-4)
+        return;
+    m_waveformZoom = clamped;
+    emit trackChanged();
+    scheduleRebuild();
+}
+
 QObject *TimelineTrackItem::editor() const
 {
     return m_editor.data();
@@ -2033,7 +2045,7 @@ void TimelineTrackItem::buildWaveform(int index, const QRectF &area, double clip
             for (int x = c0; x < c1; ++x)
                 level = std::max(level, columnPeak(values, x));
             const int centre = (c0 + c1 - 1) / 2;
-            double amp = std::min(level * scale * volumeAt(centre), cap);
+            double amp = std::min(level * scale * volumeAt(centre) * m_waveformZoom, cap);
             if (hairline)
                 amp = std::max(0.5, amp);
             else if (amp <= 0.5)

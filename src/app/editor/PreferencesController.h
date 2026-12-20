@@ -143,6 +143,9 @@ class PreferencesController : public QObject
     // Timeline toolbar auto-select: while stopped, moving the playhead selects the clip under it.
     Q_PROPERTY(bool autoSelectUnderPlayhead READ autoSelectUnderPlayhead WRITE setAutoSelectUnderPlayhead
                    NOTIFY autoSelectUnderPlayheadChanged FINAL)
+    // Display-only vertical amplification for timeline audio waveforms, QSettings("timeline/waveformZoom").
+    // Never alters clip gain or exported audio. Clamped to [0.25, 16.0].
+    Q_PROPERTY(double waveformZoom READ waveformZoom WRITE setWaveformZoom NOTIFY waveformZoomChanged FINAL)
     // Network proxy, QSettings("network/proxy*"). Mode is system, none, http or socks5.
     Q_PROPERTY(QString networkProxyMode READ networkProxyMode NOTIFY networkProxyChanged FINAL)
     Q_PROPERTY(QString networkProxyHost READ networkProxyHost NOTIFY networkProxyChanged FINAL)
@@ -324,6 +327,10 @@ public:
     void setAutoCrossfadeOverlaps(bool enabled);
     bool autoSelectUnderPlayhead() const { return m_autoSelectUnderPlayhead; }
     void setAutoSelectUnderPlayhead(bool enabled);
+    double waveformZoom() const { return m_waveformZoom; }
+    void setWaveformZoom(double zoom);
+    Q_INVOKABLE void stepWaveformZoom(int deltaSteps);
+    Q_INVOKABLE void resetWaveformZoom();
     QString networkProxyMode() const { return m_networkProxyMode; }
     QString networkProxyHost() const { return m_networkProxyHost; }
     int networkProxyPort() const { return m_networkProxyPort; }
@@ -470,6 +477,7 @@ signals:
     void timelineWheelModeChanged();
     void autoCrossfadeOverlapsChanged();
     void autoSelectUnderPlayheadChanged();
+    void waveformZoomChanged();
     void networkProxyChanged();
     void autosaveIntervalSecondsChanged();
     void stillDurationSecondsChanged();
@@ -528,6 +536,7 @@ private:
     QString m_timelineWheelMode = QStringLiteral("zoom");
     bool m_autoCrossfadeOverlaps = true;
     bool m_autoSelectUnderPlayhead = false;
+    double m_waveformZoom = 1.0;
     QString m_networkProxyMode = QStringLiteral("system");
     QString m_networkProxyHost;
     int m_networkProxyPort = 0;

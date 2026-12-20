@@ -82,6 +82,7 @@ struct glz::json_schema<drift::mcp::SetUiPreferencesArgs>
     schema proxySize{.description = "Short side of new proxies: 360, 540, 720 or 1080. Global, kept across sessions"};
     schema proxyLocation{.description = "Where new proxies and reversed clips are saved. Global, kept across sessions"};
     schema proxyFolder{.description = "Absolute path of an existing writable folder for proxyLocation folder. Global, kept across sessions"};
+    schema waveformZoom{.description = "Display-only vertical audio waveform zoom (0.25-16.0, default 1.0); never changes gain. Global, kept across sessions"};
 };
 
 template <>
