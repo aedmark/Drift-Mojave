@@ -286,3 +286,16 @@ Status: **Shipped in `v2.6.0`**
    - Exported audio gain/volume, video opacity and static transforms, constant speed and reverse (`timeMap` / `LinearTimeWarp`), and text/title clips, with updated export analysis and round-trip tests.
 3. **Audio Mixer Polish**:
    - Restored the Master LUFS hover tooltip and fixed an invalid theme color token in `AudioMixerStrip`.
+
+---
+
+## Tier 18 — Editing Ergonomics, Live EQ & Project Archiving (`v2.7.0`)
+
+Status: **Planned**
+
+1. **VEGAS Waveform Zoom (`Shift+Up`/`Down`)**:
+   - Vertical audio waveform amplification on timeline tracks without altering clip gain, making quiet dialogue cuts easier to spot.
+2. **Live EQ Curve & Mixer FX Bypass**:
+   - Real-time frequency response curve visualization in the EQ inspector and one-click per-track/bus FX bypass toggles on mixer strips.
+3. **Project Packager ("Collect & Archive")**:
+   - Export a self-contained folder or archive containing full or trimmed media alongside the `.drift` project for clean local-to-NAS handoffs.
