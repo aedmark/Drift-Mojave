@@ -6952,11 +6952,13 @@ void EditorStateTest::invertTimelineScrollPersistsAcrossSessions()
     QCoreApplication::setApplicationName(QStringLiteral("DriftTest"));
     const auto restore = qScopeGuard([&] {
         QSettings().remove(QStringLiteral("timeline/invertScroll"));
+        QSettings().remove(QStringLiteral("timeline/wheelMode"));
         QCoreApplication::setOrganizationName(org);
         QCoreApplication::setApplicationName(app);
         QStandardPaths::setTestModeEnabled(false);
     });
     QSettings().remove(QStringLiteral("timeline/invertScroll"));
+    QSettings().remove(QStringLiteral("timeline/wheelMode"));
 
     AssetLibrary library;
     {
