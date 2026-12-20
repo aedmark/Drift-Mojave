@@ -4815,6 +4815,38 @@
         <translation>Redimensionar texto</translation>
     </message>
     <message>
+        <source>This is not a saved style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply saved text style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text style applied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset to saved text style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update text style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown update scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No text element selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not update the text style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blend mode changed</source>
         <translation>Modo de mesclagem alterado</translation>
     </message>
@@ -4877,6 +4909,22 @@
     <message>
         <source>Reversing video…</source>
         <translation>Invertendo vídeo…</translation>
+    </message>
+    <message>
+        <source>Ignore camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Follow camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip ignores the camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip follows the camera</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Change motion blur</source>
@@ -28244,6 +28292,67 @@ Se a reprodução travar, experimente outro.</translation>
     </message>
 </context>
 <context>
+    <name>SavedTextStyleDialog</name>
+    <message>
+        <source>Update “%1”?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply updated “%1” style?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update text elements using “%1”?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply updates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updating this style will overwrite the shared style “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply the updated style to other text elements in this project that use it?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply the latest saved style to text elements in this project that reference it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip text elements with local style changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 text element will update.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text elements will update.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 text element with local changes will be skipped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text elements with local changes will be skipped.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>SceneDetectController</name>
     <message>
         <source>Already looking for scenes</source>
@@ -35806,6 +35915,22 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>Renomear animação</translation>
     </message>
     <message>
+        <source>Reset to saved style?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancelar</translation>
+    </message>
+    <message>
+        <source>Discard this text element’s local style changes and use the latest saved version of “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Rename</source>
         <translation>Renomear</translation>
     </message>
@@ -36394,12 +36519,36 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>Um estilo de texto completo — fonte, cor e efeito — aplicado com um toque</translation>
     </message>
     <message>
+        <source>Update style…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save this look and choose which text elements using the style will update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as new…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save this text&apos;s style as a new reusable preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Save style…</source>
         <translation>Salvar estilo…</translation>
     </message>
     <message>
         <source>Save this text&apos;s style as a reusable preset</source>
         <translation>Salvar o estilo deste texto como uma predefinição reutilizável</translation>
+    </message>
+    <message>
+        <source>Update to latest</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset to saved style…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Apply to all captions</source>
@@ -36785,11 +36934,19 @@ Se a reprodução travar, experimente outro.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Auto size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Auto height</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The box fits the text and never wraps it. Drag a side handle to set a width.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -37077,6 +37234,10 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>Personalizado</translation>
     </message>
     <message>
+        <source>%1 · Modified</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Text preset</source>
         <translation>Predefinição de texto</translation>
     </message>
@@ -37113,6 +37274,10 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Add at playhead</source>
         <translation>Adicionar no cursor de reprodução</translation>
+    </message>
+    <message>
+        <source>Apply Updates…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rename…</source>
@@ -41094,6 +41259,14 @@ GOP #%2 (%3 frames, %4s) • Offset +%5
     <message>
         <source>Rotate the clip in 3D and move it in depth, with 3D grips on the preview. Turning it off flattens the clip again.</source>
         <translation>Gire o clipe em 3D e mova-o em profundidade, com alças 3D na pré-visualização. Desativar achata o clipe novamente.</translation>
+    </message>
+    <message>
+        <source>Ignore camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep this clip fixed on screen while the scene camera moves. Transform layers above it still apply.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Motion blur</source>
