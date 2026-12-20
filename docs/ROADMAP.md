@@ -291,7 +291,7 @@ Status: **Shipped in `v2.6.0`**
 
 ## Tier 18 — Editing Ergonomics, Live EQ & Project Archiving (`v2.7.0`)
 
-Status: **Implemented (ready for `v2.7.0`)**
+Status: **Shipped in `v2.7.0`**
 
 1. **VEGAS Waveform Zoom (`Shift+Up`/`Down`)**:
    - Vertical audio waveform amplification (`0.25x`–`16.0x` in `√2` steps, `Shift+Up`/`Down`, clickable `WF` pill, MCP UI prefs) without altering clip gain.

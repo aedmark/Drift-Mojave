@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/aedmark/Drift-Mojave/releases/tag/v2.6.0"><img src="https://img.shields.io/badge/version-2.6.0--mojave-feb504?style=flat&labelColor=28272f" alt="Version 2.6.0 Mojave"></a>
+  <a href="https://github.com/aedmark/Drift-Mojave/releases/tag/v2.7.0"><img src="https://img.shields.io/badge/version-2.7.0--mojave-feb504?style=flat&labelColor=28272f" alt="Version 2.7.0 Mojave"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-feb504?style=flat&labelColor=28272f" alt="License: GPL-3.0"></a>
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-feb504?style=flat&labelColor=28272f" alt="Platform: Linux | Windows | macOS | Android">
   <img src="https://img.shields.io/badge/interchange-Sony%20%2F%20MAGIX%20VEGAS%20(.veg)-feb504?style=flat&labelColor=28272f" alt="VEGAS Pro Interchange">
@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://oopismcgoopis.com/drift-mojave/">Website</a> ·
-  <a href="https://github.com/aedmark/Drift-Mojave/releases/tag/v2.6.0">Download v2.6.0</a> ·
+  <a href="https://github.com/aedmark/Drift-Mojave/releases/tag/v2.7.0">Download v2.7.0</a> ·
   <a href="docs/ROADMAP.md">Roadmap</a> ·
   <a href="#building-from-source">Build from Source</a>
 </p>
@@ -30,15 +30,15 @@ No subscriptions, no accounts, no watermarks, no cloud lock-in.
 
 ---
 
-## Download Prebuilt Binaries (`v2.6.0`)
+## Download Prebuilt Binaries (`v2.7.0`)
 
 | Platform | Package | Link |
 |---|---|---|
-| **Linux (x86_64)** | AppImage + `.zsync` | [Drift-2.6.0-x86_64.AppImage](https://github.com/aedmark/Drift-Mojave/releases/download/v2.6.0/Drift-2.6.0-x86_64.AppImage) · [`.zsync`](https://github.com/aedmark/Drift-Mojave/releases/download/v2.6.0/Drift-2.6.0-x86_64.AppImage.zsync) |
-| **Windows (x64)** | Installer (`.exe`) | [Drift-Setup-2.6.0-x64.exe](https://github.com/aedmark/Drift-Mojave/releases/download/v2.6.0/Drift-Setup-2.6.0-x64.exe) |
-| **Windows (x64)** | Portable Archive (`.zip`) | [Drift-Portable-2.6.0-x64.zip](https://github.com/aedmark/Drift-Mojave/releases/download/v2.6.0/Drift-Portable-2.6.0-x64.zip) |
-| **macOS (Apple Silicon)** | Disk Image (`.dmg`) | [Drift-2.6.0-arm64.dmg](https://github.com/aedmark/Drift-Mojave/releases/download/v2.6.0/Drift-2.6.0-arm64.dmg) |
-| **Verification** | Checksums | [SHA256SUMS](https://github.com/aedmark/Drift-Mojave/releases/download/v2.6.0/SHA256SUMS) |
+| **Linux (x86_64)** | AppImage + `.zsync` | [Drift-2.7.0-x86_64.AppImage](https://github.com/aedmark/Drift-Mojave/releases/download/v2.7.0/Drift-2.7.0-x86_64.AppImage) · [`.zsync`](https://github.com/aedmark/Drift-Mojave/releases/download/v2.7.0/Drift-2.7.0-x86_64.AppImage.zsync) |
+| **Windows (x64)** | Installer (`.exe`) | [Drift-Setup-2.7.0-x64.exe](https://github.com/aedmark/Drift-Mojave/releases/download/v2.7.0/Drift-Setup-2.7.0-x64.exe) |
+| **Windows (x64)** | Portable Archive (`.zip`) | [Drift-Portable-2.7.0-x64.zip](https://github.com/aedmark/Drift-Mojave/releases/download/v2.7.0/Drift-Portable-2.7.0-x64.zip) |
+| **macOS (Apple Silicon)** | Disk Image (`.dmg`) | [Drift-2.7.0-arm64.dmg](https://github.com/aedmark/Drift-Mojave/releases/download/v2.7.0/Drift-2.7.0-arm64.dmg) |
+| **Verification** | Checksums | [SHA256SUMS](https://github.com/aedmark/Drift-Mojave/releases/download/v2.7.0/SHA256SUMS) |
 
 ---
 
@@ -62,7 +62,7 @@ Open and edit VEGAS Pro projects directly inside Drift Mojave without intermedia
 - **Multi-NLE Keymap Presets**: Ships with **VEGAS Pro** as the Mojave default alongside **Drift Classic**, **Premiere Pro**, **DaVinci Resolve**, **Final Cut Pro**, **CapCut**, **Kdenlive**, and **Shotcut** in Settings.
 - **Drag-to-Crossfade & Curve Shapes**: Overlap clips to create transitions with 6 curve shapes (*Linear*, *Smooth/Spline*, *Fast*, *Slow*, *Sharp*, *Hold*).
 - **Elastic Time-Stretching, Razor Split & 4-Up Slip Monitor**: `Ctrl+drag` clip edges to stretch with SoundTouch pitch preservation; tap `S` for cursorless split; `Alt+drag` to slip source bounds with a live 4-up preview (`Prev Out`, `Slip In`, `Slip Out`, `Next In`); `D` cycles *Select → Cut → Slip → Roll (`Shift+R`) → Slide (`Shift+Y`)*.
-- **Main-Timeline J/K/L Shuttle, Frame Ruler & Wheel Zoom**: Variable shuttle (`±1x` to `±8x` with reverse frame stepping and a clickable preview transport speed pill), frame-level timeline ruler ticks, mouse-wheel zoom, arrow-key frame jog, `Shift+B` Dynamic RAM Preview in the default keymap, Auto-Ripple track envelope shifting, and desktop track header blend-mode & `FX N` badges.
+- **Main-Timeline J/K/L Shuttle, Frame Ruler, Waveform Zoom & Wheel Zoom**: Variable shuttle (`±1x` to `±8x` with reverse frame stepping and a clickable preview transport speed pill), VEGAS waveform zoom (`Shift+Up`/`Down`, `0.25x`–`16.0x`), frame-level timeline ruler ticks, mouse-wheel zoom, arrow-key frame jog, `Shift+B` Dynamic RAM Preview in the default keymap, Auto-Ripple track envelope shifting, and desktop track header blend-mode & `FX N` badges.
 - **Expanded Edit Mode (`F5`)**: A/B roll split-track cut inspection with `-1f / +1f` cut trimming.
 - **Event Lock (`Alt+Shift+L`), Event Mute (`Alt+Shift+Q`) & Frame Quantize (`Alt+F8`)**.
 - **Catch-Up Frame Skipping & Headless Benchmark**: Drops disposable H.264/HEVC non-reference packets when catching up past a 4-frame safety margin, throttles read-ahead on decoder-bound clips, exposes `perf_stats` via MCP, and runs `drift --headless --bench [--json]`.
@@ -71,16 +71,16 @@ Open and edit VEGAS Pro projects directly inside Drift Mojave without intermedia
 - **Beat-Matched Music Auto-Remix**: Automatically re-sequences music beds to hit a target duration using beat detection, 12-bin chroma + log-spectral timbre similarity, 4-beat context matching, and 20 ms equal-power crossfades without changing pitch or tempo (`Remix to duration…` / `remix_clip` MCP).
 - **Track & Clip Automation Envelopes**: Track Volume (`Shift+V`), Pan (`Shift+P`), Composite Level (`Alt+Shift+V`), Mute (`Alt+Shift+M`), and interactive on-clip Audio Gain Envelopes—all supporting Bezier curve presets (*Linear*, *Smooth*, *Fast*, *Slow*, *Sharp*, *Hold*).
 - **Audio Switches, Pitch & Peak Normalize**: Top-edge clip opacity/gain drag handles, Pitch Shift (`Alt+Shift+=`/`-`), Lock Pitch to Stretch, Invert Phase, Channel Modes, and Peak Normalize (`Shift+N`).
-- **Sub-Buses, Stem Export & EBU R128 Loudness**: Cycle-guarded bus-to-bus routing, multi-track/bus/master WAV stem export, live ITU-R BS.1770 LUFS metering, and target loudness mastering (`-14`, `-16`, `-23` LUFS with `-1.0 dBTP` ceiling).
+- **Sub-Buses, Live EQ Curve, FX Bypass, Stem Export & EBU R128 Loudness**: Cycle-guarded bus-to-bus routing, interactive 3-band EQ frequency response curve with draggable handles (`0.0 dB` snap, double-click reset), right-click `FX` bypass toggles on track/bus/Master mixer strips, multi-track/bus/master WAV stem export, live ITU-R BS.1770 LUFS metering, and target loudness mastering (`-14`, `-16`, `-23` LUFS with `-1.0 dBTP` ceiling).
 
 ### 5. Chapters, Metadata, Standalone Extract & Unified Batch Queue
 - **Live Video Scopes HUD & 8 VEGAS-Style Generators**: Dockable Rec.709 RGB/Luma Histogram, Luma Waveform, RGB Parade, Vectorscope, and 8 generators (SMPTE Color Bars, Solid Color, Color Gradient, Credit Roll, Timecode Burn-In, Checkerboard, Grid/Safe Zones, Film Grain).
 - **Container Chapter Import & Virtual Slicing**: Reads embedded MKV/MP4/MOV chapters into timeline bookmarks or regions, slices timelines virtually at point bookmarks without splitting clips, and exports metadata to YouTube TXT, `;FFMETADATA1`, Matroska XML, OGM, CSV, JSON, and VEGAS TSV.
 - **Standalone Project / Sequence Extraction & Unified Batch Queue**: Extracts selected clips, regions, work areas, or chapters into a re-zeroed independent sequence tab or standalone `.drift` project, and queues batch exports across regions, chapters, clips, or adjustable SceneDetect shots with automatic Lossless-to-Smart-Render fallback.
-- **Batch Missing-Media Relinker & Consolidation**: Async NAS-safe recursive missing-media scanner (`RelinkMediaDialog`) with auto-prompt on project open, Smart Bin Filters (*Unused*, *Unconverted*, *Missing*, *Subclips*), *Remove Unused Media*, *Consolidate Project Media*, and tightened inspector/dialog UX density.
+- **Project Packager ("Collect & Archive"), Batch Relinker & Consolidation**: Non-destructive folder archive (`File -> Collect & Archive…`, `archive_project` / `cancel_archive` MCP tools) writing `<Project>.drift` next to categorized media subfolders (`Video/`, `Audio/`, `Images/`, `Derived/`, `Other/`) with used-media-only pruning, optional lossless stream-copy trimming with handles, and sibling auto-relink when moved; plus async NAS-safe recursive missing-media scanner (`RelinkMediaDialog`) with auto-prompt on project open, Smart Bin Filters, *Remove Unused Media*, and *Consolidate Project Media*.
 - **Bidirectional Round-Trip Interchange**: FCPXML and OTIO export parity covering audio gain/volume, video opacity & static transforms, constant speed & reverse (`timeMap` / `LinearTimeWarp`), and text/title clips, alongside `.edl` and `.txt` export.
 
-> See **[docs/ROADMAP.md](docs/ROADMAP.md)** for the full tier-by-tier changelog from `v1.0.0` through `v2.6.0`.
+> See **[docs/ROADMAP.md](docs/ROADMAP.md)** for the full tier-by-tier changelog from `v1.0.0` through `v2.7.0`.
 
 ---
 
