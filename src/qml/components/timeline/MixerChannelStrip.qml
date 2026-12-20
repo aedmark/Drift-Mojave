@@ -27,6 +27,7 @@ Item {
     property real peakR: 0
     property bool hasFx: false
     property int fxCount: 0
+    property bool fxBypassed: false
     property bool isBus: false
     property string routeLabel: ""
     property bool hasSends: false
@@ -35,6 +36,7 @@ Item {
     signal soloToggled()
     signal armToggled()
     signal fxClicked()
+    signal fxBypassToggled()
     signal routeClicked()
     signal volumePreviewed(real gain)
     signal volumeCommitted()
@@ -124,11 +126,21 @@ Item {
             id: fxButton
             text: strip.fxCount > 0 ? "FX " + strip.fxCount : "FX"
             tone: "active"
-            checked: strip.hasFx
-            tooltip: strip.master ? (strip.hasFx ? qsTr("Master FX (%1 active)").arg(strip.fxCount) : qsTr("Master FX"))
-                                  : (strip.isBus ? (strip.hasFx ? qsTr("Bus FX on %1 (%2 active)").arg(strip.name).arg(strip.fxCount) : qsTr("Bus FX on %1").arg(strip.name))
-                                                 : (strip.hasFx ? qsTr("Track FX on %1 (%2 active)").arg(strip.name).arg(strip.fxCount) : qsTr("Track FX on %1").arg(strip.name)))
+            checked: strip.hasFx && !strip.fxBypassed
+            strikeout: strip.fxBypassed
+            opacity: strip.fxBypassed ? 0.55 : 1.0
+            tooltip: {
+                const label = strip.master ? qsTr("Master FX")
+                            : (strip.isBus ? qsTr("Bus FX on %1").arg(strip.name)
+                                           : qsTr("Track FX on %1").arg(strip.name))
+                if (!strip.hasFx)
+                    return label
+                return strip.fxBypassed
+                    ? qsTr("%1 (%2 bypassed — right-click to enable)").arg(label).arg(strip.fxCount)
+                    : qsTr("%1 (%2 — right-click to bypass)").arg(label).arg(strip.fxCount)
+            }
             onClicked: strip.fxClicked()
+            onRightClicked: if (strip.fxCount > 0) strip.fxBypassToggled()
         }
 
         MixerStripToggle {

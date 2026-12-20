@@ -10,6 +10,9 @@ AbstractButton {
     property string tooltip: ""
     property string tone: "destructive"
     property bool blinking: false
+    property bool strikeout: false
+
+    signal rightClicked()
 
     readonly property color _checkedFg: tone === "active" ? Theme.c.mixerStripToggle.activeForeground : Theme.c.mixerStripToggle.destructive
 
@@ -70,6 +73,7 @@ AbstractButton {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeXs
             font.weight: Font.Bold
+            font.strikeout: toggle.strikeout
             color: toggle.checked ? toggle._checkedFg
                  : (toggle.hovered ? Theme.c.mixerStripToggle.foreground : Theme.c.mixerStripToggle.foregroundMuted)
         }
@@ -82,7 +86,8 @@ AbstractButton {
 
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.NoButton
+        acceptedButtons: Qt.RightButton
         cursorShape: Qt.PointingHandCursor
+        onClicked: toggle.rightClicked()
     }
 }

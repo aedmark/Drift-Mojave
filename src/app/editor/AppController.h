@@ -2266,6 +2266,7 @@ public:
     Q_INVOKABLE void addTrackAudioEffect(int trackIndex, const QString &effectId);
     Q_INVOKABLE void removeTrackAudioEffect(int trackIndex, int effectIndex);
     Q_INVOKABLE void setTrackAudioEffectEnabled(int trackIndex, int effectIndex, bool enabled);
+    Q_INVOKABLE void toggleTrackAudioFxBypass(int trackIndex);
     Q_INVOKABLE void moveTrackAudioEffect(int trackIndex, int fromIndex, int toIndex);
     Q_INVOKABLE bool setTrackAudioEffectParam(int trackIndex, int effectIndex,
                                               const QString &key, double value);
@@ -2279,6 +2280,7 @@ public:
     Q_INVOKABLE void addMasterAudioEffect(const QString &effectId);
     Q_INVOKABLE void removeMasterAudioEffect(int effectIndex);
     Q_INVOKABLE void setMasterAudioEffectEnabled(int effectIndex, bool enabled);
+    Q_INVOKABLE void toggleMasterAudioFxBypass();
     Q_INVOKABLE void moveMasterAudioEffect(int fromIndex, int toIndex);
     Q_INVOKABLE bool setMasterAudioEffectParam(int effectIndex, const QString &key, double value);
     Q_INVOKABLE void previewSetMasterAudioEffectParam(int effectIndex, const QString &key, double value);
@@ -2392,6 +2394,7 @@ public:
     Q_INVOKABLE void addBusAudioEffect(const QString &busId, const QString &effectId);
     Q_INVOKABLE void removeBusAudioEffect(const QString &busId, int effectIndex);
     Q_INVOKABLE void setBusAudioEffectEnabled(const QString &busId, int effectIndex, bool enabled);
+    Q_INVOKABLE void toggleBusAudioFxBypass(const QString &busId);
     Q_INVOKABLE QString trackOutputBus(int trackIndex) const;
     Q_INVOKABLE void setTrackOutputBus(int trackIndex, const QString &busId);
     Q_INVOKABLE QVariantList trackAudioSends(int trackIndex) const;

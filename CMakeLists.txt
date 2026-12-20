@@ -2595,6 +2595,7 @@ qt_add_qml_module(drift
         src/qml/components/properties/StabilizeInspector.qml
         src/qml/components/properties/AudioInspector.qml
         src/qml/components/properties/AudioEffectsInspector.qml
+        src/qml/components/properties/EqCurvePreview.qml
         src/qml/components/properties/SpeedFadeInspector.qml
         src/qml/components/properties/AnimationInspector.qml
         src/qml/components/properties/TransitionInspector.qml

@@ -1859,6 +1859,24 @@ void AppController::setTrackAudioEffectEnabled(int trackIndex, int effectIndex, 
     finishEdit(enabled ? tr("Track audio effect enabled") : tr("Track audio effect disabled"));
 }
 
+void AppController::toggleTrackAudioFxBypass(int trackIndex)
+{
+    if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
+        return;
+    drift::Track &track = m_project.tracks()[trackIndex];
+    if (track.audioEffects.isEmpty())
+        return;
+    const bool anyEnabled = std::any_of(track.audioEffects.cbegin(), track.audioEffects.cend(),
+                                        [](const drift::Effect &e) { return e.enabled; });
+    const bool nextEnabled = !anyEnabled;
+    const drift::Project before = m_project;
+    for (drift::Effect &e : track.audioEffects)
+        e.enabled = nextEnabled;
+    m_tracksCacheValid = false;
+    pushProjectEdit(before, nextEnabled ? tr("Enable track audio effects") : tr("Bypass track audio effects"));
+    finishEdit(nextEnabled ? tr("Track audio effects enabled") : tr("Track audio effects bypassed"));
+}
+
 void AppController::moveTrackAudioEffect(int trackIndex, int fromIndex, int toIndex)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
@@ -1966,6 +1984,22 @@ void AppController::setMasterAudioEffectEnabled(int effectIndex, bool enabled)
     m_project.masterAudioEffects()[effectIndex].enabled = enabled;
     pushProjectEdit(before, enabled ? tr("Enable master audio effect") : tr("Disable master audio effect"));
     finishEdit(enabled ? tr("Master audio effect enabled") : tr("Master audio effect disabled"));
+    emit masterAudioEffectsChanged();
+}
+
+void AppController::toggleMasterAudioFxBypass()
+{
+    auto &effects = m_project.masterAudioEffects();
+    if (effects.isEmpty())
+        return;
+    const bool anyEnabled = std::any_of(effects.cbegin(), effects.cend(),
+                                        [](const drift::Effect &e) { return e.enabled; });
+    const bool nextEnabled = !anyEnabled;
+    const drift::Project before = m_project;
+    for (drift::Effect &e : effects)
+        e.enabled = nextEnabled;
+    pushProjectEdit(before, nextEnabled ? tr("Enable master audio effects") : tr("Bypass master audio effects"));
+    finishEdit(nextEnabled ? tr("Master audio effects enabled") : tr("Master audio effects bypassed"));
     emit masterAudioEffectsChanged();
 }
 
@@ -2101,6 +2135,24 @@ void AppController::setBusAudioEffectEnabled(const QString &busId, int effectInd
         bus->audioEffects[effectIndex].enabled = enabled;
     pushProjectEdit(before, enabled ? tr("Enable bus audio effect") : tr("Disable bus audio effect"));
     finishEdit(enabled ? tr("Bus audio effect enabled") : tr("Bus audio effect disabled"));
+    emit audioBusesChanged();
+}
+
+void AppController::toggleBusAudioFxBypass(const QString &busId)
+{
+    const drift::AudioBus *check = findAudioBusConst(m_project, busId);
+    if (!check || check->audioEffects.isEmpty())
+        return;
+    const bool anyEnabled = std::any_of(check->audioEffects.cbegin(), check->audioEffects.cend(),
+                                        [](const drift::Effect &e) { return e.enabled; });
+    const bool nextEnabled = !anyEnabled;
+    const drift::Project before = m_project;
+    if (drift::AudioBus *bus = findAudioBusMut(m_project, busId)) {
+        for (drift::Effect &e : bus->audioEffects)
+            e.enabled = nextEnabled;
+    }
+    pushProjectEdit(before, nextEnabled ? tr("Enable bus audio effects") : tr("Bypass bus audio effects"));
+    finishEdit(nextEnabled ? tr("Bus audio effects enabled") : tr("Bus audio effects bypassed"));
     emit audioBusesChanged();
 }
 

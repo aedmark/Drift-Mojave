@@ -374,6 +374,7 @@ private slots:
     void uiLanguagePersistsAcrossSessions();
     void invertTimelineScrollPersistsAcrossSessions();
     void waveformZoomStepsClampsAndPersists();
+    void mixerAudioFxBypassTogglesAndUndoes();
     void decodeModePickerListsOnlyWorkingBackends();
     void decodeModePickerMarksOffGpuBackends();
     void exportFrameRatePersistsAcrossSessions();
@@ -7031,6 +7032,49 @@ void EditorStateTest::waveformZoomStepsClampsAndPersists()
 
     AppController relaunched(&library);
     QCOMPARE(relaunched.preferences()->waveformZoom(), 2.0);
+}
+
+void EditorStateTest::mixerAudioFxBypassTogglesAndUndoes()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTrack(QStringLiteral("audio"));
+    const int audioTrack = state.project()->tracks().size() - 1;
+    QVERIFY(audioTrack >= 0);
+
+    // Track FX bypass
+    state.addTrackAudioEffect(audioTrack, QStringLiteral("utility.eq"));
+    state.addTrackAudioEffect(audioTrack, QStringLiteral("utility.compressor"));
+    QCOMPARE(state.project()->tracks().at(audioTrack).audioEffects.size(), 2);
+    QVERIFY(state.project()->tracks().at(audioTrack).audioEffects.at(0).enabled);
+    state.setTrackAudioEffectEnabled(audioTrack, 1, false);
+    state.toggleTrackAudioFxBypass(audioTrack);
+    QVERIFY(!state.project()->tracks().at(audioTrack).audioEffects.at(0).enabled);
+    QVERIFY(!state.project()->tracks().at(audioTrack).audioEffects.at(1).enabled);
+    state.undo();
+    QVERIFY(state.project()->tracks().at(audioTrack).audioEffects.at(0).enabled);
+    QVERIFY(!state.project()->tracks().at(audioTrack).audioEffects.at(1).enabled);
+    state.toggleTrackAudioFxBypass(audioTrack);
+    state.toggleTrackAudioFxBypass(audioTrack);
+    QVERIFY(state.project()->tracks().at(audioTrack).audioEffects.at(0).enabled);
+    QVERIFY(state.project()->tracks().at(audioTrack).audioEffects.at(1).enabled);
+
+    // Master FX bypass
+    state.addMasterAudioEffect(QStringLiteral("utility.eq"));
+    QCOMPARE(state.project()->masterAudioEffects().size(), 1);
+    state.toggleMasterAudioFxBypass();
+    QVERIFY(!state.project()->masterAudioEffects().at(0).enabled);
+    state.toggleMasterAudioFxBypass();
+    QVERIFY(state.project()->masterAudioEffects().at(0).enabled);
+
+    // Bus FX bypass
+    const QString busId = state.addAudioBus(QStringLiteral("Dialogue Bus"));
+    QVERIFY(!busId.isEmpty());
+    state.addBusAudioEffect(busId, QStringLiteral("utility.eq"));
+    state.toggleBusAudioFxBypass(busId);
+    QVERIFY(!state.project()->audioBuses().at(0).audioEffects.at(0).enabled);
+    state.toggleBusAudioFxBypass(busId);
+    QVERIFY(state.project()->audioBuses().at(0).audioEffects.at(0).enabled);
 }
 
 void EditorStateTest::fitSourceFrameToStraightenInvokable()

@@ -143,6 +143,29 @@ Item {
                     spacing: 4
                     opacity: audioEffectCard.effectEnabled ? 1 : 0.45
 
+                    EqCurvePreview {
+                        id: eqCurve
+                        visible: audioEffectCard.effectData.catalogId === "utility.eq"
+                        width: parent.width
+                        height: visible ? 96 : 0
+                        eqEnabled: audioEffectCard.effectEnabled
+                        function paramValue(key) {
+                            const list = audioEffectCard.effectParams
+                            for (let i = 0; i < list.length; ++i) {
+                                if (list[i].key === key)
+                                    return list[i].value
+                            }
+                            return 0.0
+                        }
+                        lowDb: visible ? paramValue("low") : 0.0
+                        midDb: visible ? paramValue("mid") : 0.0
+                        highDb: visible ? paramValue("high") : 0.0
+                        onBandPreviewed: (key, value) => EditorState.previewSetAudioEffectParam(
+                            EditorState.selectedTrack, EditorState.selectedClip, audioEffectCard.index, key, value)
+                        onBandCommitted: (key, value) => EditorState.setAudioEffectParam(
+                            EditorState.selectedTrack, EditorState.selectedClip, audioEffectCard.index, key, value)
+                    }
+
                     Repeater {
                         model: audioEffectCard.effectParams.length
                         delegate: Column {

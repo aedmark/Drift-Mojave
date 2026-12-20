@@ -670,6 +670,11 @@ Rectangle {
                                     pan: modelData.pan
                                     hasFx: (modelData.audioEffects || []).length > 0
                                     fxCount: (modelData.audioEffects || []).length
+                                    fxBypassed: {
+                                        const fx = modelData.audioEffects || []
+                                        if (fx.length === 0) return false
+                                        return fx.every(function(e) { return e.enabled === false })
+                                    }
                                     routeLabel: {
                                         const bid = modelData.outputBusId || ""
                                         if (!bid)
@@ -684,6 +689,7 @@ Rectangle {
                                     hasSends: (modelData.audioSends || []).length > 0
 
                                     onFxClicked: fxContextMenu.openForTrack(trackIndex, modelData.name, modelData.audioEffects || [])
+                                    onFxBypassToggled: EditorState.toggleTrackAudioFxBypass(trackIndex)
                                     onRouteClicked: routeContextMenu.openForTrack(trackIndex, modelData.name, modelData.outputBusId || "", modelData.audioSends || [])
                                     onMuteToggled: EditorState.setTrackMuted(trackIndex, !muted)
                                     onSoloToggled: EditorState.setTrackSolo(trackIndex, !solo)
@@ -765,6 +771,11 @@ Rectangle {
                                     pan: busData.pan !== undefined ? busData.pan : 0.0
                                     hasFx: (busData.audioEffects || []).length > 0
                                     fxCount: (busData.audioEffects || []).length
+                                    fxBypassed: {
+                                        const fx = busData.audioEffects || []
+                                        if (fx.length === 0) return false
+                                        return fx.every(function(e) { return e.enabled === false })
+                                    }
                                     routeLabel: {
                                         const outId = busData.outputBusId || ""
                                         if (!outId)
@@ -778,6 +789,7 @@ Rectangle {
                                     }
 
                                     onFxClicked: fxContextMenu.openForBus(busId, name, busData.audioEffects || [])
+                                    onFxBypassToggled: EditorState.toggleBusAudioFxBypass(busId)
                                     onRouteClicked: routeContextMenu.openForBus(busId, name, busData.outputBusId || "")
                                     onMuteToggled: EditorState.setAudioBusMuted(busId, !muted)
                                     onSoloToggled: EditorState.setAudioBusSolo(busId, !solo)
@@ -808,8 +820,14 @@ Rectangle {
                         peakR: content.masterPeakR
                         hasFx: (EditorState.masterAudioEffects || []).length > 0
                         fxCount: (EditorState.masterAudioEffects || []).length
+                        fxBypassed: {
+                            const fx = EditorState.masterAudioEffects || []
+                            if (fx.length === 0) return false
+                            return fx.every(function(e) { return e.enabled === false })
+                        }
 
                         onFxClicked: fxContextMenu.openForMaster(EditorState.masterAudioEffects || [])
+                        onFxBypassToggled: EditorState.toggleMasterAudioFxBypass()
                         onMuteToggled: EditorState.masterMuted = !EditorState.masterMuted
                         onVolumePreviewed: (gain) => EditorState.masterVolume = gain
                         onVolumeSet: (gain) => EditorState.masterVolume = gain
