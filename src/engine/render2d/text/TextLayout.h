@@ -134,6 +134,10 @@ QRectF textContentRect(const QRectF &boundsRect, const TextStyle &style, bool in
                        double renderScale = 1.0);
 QSizeF naturalTextBoxSize(const QString &text, const TextStyle &style, double boundsWidth,
                           bool insideBounds, double renderScale = 1.0, const QList<WordMark> &marks = {});
+// The box around the text with only its own line breaks; a pixel wider than its longest line, so
+// laying the text out in it never wraps.
+QSizeF unwrappedTextBoxSize(const QString &text, const TextStyle &style, bool insideBounds,
+                            double renderScale = 1.0, const QList<WordMark> &marks = {});
 
 // One layout run, shared by every consumer that needs the same text at the same size: the
 // pieces plus the per-fragment metadata the animator engine works from.
@@ -157,6 +161,10 @@ void clearLayoutCache();
 struct LayoutCacheStats { quint64 hits = 0; quint64 misses = 0; };
 LayoutCacheStats layoutCacheStats();
 void resetLayoutCacheStats();
+
+// The largest size the word being spoken is painted at, as a factor of the size it is laid out in:
+// the Karaoke accent's scale, the loop's Karaoke animators and the Active role's emphasis together.
+double spokenWordGrowth(const TextStyle &style);
 
 // The split the animators need: characters when any selector works per character (or the line
 // is bent, which places glyphs one at a time), else whole words.

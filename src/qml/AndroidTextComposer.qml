@@ -23,18 +23,18 @@ Item {
 
     readonly property real maxFieldHeight: fieldMetrics.lineSpacing * 4
                                            + Theme.spacingMd * 2
-    readonly property real frameStep: 1.0 / Math.max(1, EditorState.projectFile.projectFps())
+    readonly property real frameStep: 1.0 / Math.max(1, EditorState.projectFile.projectFps)
 
     readonly property var cue: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return root.active ? root.cueAt(root.cueIndex) : null
     }
     readonly property int cueCount: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return root.active ? root.cuesOf().length : 0
     }
     readonly property double localPlayhead: {
-        void EditorState.inspectorPlayheadSeconds
+        Reactive.dependsOn(EditorState.inspectorPlayheadSeconds)
         return root.active
             ? EditorState.subtitleLocalPlayheadSeconds(root.trackIndex, root.clipIndex) : -1
     }

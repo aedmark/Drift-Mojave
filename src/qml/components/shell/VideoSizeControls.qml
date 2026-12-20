@@ -10,12 +10,12 @@ Column {
 
     signal layoutChooserOpened()
 
-    property int canvasW: { void EditorState.tracksRevision; return EditorState.projectFile.projectWidth() }
-    property int canvasH: { void EditorState.tracksRevision; return EditorState.projectFile.projectHeight() }
-    property int canvasFps: { void EditorState.tracksRevision; return EditorState.projectFile.projectFps() }
-    property int canvasFpsNum: { void EditorState.tracksRevision; return EditorState.projectFile.projectFpsNum() }
-    property int canvasFpsDen: { void EditorState.tracksRevision; return EditorState.projectFile.projectFpsDen() }
-    property bool canvasDropFrame: { void EditorState.tracksRevision; return EditorState.projectFile.projectDropFrame() }
+    property int canvasW: EditorState.projectFile.projectWidth
+    property int canvasH: EditorState.projectFile.projectHeight
+    property int canvasFps: EditorState.projectFile.projectFps
+    property int canvasFpsNum: { Reactive.dependsOn(EditorState.tracksRevision); return EditorState.projectFile.projectFpsNum() }
+    property int canvasFpsDen: { Reactive.dependsOn(EditorState.tracksRevision); return EditorState.projectFile.projectFpsDen() }
+    property bool canvasDropFrame: { Reactive.dependsOn(EditorState.tracksRevision); return EditorState.projectFile.projectDropFrame() }
 
     readonly property var fpsPresets: [
         { label: "23.976 fps (NTSC Film)", num: 24000, den: 1001 },

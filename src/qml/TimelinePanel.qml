@@ -144,7 +144,7 @@ PanelFrame {
         const exact = EditorState.projectFile.projectFpsExact()
         if (exact > 0)
             return exact
-        return Math.max(1, EditorState.projectFile.projectFps())
+        return Math.max(1, EditorState.projectFile.projectFps)
     }
 
     // Ruler tick interval (seconds): frame-aligned steps when zoomed past 1s,
@@ -691,7 +691,7 @@ PanelFrame {
         // Reading `tracks` is deliberate: EditorState.trackRowHeight is a plain call with no
         // binding dependency of its own, so without this a caller's binding would never
         // re-evaluate when a lane is added or a track's scale changes.
-        const dep = tracks.length
+        Reactive.dependsOn(tracks.length)
         return EditorState.trackRowHeight(index, {
             "video": Theme.trackHeightVideo,
             "audio": Theme.trackHeightAudio,
@@ -824,7 +824,7 @@ PanelFrame {
 
     // Height the nested lanes take of a row: full strips when expanded, thin ribbons when collapsed.
     function trackLanesPx(index) {
-        const dep = tracks.length
+        Reactive.dependsOn(tracks.length)
         const collapsed = !!tracks[index] && tracks[index].lanesCollapsed === true
         return EditorState.adjustmentLaneCount(index)
                 * (collapsed ? Theme.adjustmentRibbonHeight : Theme.adjustmentLaneHeight)
@@ -2685,7 +2685,7 @@ PanelFrame {
         dragPointer = dragReadout.parent.mapFromItem(null, sceneX, sceneY)
     }
     function formatTimecode(seconds, withFrames) {
-        const fps = Math.max(1, EditorState.projectFile.projectFps())
+        const fps = Math.max(1, EditorState.projectFile.projectFps)
         const total = Math.round(Math.max(0, seconds) * fps)
         const whole = Math.floor(total / fps)
         const pad = (n) => (n < 10 ? "0" : "") + n

@@ -125,6 +125,8 @@ struct GpuMotionSample
     QMatrix4x4 viewProj;
     bool viewActive = false;
     double opacity = 1.0;
+    QRectF maskRect; // as on GpuLayer
+    double maskRotation = 0.0;
 };
 
 // The poses a motion-blurred layer is drawn at and averaged over. Fixed capacity, so a blurred
@@ -169,6 +171,14 @@ struct GpuLayer
     QList<MaskMediaFrame> maskMedia;
     // Parallel to maskMedia: a brush fix for this frame (gray = coverage, alpha = painted), else null.
     QList<QImage> maskPatch;
+    // Where the masks' frame sits when it is not the layer's own rect: the raster of text and shapes
+    // reaches past the clip's frame, and whole-block text motion moves it behind a mask that stays
+    // put. A clip drawn in place (model, procedural, extruded text) is a whole canvas, and its masks
+    // take the clip's own pose and viewpoint. Null: the masks fill the layer. `maskSize` is the frame's size at rest, in canvas pixels,
+    // which the masks are rasterized and feathered at.
+    QRectF maskRect;
+    double maskRotation = 0.0;
+    QSize maskSize;
     // The decontaminated foreground, when a lone media mask carries one. Single rather than
     // index-parallel: it replaces the layer's colour outright, which only makes sense when one
     // media mask owns the coverage — see soleMediaIndex.
@@ -192,6 +202,10 @@ struct GpuLayer
     // Transform layers over this clip's track, in canvas pixels; see drift::transformParentsAt.
     QTransform parent;
     bool hasParent = false;
+    // The same for a layer with depth of its own (model3d, procedural), see TransformParent::in3d.
+    bool parent3d = false;
+    QMatrix4x4 parentWorld;
+    QMatrix4x4 parentEyeView;
     // The shared viewpoint at this frame, world -> homogeneous canvas px: the scene camera's
     // (drift::cameraViewProjection), or the preview's free 3D view. Carried per layer rather than
     // read off the scene so modelMatrixFor stays a pure function of the layer, the same way

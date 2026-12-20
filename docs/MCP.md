@@ -624,7 +624,14 @@ Several more transform properties sit beside `x`/`y`/`w`/`h`/`rotation`. Writing
 up switched on. `set_transform({layer3d:false})` flattens the clip: they all go back to their
 defaults (keys included; `undo` brings them back). `set_transform` writes them at the playhead (the same keyframe rules apply),
 `set_keyframe` animates them under the same names, and `reset_transform` clears them and switches
-3D off.
+3D off. `layer3d:true` on a model or procedural clip is a successful no-op (no undo step) and
+`layer3d:false` on one is an error, `model and procedural clips are always 3D layers`; it is checked before any
+write, so the other fields in the same call are not applied. A flat layer is still moved by the scene
+camera (see [Scene camera](#scene-camera)); `set_transform({ignore_camera:true})` stops that for a clip.
+
+`depth_occlude:true` makes a 3D layer sort by depth against the other depth-occluding layers (needs blend mode
+Normal). `depth_occlude` and `ignore_camera` can both be stored on one clip, but the renderer leaves an
+ignoring clip out of depth occlusion.
 
 **The world follows After Effects.** Units are project pixels with the origin at the canvas
 **top-left**, `+x` right, `+y` down and `+z` **away** from the viewer: a right-handed system.
@@ -655,7 +662,7 @@ Masks and effects are applied in the clip's own frame before the rotation, so th
 intro/outro animations and text animations stay flat, on top of the rotation. A clip whose 3D values
 are all zero renders exactly as before. `inspect` and
 `set_transform` readouts include `layer3d` and the fields only on a 3D layer (the anchor fields only
-once set).
+once set). `ignore_camera:true` is reported on any clip that has it, flat or 3D.
 
 ### Transform layers
 
@@ -673,7 +680,9 @@ layer carries them.
   clip over the whole timeline.
 - `set_transform` on the transform clip moves the group. Its box defaults to the full canvas, which is
   the identity; shrink `w`/`h` to scale the group, set `rotation`, or `layer3d` with `rotationX`/
-  `rotationY`/`z` to tilt it as one flat card. `opacity` multiplies into every covered clip.
+  `rotationY`/`z` to tilt it as one flat card. `opacity` multiplies into every covered clip. Under a
+  tilted layer, 3D model clips and world-mode procedural clips turn in true 3D with the group, while flat
+  clips stay on one flat card; own-camera procedural clips move as a full-canvas picture.
   `set_keyframe` and clip intro/outro animations work on it like on any clip.
 - `set_transform_span({track, end | end_clip})` changes the span. The end must be a visual track
   below the layer; it may not cut through a nested layer's span or reach past an enclosing one.
@@ -821,6 +830,11 @@ the zoom by `1+amount` / `1-amount` (fraction 0..0.9, default 0.35) without movi
 about 90 degrees cuts a chord; split it into several moves. `start`..`end`
 must lie inside the camera clip, and without a camera the tools fail `not_found` ("call add_camera").
 
+The camera moves every visual clip, flat layers included. `set_transform({clip, ignore_camera:true})`
+(inspector: "Ignore camera") keeps one clip out of the camera's motion; transform layers above it still
+apply. It is refused on audio and adjustment clips (camera and transform clips included), and `inspect`
+reports `ignore_camera:true` on clips that have it.
+
 ### PDF documents
 
 A `.pdf` goes through `import_media` like any file and places with `place_clip` as a **PDF clip**
@@ -914,7 +928,7 @@ Lua API and the shader contract are in [procedural.md](procedural.md), which is 
    to read or fork; `list_procedurals` lists ids with their params; `delete_procedural({id, force?})`
    refuses `in_use` unless `force:true` (clips keep their data and render nothing).
 
-Create, update and delete are not undoable. `layer3d` is ignored on a procedural clip, as on a model clip: it is always a 3D layer.
+Create, update and delete are not undoable. A procedural clip is always a 3D layer, as a model clip is: `set_transform({layer3d:true})` is a no-op and `layer3d:false` is an error.
 
 ### Generators and scripted text
 
@@ -1001,10 +1015,11 @@ tree for experts.
 | `list_text_presets({q})` / `add_text({text, preset})` / `apply_text_preset({clip, preset})` | The 33 built-in style packs (`title`, `subtitle`, `lower-third`, `caption`, `quote`, `impact`, `pop`, `neon`, `handwritten`, `hormozi`, `one-word-color`, `word-background`, `sentence-background`, `karaoke-pop`, `karaoke-highlight`, `mirage`, `underline`, `bulky`, `word-outline`, `gold-luxe`, `chrome`, `retro-3d`, `glitch`, `comic`, `fire`, `ice`, `candy`, `sticker`, `rainbow`, `cinematic`, `holo-shimmer`, `sketch`, `editorial`). The list carries each pack's `font`, `accent` rule and `anim:{in,out,loop}` preset ids so you can choose without applying. A pack replaces the **whole** style — layers and all three animation slots — and is remembered as `packId`. Unknown ids fail `not_found` |
 | `save_text_preset({clip, label})` / `list_user_text_presets` / `apply_user_text_preset` / `rename_user_text_preset` / `delete_user_text_preset` / `export_user_text_preset({preset, path})` / `import_user_text_preset({path})` | User packs (`user:` ids) on disk; `apply_text_preset` accepts them too. Not project edits, so outside undo |
 | `list_gradient_presets` / `list_text_effects` | The ready-made paints: 12 gradient stop sets (`sunset`, `ocean`, `candy`, `gold`, `chrome`, `rainbow`, `fire`, `ice`, `mono`, `holo`, `mint`, `berry` — copy `stops`/`kind`/`angle` into a layer's `paint.gradient`) and the six shader effects with their typed params (`shine`, `shimmer`, `neon-pulse`, `glitch`, `chrome`, `dissolve` — `paint:{kind:"effect", effect:{id, params:{<id>:{type, value}}}}`) |
+| `set_text({clip, layoutMode})` | `autoSize`: the box hugs the text, which only breaks at its own newlines, growing from the edge it is aligned to. `autoHeight` (a new clip's): wraps at the box width. `fixedBox`: both stay as set. A text row's `transform` in `inspect` has `textBounds:{x,y,w,h}`, the drawn text at the playhead in canvas px before rotation and animation, next to `box`, the clip's own frame |
 | `set_text({clip, style})` | Partial patch. `layers` replaces the stack, `layer:{id\|index,…}` patches one, `color` edits the front-most fill, `solid3d:{enabled, depth, bevelSize, bevelSegments, bevelProfile, sideColor, bevelColor, metallic, roughness, lightYaw, lightPitch, lightIntensity, ambient}` makes real extruded 3D text (merged key by key; lengths in em; `sideColor`/`bevelColor` `""` = derived from the front colour; enabling it on a flat clip also tilts it as a 3D layer, same undo step; `inspect` shows `solid3dFallback` on the clip when it is drawn flat), `animation:{in\|out\|loop:{preset, params, duration, stagger, unit, order, ease, period}}`. The flat v6 keys (`outline*`, `shadow*`, `glow*`, `fillKind`, `animIn`…) still work and land on the well-known layers |
 | `add_text_layer({clip, kind, at})` / `set_text_layer` / `remove_text_layer` / `move_text_layer` / `duplicate_text_layer` | Edit the stack one layer at a time; `add_text_layer` returns `{layerId}`. Strokes take `strokeAlign` center\|outside\|inside, `dash` solid\|dash\|dot\|dashdot with `dashOffset`, `trimStart/trimEnd` for a write-on and `sketchLength/sketchDeviation/sketchSeed` for a hand-drawn wobble (fills take the sketch too). The same four tools also edit a shape clip's stack (`add_shape_layer` … are aliases) |
 | `list_text_looks` / `apply_text_look({clip, look, params})` | One-click recipes (Plain, Shadow, Lift, Hollow, Splice, Outline, Echo, Glitch, Neon, Background, Curve, Gradient, Shine, Chrome, Holographic) that rewrite the stack; the style remembers the look, and re-applying the **same** look with `params` adjusts just those params (a different look starts from its defaults) |
-| `list_text_animations({which, q})` | The In / Out / Loop presets with their typed params and `flags` (`unitLocked`, `orderLocked`, `easeLocked`, `durationLocked` say which controls the preset ignores; `mirrorForOut`, `mode`). Every reveal preset takes `duration`, `stagger`, `unit` (block\|character\|word\|line), `order`, `ease`; loops take `period` (0 = one pass over the clip: hold motion such as `tracking-drift`) and `amount` |
+| `list_text_animations({which, q})` | The In / Out / Loop presets with their typed params and `flags` (`unitLocked`, `orderLocked`, `easeLocked`, `durationLocked`, `staggerLocked` say which controls the preset locks, and changing one fails `bad_args` in `set_text_animation` and `set_text.style.animation`; `mirrorForOut`, `mode`). Every reveal preset takes `duration`, `stagger`, `unit` (block\|character\|word\|line), `order`, `ease`; loops take `period` (0 = one pass over the clip: hold motion such as `tracking-drift`) and `amount` |
 | `set_text_animation({clip, which, preset, …})` / `clear_text_animation` | Set or clear a slot. Switching to a different preset resets its params to that preset's defaults unless `keepControls:true`; `durationOverride` sets the slot's total length; `animators:[…]` installs an inline animator tree instead |
 | `import_text_animation({path, which})` | A Lottie / `.lottie` text layer's animators (After Effects export) or a Drift preset file, saved as a user preset under the slot's `imported` category; `unsupported` lists what was dropped |
 | `apply_text_style_to_all({clip, scope})` | Copy a caption clip's style to the other subtitle clips on its track (or `project`) |
@@ -1076,6 +1091,7 @@ local fake) without rebuilding.
 
 ## Traps
 
+- **A clip's effects stop at the clip's frame.** They run on the clip's own picture, not the canvas, so a vignette or grain on a letterboxed video leaves the bars alone. To treat the whole canvas, add a standalone adjustment layer above the clip: `add_adjustment_layer({effect, at, dur})`.
 - **Every op edits the open timeline.** After `new_timeline` (or `open_composite`), `inspect`, `place_clip` and the rest act inside that timeline until `open_composite({main:true})` or `close_timeline`. `export_video` still renders the main timeline.
 - **A stale bake still plays in the preview.** After an edit under a bake, `play` shows the old picture. `export_video` renders a stale bake's range live by default (`bakes:"fresh"`); `bakes:"all"` reuses the old frames, as the app's Export dialog does when the user picks "Export as is". `list_bakes` says which are stale; `rebake({stale:true})` + `wait_idle({kinds:["bake"]})` makes them fresh, so the export can reuse them. `capture` and `frames` always render live.
 - **Names are for people; labels are for you.** A clip `name` is free text the user renames, so ids kept in it break silently. `set_clip_label({clip, label})` tags a clip with a label that survives renames (the user sees and edits it in the inspector). A split or `duplicate_clip` gives the copy the next number (`intro` → `intro.2`, `intro.3`); the original keeps its label, and a clip that replaces another (a speed ramp, a subtitle conversion, cut and paste) keeps it as well. `find_clips({label, name, asset, track, kind})` returns matching clips in timeline order, with their ids and labels. An unnumbered label also finds its numbered copies, and `label:""` finds the unlabelled clips.

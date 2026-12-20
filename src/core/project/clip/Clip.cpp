@@ -11,14 +11,19 @@ QString clipTypeToString(ClipType v)
 
 QString textLayoutModeToString(TextLayoutMode mode)
 {
-    return mode == TextLayoutMode::AutoHeight ? QStringLiteral("autoHeight")
-                                               : QStringLiteral("fixedBox");
+    switch (mode) {
+    case TextLayoutMode::AutoHeight: return QStringLiteral("autoHeight");
+    case TextLayoutMode::AutoSize: return QStringLiteral("autoSize");
+    case TextLayoutMode::FixedBox: break;
+    }
+    return QStringLiteral("fixedBox");
 }
 
 TextLayoutMode textLayoutModeFromString(const QString &mode)
 {
-    return mode == QStringLiteral("autoHeight") ? TextLayoutMode::AutoHeight
-                                                 : TextLayoutMode::FixedBox;
+    if (mode == QLatin1String("autoHeight"))
+        return TextLayoutMode::AutoHeight;
+    return mode == QLatin1String("autoSize") ? TextLayoutMode::AutoSize : TextLayoutMode::FixedBox;
 }
 
 ClipType clipTypeFromString(const QString &type)
@@ -127,3 +132,10 @@ ClipLayout clipLayoutAt(const Clip &clip, TimeUs relative, QSizeF canvas)
 }
 
 } // namespace drift
+
+namespace drift::json {
+
+template Expected<Clip> read<Clip>(QByteArrayView);
+template QByteArray write<Clip>(const Clip &, bool);
+
+} // namespace drift::json

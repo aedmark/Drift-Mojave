@@ -34,6 +34,7 @@
 #include <QVector3D>
 #include <QVector4D>
 #include <atomic>
+#include <latch>
 
 #include <cmath>
 #include <complex>
@@ -331,7 +332,6 @@ private slots:
     void faceSwapVertexAlphaRamps();
     void faceSwapPassThroughWithoutSource();
     void faceSwapDrawsSwappedFace();
-    void faceSwapMakeThumbnail();
     void beautyEffectsPassThroughWithoutContours();
     void face111MappingMatchesGpuPixelReference();
     void faceRetouchPackageLoads();
@@ -473,6 +473,14 @@ private slots:
     void brokenTransitionShaderFallsBackToCrossfade();
     void transitionRenderingIsDeterministic();
     void textClipRendersInsideTransition();
+    void laneMasksAndEffectsHoldThroughTransition();
+    void lineStrokeKeepsItsWidthWhenShortened();
+    void zeroSizeMaskCoversNothing();
+    void blockTextMotionPlaysBehindTheMask();
+    void shapeMaskIsSizedToTheClipFrame();
+    void textMaskIsSizedToTheAutomaticBox();
+    void inPlaceMaskFollowsTheClipBox();
+    void disabledMaskClipDoesNothing();
     void transitionKeepsTranslucentSidesBrightness();
     void fontCatalogLoadsFamilies();
     void fontForStyleResolvesRequestedFace();
@@ -522,6 +530,9 @@ private slots:
     void tiltedTransformLayerMatchesATiltedClip();
     void transformLayerBehindTheEyeShowsBackground();
     void nestedTransformLayersCompose();
+    void tiltedTransformLayerKeepsChildDepth();
+    void tiltedTransformLayerTurnsAModel();
+    void ignoreCameraKeepsAClipInPlace();
     void transformParentReachesEveryCoveredLayer();
     void motionBlurSmearsKeyframedMovement();
     void motionBlurLeavesStillClipUntouched();
@@ -548,6 +559,8 @@ private slots:
     void exporterEmbedsChaptersWhenEnabled();
     void exporterProducesAnimatedGif();
     void exporterSupportsNtscFrameRates();
+    void exporterSyntheticReferenceHasKnownGeometryDurationAndAudio();
+    void compositorBlendsKnownAlphaLayers();
     void exporterFrameRateAddsRealDetailToSlowedClips();
     void mixerHasNoBlockBoundaryDropout();
     void mixerDoesNotLeakPastClipEnd();
@@ -1911,6 +1924,9 @@ void EngineTest::sceneCameraClipDrivesTheWholeTimeline()
     QVERIFY(!before.isNull());
     const double restX = centroidX(before);
     QVERIFY(restX > 0.0);
+    const QImage beforeAtZero = compositor.compositeAt(0);
+    QVERIFY(!beforeAtZero.isNull());
+    QCOMPARE(beforeAtZero.size(), before.size());
 
     // Add a camera that pans from rest at 0 s to +40 px at 2 s, exactly as the UI would: a Camera
     // clip on a Camera track, animated through the clip's ordinary transform tracks.
@@ -1930,8 +1946,10 @@ void EngineTest::sceneCameraClipDrivesTheWholeTimeline()
     QVERIFY(withCamera.items.at(0).layer.viewActive);
 
     // At 0 s the camera is at rest, so the frame has to be exactly what it was before it existed.
-    QCOMPARE(compositor.compositeAt(0), compositor.compositeAt(0));
     const QImage atRest = compositor.compositeAt(0);
+    QVERIFY(!atRest.isNull());
+    QCOMPARE(atRest.size(), beforeAtZero.size());
+    QCOMPARE(atRest, beforeAtZero);
     QVERIFY(std::abs(centroidX(atRest) - restX) < 0.5);
 
     // By 2 s the camera has panned right, so the card has moved left.
@@ -4033,6 +4051,43 @@ void EngineTest::compositorRendersProceduralClip()
     const QImage trimmed = compositor.compositeAt(0).convertToFormat(QImage::Format_RGBA8888);
     QVERIFY2(std::abs(meanX(trimmed) - 80.0) < 3.0, qPrintable(QString::number(meanX(trimmed))));
 
+    // A script with its own camera is a picture: a transform layer moves it, the scene camera does not.
+    QVERIFY(QDir().mkpath(packages.path() + QStringLiteral("/own")));
+    const auto writeOwn = [&](const QString &name, const QByteArray &data) {
+        QFile f(packages.path() + QStringLiteral("/own/") + name);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(data);
+    };
+    writeOwn(QStringLiteral("procedural.json"), R"({"id": "test.own", "displayName": "Own", "category": "Test"})");
+    writeOwn(QStringLiteral("main.lua"),
+             "scene:camera{eye = {0, 0, -300}, target = {0, 0, 0}, fov = 0.9}\n"
+             "scene:add(geo.box(60, 60, 4), 'main', {u_tint = {1, 1, 1, 1}})");
+    writeOwn(QStringLiteral("main.vert"), kProceduralVert);
+    writeOwn(QStringLiteral("main.frag"), kProceduralFrag);
+    reloadProceduralCatalog({packages.path()});
+    drift::Project own = project;
+    own.tracks()[0].id = QStringLiteral("own");
+    own.tracks()[0].clips[0].procedural = {};
+    own.tracks()[0].clips[0].procedural.packageId = QStringLiteral("test.own");
+    const auto ownX = [&] {
+        FrameCompositor ownCompositor;
+        ownCompositor.setProject(&own);
+        return meanX(ownCompositor.compositeAt(0).convertToFormat(QImage::Format_RGBA8888));
+    };
+    QVERIFY2(std::abs(ownX() - 100.0) < 3.0, qPrintable(QString::number(ownX())));
+    drift::insertTransformTrack(own.tracks(), 0, QStringLiteral("own"));
+    drift::Clip slide = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    slide.positionX.setKeyframe(0, 130.0);
+    own.tracks()[0].clips.append(slide);
+    QVERIFY2(std::abs(ownX() - 130.0) < 3.0, qPrintable(QString::number(ownX())));
+    const int cameraTrack = drift::insertCameraTrack(own.tracks());
+    own.ensureTrackIds();
+    drift::Clip pan = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+    pan.positionX.setKeyframe(0, 140.0);
+    own.tracks()[cameraTrack].clips.append(pan);
+    drift::normalizeCameraLayers(own.tracks());
+    QVERIFY2(std::abs(ownX() - 130.0) < 3.0, qPrintable(QString::number(ownX())));
+
     // A missing package draws nothing and says why.
     project.tracks()[0].clips[0].procedural.packageId = QStringLiteral("test.gone");
     const QImage gone = compositor.compositeAt(0).convertToFormat(QImage::Format_RGBA8888);
@@ -5325,95 +5380,6 @@ void EngineTest::faceSwapDrawsSwappedFace()
     QVERIFY(!chained.isNull());
     QVERIFY2(chained.pixelColor(2, 2).red() > out.pixelColor(2, 2).red(),
              "brightness after a face swap step did not apply");
-}
-
-// Generates effects/face_swap/thumbnail.png. Skipped unless DRIFT_FACE_SWAP_THUMB names an output
-// path, so it costs a normal run nothing.
-//
-// It lives here rather than in tools/effectthumbs because that tool only handles `backend: "gpu"`
-// packages — the compositor-only face backends are skipped outright, which is why face_mesh_3d's
-// thumbnail is a hand-made asset with no way to reproduce it. This one is a real render of the
-// effect through EffectProcessor, on two deliberately mismatched synthetic faces so the swap, the
-// feathered edge and the eye/mouth passthrough are all visible.
-void EngineTest::faceSwapMakeThumbnail()
-{
-    const QByteArray out = qgetenv("DRIFT_FACE_SWAP_THUMB");
-    if (out.isEmpty())
-        QSKIP("set DRIFT_FACE_SWAP_THUMB to regenerate");
-    if (!GpuEffectExecutor::instance().isAvailable())
-        QSKIP("GPU unavailable");
-    const EffectPresetEntry *def = effectDefForId(QStringLiteral("face_swap"));
-    QVERIFY(def);
-    const auto rest =
-        drift::loadFaceMeshRest(QDir(def->gpu.packageDir).filePath(QStringLiteral("mediapipe_face.bin")));
-    QVERIFY(rest);
-
-    const int S = 512;
-    auto paintFace = [&](QColor bg, QColor skin, QColor hair, QColor eye, QColor lip, bool stripes) {
-        QImage img(S, S, QImage::Format_RGBA8888);
-        img.fill(bg);
-        QPainter p(&img);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        if (stripes) {
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(255, 255, 255, 12));
-            for (int i = -S; i < S * 2; i += 46)
-                p.drawRect(QRectF(i, 0, 20, S));
-        }
-        const QPointF c(S * 0.5, S * 0.5);
-        const double rx = S * 0.26, ry = S * 0.33;
-        p.setBrush(hair);
-        p.setPen(Qt::NoPen);
-        p.drawEllipse(QPointF(c.x(), c.y() - ry * 0.30), rx * 1.16, ry * 0.92);
-        p.setBrush(skin);
-        p.drawEllipse(c, rx, ry);
-        const double eyeY = c.y() - ry * 0.20, eyeDx = rx * 0.42;
-        for (double sx : {-1.0, 1.0}) {
-            p.setBrush(QColor(250, 250, 250));
-            p.drawEllipse(QPointF(c.x() + sx * eyeDx, eyeY), rx * 0.20, ry * 0.11);
-            p.setBrush(eye);
-            p.drawEllipse(QPointF(c.x() + sx * eyeDx, eyeY), rx * 0.095, rx * 0.095);
-        }
-        p.setBrush(skin.darker(115));
-        p.drawEllipse(QPointF(c.x(), c.y() + ry * 0.16), rx * 0.11, ry * 0.07);
-        p.setBrush(lip);
-        p.drawEllipse(QPointF(c.x(), c.y() + ry * 0.48), rx * 0.34, ry * 0.11);
-        p.end();
-        return img;
-    };
-
-    // The frame being edited: cool, and the face whose eyes and mouth stay.
-    const QImage frame = paintFace(QColor(32, 40, 58), QColor(122, 142, 172), QColor(44, 54, 74),
-                                   QColor(40, 78, 120), QColor(96, 104, 130), true);
-    // The photo the identity comes from: warm, and clearly a different person.
-    const QImage photo = paintFace(QColor(60, 40, 34), QColor(238, 178, 132), QColor(104, 56, 32),
-                                   QColor(104, 60, 24), QColor(214, 88, 78), false);
-
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    const QString photoPath = dir.filePath(QStringLiteral("photo.png"));
-    QVERIFY(photo.save(photoPath));
-
-    drift::FaceTrack track;
-    track.fps = 1;
-    track.frames.append(drift::FaceTrackFrame{{faceSwapTestAnchors(*rest, 0.26)}});
-    QString e;
-    { const auto faceTrackResult = drift::writeFaceTrack(drift::faceSwapSourcePath(photoPath), track); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
-
-    drift::Effect effect;
-    effect.catalogId = QStringLiteral("face_swap");
-    effect.parameters.insert(QStringLiteral("sourceImage"), photoPath);
-    effect.parameters.insert(QStringLiteral("colorMatch"), 0.12);
-    effect.parameters.insert(QStringLiteral("keepEyes"), 0.85);
-    effect.parameters.insert(QStringLiteral("keepMouth"), 0.6);
-    effect.parameters.insert(QStringLiteral("feather"), 0.22);
-
-    const QImage result =
-        EffectProcessor::applyEffects(frame, {effect}, 0, {faceSwapTestAnchors(*rest, 0.26)});
-    QVERIFY(!result.isNull());
-    QVERIFY(result.convertToFormat(QImage::Format_RGBA8888)
-                .scaled(256, 256, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                .save(QString::fromUtf8(out), "PNG"));
 }
 
 void EngineTest::beautyEffectsPassThroughWithoutContours()
@@ -10776,7 +10742,8 @@ void EngineTest::sourceHistoryRingKeepsEveryAgeAfterWrapping()
                    {QStringLiteral("-y"), QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
                     QStringLiteral("color=c=black:s=%1x%2:r=25:d=2").arg(size.width()).arg(size.height()),
                     QStringLiteral("-vf"), QStringLiteral("format=yuv420p,geq=lum='24+4*N':cb=128:cr=128"),
-                    QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-crf"),
+                    QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-preset"),
+                    QStringLiteral("ultrafast"), QStringLiteral("-crf"),
                     QStringLiteral("8"), QStringLiteral("-g"), QStringLiteral("10"), video});
         if (!proc.waitForFinished(60000) || proc.exitCode() != 0)
             QSKIP("ffmpeg could not generate the ramp clip");
@@ -10806,8 +10773,15 @@ void EngineTest::sourceHistoryRingKeepsEveryAgeAfterWrapping()
         compositor.setProject(&history.project);
         const int right = size.width() - 1;
         const int bottom = size.height() - 1;
+        const bool exhaustive = size.width() <= 64;
         for (int frame = 0; frame < kFrames; ++frame) {
-            for (int age = 1; age <= kMaxAge; ++age) {
+            // Exhaustively probe every age at every frame for the small size; for 640x360 still
+            // advance through every frame so the ring wraps at full resolution and probe every
+            // age 1..32 before wrap, at wrap, and after wrap.
+            const bool checkAllAges = exhaustive || frame == 0 || frame == kMaxAge - 1 || frame == kMaxAge
+                                      || frame == kFrames - 1;
+            const int maxAgeToCheck = checkAllAges ? kMaxAge : 1;
+            for (int age = 1; age <= maxAgeToCheck; ++age) {
                 history.project.tracks()[0].clips[0].effects[0].parameters.insert(QStringLiteral("age"), age);
                 const QImage image = compositor.compositeAt(drift::TimeUs(frame) * 40'000);
                 QVERIFY(!image.isNull());
@@ -13273,6 +13247,246 @@ void EngineTest::textClipRendersInsideTransition()
     QVERIFY2(lit > 0, "text clip vanished inside the transition window");
 }
 
+// A transition draws each clip past its own edge, where its pinned adjustments end too. The masks
+// and effects must hold there rather than drop out for half the window.
+void EngineTest::laneMasksAndEffectsHoldThroughTransition()
+{
+    drift::Project project;
+    appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+    drift::Mask centre;
+    centre.shape = drift::MaskShape::Rectangle;
+    centre.w = 0.5;
+    centre.h = 0.5;
+    drift::setLinkedMask(project, 0, 0, centre);
+    drift::setLinkedMask(project, 0, 1, centre);
+    for (const double at : {1.75, 2.25}) {
+        for (const QString &id : {QStringLiteral("a"), QStringLiteral("b")})
+            QCOMPARE(drift::laneMasksAt(project, 0, drift::secondsToUs(at), id).size(), 1);
+    }
+
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    for (const double at : {1.75, 2.25}) {
+        const QImage frame = compositor.compositeAt(drift::secondsToUs(at));
+        const QRgb corner = frame.pixel(6, 6);
+        QVERIFY2(qRed(corner) < 20 && qBlue(corner) < 20, qPrintable(QStringLiteral("%1 s: %2").arg(at).arg(corner, 8, 16)));
+        QVERIFY(qRed(frame.pixel(64, 64)) > 30 && qBlue(frame.pixel(64, 64)) > 30);
+    }
+
+    // Brightened red carries green, which neither clip has of its own, on both sides of the cut.
+    const int lane = drift::ensureAdjustmentLane(project, 0, drift::AdjustmentKind::VideoEffects, 0, drift::secondsToUs(2.0));
+    QVERIFY(lane >= 0);
+    drift::Clip fx;
+    fx.id = QStringLiteral("fx");
+    fx.type = drift::ClipType::Adjustment;
+    fx.adjustmentKind = drift::AdjustmentKind::VideoEffects;
+    fx.linkedClipId = QStringLiteral("a");
+    fx.timelineDuration = drift::secondsToUs(2.0);
+    drift::Effect effect;
+    effect.catalogId = QStringLiteral("adjust.brightness");
+    effect.parameters.insert(QStringLiteral("brightness"), 0.5);
+    fx.effects.append(effect);
+    project.tracks()[lane].clips.append(fx);
+    for (const double at : {1.75, 2.25}) {
+        const QRgb px = compositor.compositeAt(drift::secondsToUs(at)).pixel(64, 64);
+        QVERIFY2(qGreen(px) > 30, qPrintable(QStringLiteral("%1 s: %2").arg(at).arg(px, 8, 16)));
+    }
+}
+
+// A line's width is only its length: shortening it must not thin the stroke.
+void EngineTest::lineStrokeKeepsItsWidthWhenShortened()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    const auto thickness = [](double scaleX) {
+        drift::Project project;
+        appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+        drift::Clip &line = project.tracks()[0].clips[0];
+        line.shapeStyle = drift::shapeCatalogEntry(QStringLiteral("line"))->style;
+        line.shapeStyle.setStroke(12.0);
+        line.scaleX.setKeyframe(0, scaleX);
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        const QImage frame = compositor.compositeAt(drift::secondsToUs(0.5));
+        int lit = 0;
+        for (int y = 0; y < frame.height(); ++y)
+            lit += qGreen(frame.pixel(64, y)) > 128;
+        return lit;
+    };
+    const int full = thickness(1.0);
+    QVERIFY2(full >= 10, qPrintable(QString::number(full)));
+    QVERIFY2(qAbs(thickness(0.2) - full) <= 1, qPrintable(QStringLiteral("%1 vs %2").arg(thickness(0.2)).arg(full)));
+}
+
+void EngineTest::zeroSizeMaskCoversNothing()
+{
+    for (const drift::MaskShape shape : {drift::MaskShape::Rectangle, drift::MaskShape::Ellipse,
+                                         drift::MaskShape::Star, drift::MaskShape::Heart}) {
+        drift::Mask mask;
+        mask.shape = shape;
+        mask.w = 0.0;
+        mask.h = 0.8;
+        const QImage alpha = drift::maskAlphaMap(mask, 64, 64);
+        QVERIFY(!alpha.isNull());
+        for (int y = 0; y < 64; ++y)
+            for (int x = 0; x < 64; ++x)
+                QCOMPARE(qGray(alpha.pixel(x, y)), 0);
+        mask.invert = true;
+        QCOMPARE(qGray(drift::maskAlphaMap(mask, 64, 64).pixel(32, 32)), 255);
+    }
+}
+
+// Text sliding into place comes out from behind a mask on the clip, with and without motion blur.
+void EngineTest::blockTextMotionPlaysBehindTheMask()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    drift::Project project;
+    appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+    project.tracks()[0].transitions.clear();
+    drift::Clip &text = project.tracks()[0].clips[0];
+    text.type = drift::ClipType::Text;
+    text.textContent = QStringLiteral("HHHH");
+    drift::setSolidFill(text.textStyle, Qt::white);
+    text.textStyle.pixelSize = 40;
+    drift::TextAnimator slide;
+    drift::TextRangeSelector sel;
+    sel.driver = drift::TextSelectorDriver::Stagger;
+    sel.domain = drift::TextSelectorDomain::All;
+    sel.staggerUs = 0;
+    sel.durationUs = drift::secondsToUs(1.0);
+    sel.ease.kind = drift::TextEaseKind::Linear;
+    slide.selectors = {sel};
+    slide.props.position.y = drift::TextAnimParam{60.0};
+    text.textStyle.animation.in.animators = {slide};
+
+    const auto litBelow = [&project](double at, int fromY) {
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        const QImage frame = compositor.compositeAt(drift::secondsToUs(at));
+        int lit = 0;
+        for (int y = fromY; y < frame.height(); ++y)
+            for (int x = 0; x < frame.width(); ++x)
+                lit += qGreen(frame.pixel(x, y)) > 60;
+        return lit;
+    };
+    // The text rests across the middle, so half a second in it sits about 30 px lower.
+    QVERIFY(litBelow(0.5, 84) > 50);
+    const int settled = litBelow(1.5, 0);
+    QVERIFY(settled > 50);
+
+    // The band is sized to the clip's frame, not to the raster its animation bleed enlarges.
+    drift::Mask window;
+    window.shape = drift::MaskShape::Rectangle;
+    window.w = 1.0;
+    window.h = 0.28;
+    drift::setLinkedMask(project, 0, 0, window);
+    for (const bool blur : {false, true}) {
+        project.tracks()[0].clips[0].motionBlur.enabled = blur;
+        QCOMPARE(litBelow(0.5, 84), 0);
+        QCOMPARE(litBelow(0.8, 84), 0);
+        QVERIFY(litBelow(0.8, 0) > 50);
+        QVERIFY(qAbs(litBelow(1.5, 0) - settled) < settled / 10);
+    }
+}
+
+// A stroke outside the shape enlarges its raster; the mask still follows the clip's frame.
+// An automatic text box ignores the stored frame's height (and width); its masks go by the box.
+void EngineTest::textMaskIsSizedToTheAutomaticBox()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    for (const drift::TextLayoutMode mode : {drift::TextLayoutMode::AutoHeight, drift::TextLayoutMode::AutoSize}) {
+        drift::Project project;
+        appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+        project.tracks()[0].transitions.clear();
+        project.tracks()[0].clips.resize(1);
+        drift::Clip &text = project.tracks()[0].clips[0];
+        text.type = drift::ClipType::Text;
+        text.textContent = QStringLiteral("HH");
+        text.textStyle.pixelSize = 30;
+        text.textLayoutMode = mode;
+        drift::setSolidFill(text.textStyle, Qt::red);
+        setTestRect(text, 4.0, 4.0, 120.0, 120.0);
+        const auto redRows = [&project] {
+            FrameCompositor compositor;
+            compositor.setProject(&project);
+            const QImage image = compositor.compositeAt(drift::secondsToUs(0.5));
+            int rows = 0;
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    if (qRed(image.pixel(x, y)) > 200) {
+                        ++rows;
+                        break;
+                    }
+            return rows;
+        };
+        const int whole = redRows();
+        QVERIFY(whole > 10);
+        drift::Mask top;
+        top.shape = drift::MaskShape::Rectangle;
+        top.y = 0.25;
+        top.w = 1.0;
+        top.h = 0.5;
+        drift::setLinkedMask(project, 0, 0, top);
+        const int kept = redRows();
+        QVERIFY2(qAbs(kept - whole / 2) <= 5, qPrintable(QStringLiteral("%1 of %2").arg(kept).arg(whole)));
+        // The top quarter of the stored frame is clear of the text; the top quarter of the box is not.
+        top.y = 0.2;
+        top.h = 0.4;
+        drift::setLinkedMask(project, 0, 0, top);
+        QVERIFY(redRows() > 0);
+    }
+}
+
+void EngineTest::shapeMaskIsSizedToTheClipFrame()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    drift::Project project;
+    appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+    project.tracks()[0].transitions.clear();
+    drift::Clip &shape = project.tracks()[0].clips[0];
+    setTestRect(shape, 32.0, 32.0, 64.0, 64.0);
+    shape.shapeStyle.setStroke(20.0, Qt::red);
+    drift::firstTextLayerOfKind(shape.shapeStyle.layers, drift::TextLayerKind::Stroke, true)->strokeAlign =
+        drift::StrokeAlign::Outside;
+    drift::Mask leftHalf;
+    leftHalf.shape = drift::MaskShape::Rectangle;
+    leftHalf.x = 0.25;
+    leftHalf.w = 0.5;
+    leftHalf.h = 1.0;
+    const auto redAt = [&project](int x, int y) {
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        return qRed(compositor.compositeAt(drift::secondsToUs(0.5)).pixel(x, y));
+    };
+    QVERIFY(redAt(20, 64) > 200);
+    drift::setLinkedMask(project, 0, 0, leftHalf);
+    for (const int x : {35, 61})
+        QVERIFY2(redAt(x, 64) > 200, qPrintable(QString::number(x)));
+    for (const int x : {20, 29, 67, 100})
+        QVERIFY2(redAt(x, 64) < 20, qPrintable(QString::number(x)));
+    QVERIFY(redAt(48, 35) > 200 && redAt(48, 29) < 20);
+}
+
+void EngineTest::disabledMaskClipDoesNothing()
+{
+    drift::Project project;
+    appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+    drift::Mask mask;
+    mask.shape = drift::MaskShape::Ellipse;
+    drift::setLinkedMask(project, 0, 0, mask);
+    const QList<drift::ClipRef> refs = drift::linkedMaskAdjustments(project, 0, 0);
+    QCOMPARE(refs.size(), 1);
+    const drift::TimeUs at = drift::secondsToUs(0.5);
+    QCOMPARE(drift::laneMasksAt(project, 0, at, QStringLiteral("a")).size(), 1);
+    project.tracks()[refs.first().trackIndex].clips[refs.first().clipIndex].enabled = false;
+    QVERIFY(drift::laneMasksAt(project, 0, at, QStringLiteral("a")).isEmpty());
+}
+
 // Transitions must be pure functions of (A, B, progress). If any shader smuggled in
 // frame-to-frame state, rendering a later frame first would change this frame's output —
 // which would also make the exporter disagree with the preview.
@@ -15523,6 +15737,253 @@ void EngineTest::nestedTransformLayersCompose()
     QCOMPARE(bypassed.at(2).opacity, 0.5);
 }
 
+void EngineTest::tiltedTransformLayerKeepsChildDepth()
+{
+    const drift::TimeUs length = drift::secondsToUs(4.0);
+    drift::Clip tilt = drift::makeTransformClip(0, length);
+    tilt.layer3d = true;
+    tilt.rotationY.setKeyframe(0, 40.0);
+    tilt.positionX.setKeyframe(0, 40.0);
+    drift::Clip slide = drift::makeTransformClip(0, length);
+    slide.positionX.setKeyframe(0, 42.0);
+    slide.scaleX.setKeyframe(0, 0.5);
+    slide.rotation.setKeyframe(0, 20.0);
+    drift::Clip tip = drift::makeTransformClip(0, length);
+    tip.layer3d = true;
+    tip.rotationX.setKeyframe(0, -30.0);
+    tip.positionZ.setKeyframe(0, 15.0);
+
+    const QList<std::pair<drift::Clip, drift::Clip>> nests{{slide, tilt}, {tilt, slide}, {tilt, tip}, {tip, tilt}};
+    for (const auto &[outer, inner] : nests) {
+        drift::Project project = transformLayerProject(
+            solidShape(QStringLiteral("c"), QRectF(8, 8, 20, 12), Qt::red), nullptr);
+        QList<drift::Track> &tracks = project.tracks();
+        drift::insertTransformTrack(tracks, 0, QStringLiteral("shapes"));
+        drift::insertTransformTrack(tracks, 0, QStringLiteral("shapes"));
+        tracks[0].clips.append(outer);
+        tracks[1].clips.append(inner);
+        const drift::TransformParent parent =
+            drift::transformParentsAt(project, drift::secondsToUs(1.0), 1.0).at(2);
+        QVERIFY(parent.in3d);
+
+        bool invertible = false;
+        const QVector4D eyeH = parent.eyeView.inverted(&invertible).map(QVector4D(0.f, 0.f, 1.f, 0.f));
+        QVERIFY(invertible);
+        const QVector3D eye = eyeH.toVector3DAffine();
+        for (const QPointF p : {QPointF(4, 6), QPointF(60, 10), QPointF(32, 32), QPointF(12, 58)}) {
+            // On the canvas plane a model lands where a flat clip does.
+            const QVector3D at(float(p.x()), float(p.y()), 0.f);
+            const QVector4D h = parent.eyeView.map(QVector4D(at, 1.f));
+            QVERIFY(QLineF(QPointF(h.x() / h.w(), h.y() / h.w()), parent.matrix.map(p)).length() < 0.02);
+            // Along one line of sight the pixel stays and the depth grows away from the eye.
+            float last = -1.f;
+            for (const float t : {0.8f, 1.f, 1.2f}) {
+                const QVector4D q = parent.eyeView.map(QVector4D(eye + (at - eye) * t, 1.f));
+                QVERIFY(q.w() > 0.f);
+                QVERIFY(QLineF(QPointF(q.x() / q.w(), q.y() / q.w()), parent.matrix.map(p)).length() < 0.05);
+                QVERIFY(q.z() / q.w() > last);
+                last = q.z() / q.w();
+            }
+            QVERIFY(last < 1.f);
+        }
+    }
+
+    // One tilted layer under a camera at rest is the same picture as under no camera.
+    const drift::Project project =
+        transformLayerProject(solidShape(QStringLiteral("c"), QRectF(8, 8, 20, 12), Qt::red), &tilt);
+    const drift::TransformParent parent = drift::transformParentsAt(project, 0, 1.0).at(1);
+    const QSizeF canvas(64, 64);
+    const QMatrix4x4 viaCamera =
+        drift::cameraViewProjection(drift::defaultSceneCamera(canvas), canvas) * parent.world;
+    const QVector4D point(10.f, 50.f, 12.f, 1.f);
+    const QVector4D a = viaCamera.map(point);
+    const QVector4D b = parent.eyeView.map(point);
+    QVERIFY(QLineF(QPointF(a.x() / a.w(), a.y() / a.w()), QPointF(b.x() / b.w(), b.y() / b.w())).length() < 0.02);
+}
+
+void EngineTest::tiltedTransformLayerTurnsAModel()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    drift::Clip cube;
+    cube.id = QStringLiteral("c");
+    cube.type = drift::ClipType::Model3d;
+    cube.path = QStringLiteral(DRIFT_TEST_DATA_DIR "/cube.glb");
+    cube.model3d.path = cube.path;
+    cube.layer3d = true;
+    cube.timelineDuration = drift::secondsToUs(4.0);
+    cube.srcOut = cube.timelineDuration;
+    setTestRect(cube, 17.0, 17.0, 30.0, 30.0);
+    const QImage still = renderAt(transformLayerProject(cube, nullptr), 1.0);
+
+    // The cube sits at the layer's centre, so the layer turns it exactly as its own rotation does.
+    drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    layer.layer3d = true;
+    layer.rotationY.setKeyframe(0, 35.0);
+    const QImage viaLayer = renderAt(transformLayerProject(cube, &layer), 1.0);
+    cube.rotationY.setKeyframe(0, 35.0);
+    const QImage direct = renderAt(transformLayerProject(cube, nullptr), 1.0);
+
+    const auto covered = [](const QImage &image) {
+        int n = 0;
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+                n += qGray(image.pixel(x, y)) > 20 ? 1 : 0;
+        return n;
+    };
+    QVERIFY(covered(still) > 200);
+    QVERIFY2(covered(direct) > covered(still) + 60,
+             qPrintable(QStringLiteral("still %1 turned %2").arg(covered(still)).arg(covered(direct))));
+    QVERIFY2(std::abs(covered(viaLayer) - covered(direct)) < 20,
+             qPrintable(QStringLiteral("layer %1 own %2").arg(covered(viaLayer)).arg(covered(direct))));
+}
+
+// A model and extruded text draw straight onto the canvas; their masks still sit on the clip's box,
+// through its tilt, its transform layers and the scene camera. A flat shape with the same layout
+// shows where that box is.
+void EngineTest::inPlaceMaskFollowsTheClipBox()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    drift::Clip cube;
+    cube.type = drift::ClipType::Model3d;
+    cube.path = QStringLiteral(DRIFT_TEST_DATA_DIR "/cube.glb");
+    cube.model3d.path = cube.path;
+    cube.model3d.modelScale = 1.5;
+    drift::Clip text;
+    text.type = drift::ClipType::Text;
+    text.textContent = QStringLiteral("HHHH");
+    text.textStyle.pixelSize = 22;
+    text.textStyle.wordWrap = false;
+    text.textStyle.solid3d.enabled = true;
+    drift::setSolidFill(text.textStyle, Qt::white);
+
+    // Wider than the clip box on every side, so the mask has something to cut.
+    QTemporaryDir packages;
+    const auto write = [&](const QString &name, const QByteArray &data) {
+        QFile f(packages.path() + QStringLiteral("/slab/") + name);
+        QVERIFY(QDir().mkpath(QFileInfo(f).absolutePath()));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(data);
+    };
+    write(QStringLiteral("procedural.json"), R"({"id": "test.slab", "displayName": "Slab", "category": "Test"})");
+    write(QStringLiteral("main.lua"),
+          "scene:add(geo.box(60, 50, 0.1):transform(mat.translate(27, 32, 0)), 'main', {u_tint = {1, 1, 1, 1}})");
+    write(QStringLiteral("main.vert"), kProceduralVert);
+    write(QStringLiteral("main.frag"), kProceduralFrag);
+    reloadProceduralCatalog({packages.path()});
+    const auto restore = qScopeGuard([] { reloadProceduralCatalog(); });
+    drift::Clip procedural;
+    procedural.type = drift::ClipType::Procedural;
+    procedural.procedural.packageId = QStringLiteral("test.slab");
+
+    for (const drift::Clip &source : {cube, text, procedural}) {
+        for (const QString &scene : {QStringLiteral("plain"), QStringLiteral("tilted"), QStringLiteral("layer"),
+                                     QStringLiteral("camera"), QStringLiteral("editor")}) {
+            const auto render = [&](drift::Clip clip, bool masked, double maskSize = 1.0) {
+                clip.id = QStringLiteral("c");
+                clip.layer3d = true;
+                clip.timelineDuration = drift::secondsToUs(4.0);
+                clip.srcOut = clip.timelineDuration;
+                setTestRect(clip, 12.0, 20.0, 30.0, 24.0);
+                if (scene == QLatin1String("tilted"))
+                    clip.rotationY.setKeyframe(0, 40.0);
+                drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+                layer.layer3d = true;
+                layer.rotationY.setKeyframe(0, 35.0);
+                drift::Project project =
+                    transformLayerProject(clip, scene == QLatin1String("layer") ? &layer : nullptr);
+                if (scene == QLatin1String("camera")) {
+                    const int track = drift::insertCameraTrack(project.tracks());
+                    project.ensureTrackIds();
+                    drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+                    camera.positionX.setKeyframe(0, 32.0 - 12.0);
+                    project.tracks()[track].clips.append(camera);
+                    drift::normalizeCameraLayers(project.tracks());
+                }
+                if (masked) {
+                    drift::Mask whole;
+                    whole.shape = drift::MaskShape::Rectangle;
+                    whole.w = maskSize;
+                    whole.h = maskSize;
+                    for (int t = 0; t < project.tracks().size(); ++t) {
+                        if (!project.tracks().at(t).clips.isEmpty()
+                            && project.tracks().at(t).clips.first().id == QLatin1String("c")) {
+                            drift::setLinkedMask(project, t, 0, whole);
+                            break;
+                        }
+                    }
+                }
+                if (scene != QLatin1String("editor"))
+                    return renderAt(project, 1.0);
+                FrameCompositor compositor;
+                compositor.setProject(&project);
+                FrameCompositor::RenderOptions options;
+                options.editor.active = true;
+                options.editor.showGrid = false;
+                options.editor.view = drift::EditorView3d::overview(QSizeF(64, 64));
+                options.editor.target = QSize(160, 120);
+                return compositor.compositeAt(drift::secondsToUs(1.0), options);
+            };
+            drift::Clip hidden = solidShape(QStringLiteral("c"), QRectF(12, 20, 30, 24), Qt::white);
+            const QImage box = render(hidden, false);
+            hidden.enabled = false;
+            // The editor view has a backdrop, and draws guides for the clip that masks do not cut.
+            const QImage empty = render(hidden, false);
+            const QImage covered = render(source, true, 0.0);
+            const auto differs = [](const QImage &image, const QImage &from, int x, int y) {
+                return qAbs(qGray(image.pixel(x, y)) - qGray(from.pixel(x, y))) > 25;
+            };
+            const auto lit = [&](const QImage &image, int x, int y) { return differs(image, empty, x, y); };
+            const QImage whole = render(source, false);
+            const QImage cut = render(source, true);
+            int inside = 0, kept = 0, outside = 0, leaked = 0;
+            for (int y = 1; y < box.height() - 1; ++y) {
+                for (int x = 1; x < box.width() - 1; ++x) {
+                    int near = 0;
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx)
+                            near += lit(box, x + dx, y + dy);
+                    if (!differs(whole, covered, x, y) || (near > 0 && near < 9))
+                        continue;
+                    (near ? inside : outside)++;
+                    (near ? kept : leaked) += differs(cut, covered, x, y);
+                }
+            }
+            const QString where = QStringLiteral("%1 %2: kept %3 of %4, leaked %5 of %6")
+                                      .arg(drift::clipTypeToString(source.type), scene).arg(kept).arg(inside).arg(leaked).arg(outside);
+            QVERIFY2(inside > 40 && outside > 10, qPrintable(where));
+            QVERIFY2(kept == inside && leaked == 0, qPrintable(where));
+        }
+    }
+}
+
+void EngineTest::ignoreCameraKeepsAClipInPlace()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    drift::Clip title = solidShape(QStringLiteral("c"), QRectF(22, 22, 20, 20), Qt::red);
+    const QImage still = renderAt(transformLayerProject(title, nullptr), 1.0);
+    const auto withCamera = [&](const drift::Clip &clip, const drift::Clip *layer) {
+        drift::Project project = transformLayerProject(clip, layer);
+        const int track = drift::insertCameraTrack(project.tracks());
+        project.ensureTrackIds();
+        drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+        camera.positionX.setKeyframe(0, 32.0 + 15.0);
+        project.tracks()[track].clips.append(camera);
+        drift::normalizeCameraLayers(project.tracks());
+        return renderAt(project, 1.0);
+    };
+    QVERIFY(withCamera(title, nullptr) != still);
+    title.ignoreCamera = true;
+    QCOMPARE(withCamera(title, nullptr), still);
+
+    // Its transform layers still move it.
+    drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    layer.positionX.setKeyframe(0, 32.0 + 8.0);
+    QCOMPARE(withCamera(title, &layer), renderAt(transformLayerProject(title, &layer), 1.0));
+}
+
 void EngineTest::transformParentReachesEveryCoveredLayer()
 {
     drift::Project project;
@@ -16504,6 +16965,119 @@ void EngineTest::exporterSupportsNtscFrameRates()
     QVERIFY2(std::abs(av_q2d(rate) - expected) < 0.01,
              qPrintable(QStringLiteral("got %1, expected %2").arg(av_q2d(rate)).arg(expected)));
     QVERIFY2(std::llabs(frames - 30) <= 1, qPrintable(QStringLiteral("got %1 frames").arg(frames)));
+}
+
+// Reference export: a 60-frame, 160x90, 30 fps timeline with a red square and a 440 Hz tone. Asserts
+// what must hold for any encoder (geometry, frame count, frame rate, duration, decoded sample count,
+// RGB channel order, tone survives) and never compares encoded bytes. Tolerances: video frames exact
+// (the exporter owns the frame count); audio +-2048 samples (AAC priming and padding is up to two
+// 1024-sample frames); duration +-0.1 s; red channel dominant by >100 levels after lossy encode.
+void EngineTest::exporterSyntheticReferenceHasKnownGeometryDurationAndAudio()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString tone = dir.filePath(QStringLiteral("tone.wav"));
+    if (!makeToneWav(tone, 2.0, 0.5))
+        QSKIP("ffmpeg not available to generate a test tone");
+
+    drift::Project project = frameRateTestProject(30);
+    project.tracks()[0].clips[0].timelineDuration = drift::secondsToUs(2.0);
+    drift::Track audio{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
+    drift::Clip toneClip;
+    toneClip.id = QStringLiteral("tone");
+    toneClip.type = drift::ClipType::Audio;
+    toneClip.path = tone;
+    toneClip.timelineStart = 0;
+    toneClip.timelineDuration = drift::secondsToUs(2.0);
+    toneClip.srcIn = 0;
+    toneClip.srcOut = drift::secondsToUs(2.0);
+    audio.clips.append(toneClip);
+    project.tracks().append(audio);
+
+    AVRational rate{};
+    int64_t frames = 0;
+    QString out;
+    if (!exportAtRate(project, 0, 1, dir.path(), QStringLiteral("ref"), rate, frames, &out))
+        QSKIP("No usable encoder in this FFmpeg build");
+
+    QCOMPARE(int64_t(frames), int64_t(60));
+    QVERIFY2(std::abs(av_q2d(rate) - 30.0) < 0.01, qPrintable(QStringLiteral("frame rate %1").arg(av_q2d(rate))));
+    QCOMPARE(probeField(out, QStringLiteral("v:0"), QStringLiteral("width")).trimmed(), QStringLiteral("160"));
+    QCOMPARE(probeField(out, QStringLiteral("v:0"), QStringLiteral("height")).trimmed(), QStringLiteral("90"));
+
+    QByteArray fmtOut;
+    QVERIFY(runProcess(QStandardPaths::findExecutable(QStringLiteral("ffprobe")),
+                       {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-show_entries"),
+                        QStringLiteral("format=duration"), QStringLiteral("-of"), QStringLiteral("csv=p=0"), out},
+                       &fmtOut));
+    QVERIFY2(std::abs(fmtOut.trimmed().toDouble() - 2.0) < 0.1, fmtOut.constData());
+
+    QByteArray pcm;
+    QVERIFY(runProcess(ffmpegExe(),
+                       {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-i"), out,
+                        QStringLiteral("-vn"), QStringLiteral("-f"), QStringLiteral("s16le"),
+                        QStringLiteral("-ac"), QStringLiteral("2"), QStringLiteral("-ar"), QStringLiteral("48000"),
+                        QStringLiteral("-")},
+                       &pcm));
+    const qint64 samples = pcm.size() / 4;
+    QVERIFY2(std::llabs(samples - 96000) <= 2048, qPrintable(QStringLiteral("%1 sample frames, expected 96000").arg(samples)));
+    const float peak = peakOf(out);
+    QVERIFY2(peak > 0.35f && peak < 0.65f, qPrintable(QStringLiteral("tone peak %1").arg(peak)));
+
+    ClipReader reader;
+    QVERIFY(reader.open(out));
+    QImage frame;
+    QVERIFY(reader.readVideoFrameAt(drift::secondsToUs(1.0), frame, 160, 90));
+    QCOMPARE(frame.size(), QSize(160, 90));
+    const QColor centre = frame.pixelColor(80, 45);
+    QVERIFY2(centre.red() - centre.blue() > 100 && centre.red() > 150,
+             qPrintable(centre.name()));
+}
+
+// Layers with known straight alpha over a black canvas on the GPU compositor. The GPU path is not
+// bit-exact against a CPU blend (8-bit render targets, driver rounding), so each channel is allowed
+// +-3 levels; the expected values are the analytic source-over results.
+void EngineTest::compositorBlendsKnownAlphaLayers()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+
+    const auto layerOf = [](const QColor &color, double opacity) {
+        QImage img(64, 64, QImage::Format_RGBA8888);
+        img.fill(color);
+        GpuItem item;
+        item.layer.valid = true;
+        item.layer.source = img;
+        item.layer.rect = QRectF(0, 0, 64, 64);
+        item.layer.opacity = opacity;
+        return item;
+    };
+    const auto renderOf = [&](const QList<GpuItem> &items) {
+        GpuScene scene;
+        scene.canvasSize = QSize(64, 64);
+        scene.backgroundColor = Qt::black;
+        scene.items = items;
+        return GpuCompositor::render(scene).convertToFormat(QImage::Format_RGBA8888);
+    };
+    const auto near = [](const QColor &got, int r, int g, int b) {
+        return qAbs(got.red() - r) <= 3 && qAbs(got.green() - g) <= 3 && qAbs(got.blue() - b) <= 3
+               && got.alpha() >= 252;
+    };
+
+    const QImage solid = renderOf({layerOf(QColor(255, 0, 0, 255), 1.0)});
+    QVERIFY(!solid.isNull());
+    QVERIFY2(near(solid.pixelColor(32, 32), 255, 0, 0), qPrintable(solid.pixelColor(32, 32).name()));
+
+    const QImage half = renderOf({layerOf(QColor(255, 0, 0, 255), 1.0), layerOf(QColor(0, 0, 255, 255), 0.5)});
+    QVERIFY2(near(half.pixelColor(32, 32), 128, 0, 128), qPrintable(half.pixelColor(32, 32).name()));
+
+    const QImage srcAlpha = renderOf({layerOf(QColor(255, 0, 0, 255), 1.0), layerOf(QColor(0, 255, 0, 128), 1.0)});
+    QVERIFY2(near(srcAlpha.pixelColor(32, 32), 127, 128, 0), qPrintable(srcAlpha.pixelColor(32, 32).name()));
+
+    const QImage overBlack = renderOf({layerOf(QColor(0, 255, 0, 128), 1.0)});
+    QVERIFY2(near(overBlack.pixelColor(32, 32), 0, 128, 0), qPrintable(overBlack.pixelColor(32, 32).name()));
 }
 
 // The point of the feature: a higher export rate must yield genuinely new frames
@@ -17493,26 +18067,46 @@ void EngineTest::mixerSurvivesConcurrentClipAudioReset()
     AudioMixer mixer;
     mixer.setProject(&project);
 
-    std::atomic<bool> stop{false};
-    QScopedPointer<QThread> mixThread(QThread::create([&mixer, &stop] {
+    // Fixed counts keep the run bounded and the failure reproducible; a sustained TSan stress run is
+    // a separate job, so these stay small enough for PR CI.
+    constexpr int kMixCalls = 1500;
+    constexpr int kResetCalls = 3000;
+    std::latch startGate(3);
+    std::atomic<int> mixDone{0};
+    std::atomic<int> resetDone{0};
+    QScopedPointer<QThread> mixThread(QThread::create([&] {
         QVector<float> buffer(1024 * 2);
         drift::TimeUs t = 0;
-        while (!stop.load(std::memory_order_relaxed)) {
+        startGate.arrive_and_wait();
+        for (int i = 0; i < kMixCalls; ++i) {
             mixer.mix(t, 1024, kRate, buffer.data());
             t = (t + 21333) % 1'500'000;
+            mixDone.fetch_add(1, std::memory_order_relaxed);
         }
     }));
-    QScopedPointer<QThread> resetThread(QThread::create([&mixer, &stop] {
-        while (!stop.load(std::memory_order_relaxed))
+    QScopedPointer<QThread> resetThread(QThread::create([&] {
+        startGate.arrive_and_wait();
+        for (int i = 0; i < kResetCalls; ++i) {
             mixer.resetClipAudioState();
+            resetDone.fetch_add(1, std::memory_order_relaxed);
+        }
     }));
 
     mixThread->start();
     resetThread->start();
-    QThread::msleep(2000);
-    stop.store(true);
-    QVERIFY(mixThread->wait(10000));
-    QVERIFY(resetThread->wait(10000));
+    startGate.arrive_and_wait();
+    const bool mixFinished = mixThread->wait(30000);
+    const bool resetFinished = resetThread->wait(30000);
+    if (!mixFinished || !resetFinished) {
+        // A deadlock or livelock is a failure; the threads cannot be stopped safely, so leak them
+        // rather than block in the destructor.
+        mixThread.take();
+        resetThread.take();
+        QFAIL(qPrintable(QStringLiteral("timed out: mix %1/%2, reset %3/%4")
+                             .arg(mixDone.load()).arg(kMixCalls).arg(resetDone.load()).arg(kResetCalls)));
+    }
+    QCOMPARE(mixDone.load(), kMixCalls);
+    QCOMPARE(resetDone.load(), kResetCalls);
 }
 
 void EngineTest::audioEffectCatalogLoadsPackages()

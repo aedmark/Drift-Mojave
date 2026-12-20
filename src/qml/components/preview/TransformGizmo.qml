@@ -51,9 +51,9 @@ Item {
     readonly property real touchTolerance: 22
     readonly property var pose: livePose || box
     readonly property var geometry: {
-        void EditorState.preview.gizmoTool
-        void EditorState.preview.gizmoOrientation
-        void EditorState.preview.viewRevision
+        Reactive.dependsOn(EditorState.preview.gizmoTool)
+        Reactive.dependsOn(EditorState.preview.gizmoOrientation)
+        Reactive.dependsOn(EditorState.preview.viewRevision)
         return pose ? EditorState.preview.gizmoGeometry(pose, sx, handleSize, viewport) : null
     }
 
@@ -86,8 +86,8 @@ Item {
     function pickAt(x, y, tolerance) {
         if (!pose || !geometry || !geometry.valid)
             return ""
-        void EditorState.preview.gizmoTool
-        void EditorState.preview.gizmoOrientation
+        Reactive.dependsOn(EditorState.preview.gizmoTool)
+        Reactive.dependsOn(EditorState.preview.gizmoOrientation)
         return EditorState.preview.gizmoPick(pose, sx, handleSize, x, y, tolerance, viewport)
     }
 

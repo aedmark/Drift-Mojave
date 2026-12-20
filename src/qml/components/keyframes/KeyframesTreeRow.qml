@@ -21,20 +21,19 @@ Item {
     readonly property bool empty: row.type === ""
     readonly property color accent: Theme.keyframeCurveColor(isGroup || empty ? "" : row.keyProp)
     readonly property real halfFrame: {
-        void EditorState.tracksRevision
-        return 0.5 / Math.max(1, EditorState.projectFile.projectFps())
+        return 0.5 / Math.max(1, EditorState.projectFile.projectFps)
     }
     readonly property bool hasKeys: !isGroup && row.keys.length > 0
     readonly property bool keyHere: {
-        void row
+        Reactive.dependsOn(row)
         return !isGroup && rowsModel.refsAt(rowIndex, displayPlayhead, halfFrame).length > 0
     }
     readonly property bool hasPrev: {
-        void row
+        Reactive.dependsOn(row)
         return hasKeys && rowsModel.prevKeyTime([rowIndex], playhead) >= 0
     }
     readonly property bool hasNext: {
-        void row
+        Reactive.dependsOn(row)
         return hasKeys && rowsModel.nextKeyTime([rowIndex], playhead) >= 0
     }
 

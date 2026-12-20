@@ -6,7 +6,7 @@ Item {
 
     property int clipDataRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: clipData.id !== ""
@@ -18,17 +18,16 @@ Item {
     readonly property bool supportsMotionBlur: hasSelection && clipKind !== "audio" && clipKind !== "model3d"
                                                && clipKind !== "procedural" && !isTransformLayer
                                                && !(clipKind === "adjustment" && clipData.adjustmentKind === "camera")
+    readonly property bool supportsIgnoreCamera: hasSelection && clipKind !== "audio" && clipKind !== "adjustment"
     // The transform clips over this one, innermost first; the nearest names its frame.
     readonly property list<transformParentRef> transformParents: hasSelection ? clipData.transformParents : []
     readonly property string parentName: transformParents.length > 0
                                          ? (transformParents[0].name || qsTr("Transform")) : ""
     readonly property int canvasW: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectWidth())
+        return Math.max(1, EditorState.projectFile.projectWidth)
     }
     readonly property int canvasH: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectHeight())
+        return Math.max(1, EditorState.projectFile.projectHeight)
     }
 
     readonly property var propOpacity: { "key": "opacity", "label": qsTr("Opacity"), "def": 1.0, "decimals": 2 }
@@ -58,8 +57,8 @@ Item {
     // multiplies both axes by the same factor.
     property int liveRevision: 0
     readonly property real scaleAtPlayhead: {
-        void clipDataRevision
-        void liveRevision
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(liveRevision)
         if (!hasSelection)
             return 1
         return transformAt("scaleX", 1)
@@ -718,12 +717,31 @@ Item {
                 // would otherwise sever it and leave the switch stale on the next clip.
                 Binding on checked {
                     value: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return root.clipData.layer3d
                     }
                 }
                 onToggled: EditorState.setClipLayer3d(EditorState.selectedTrack,
                                                       EditorState.selectedClip, checked)
+            }
+
+            ThemedSwitch {
+                visible: root.supportsIgnoreCamera
+                text: qsTr("Ignore camera")
+                tooltip: qsTr("Keep this clip fixed on screen while the scene camera moves. Transform layers above it still apply.")
+                SearchAnchor {
+                    searchId: "transform-ignore-camera"
+                    title: qsTr("Ignore camera")
+                    keywords: "scene camera fixed stick screen hud overlay"
+                }
+                Binding on checked {
+                    value: {
+                        Reactive.dependsOn(root.clipDataRevision)
+                        return root.clipData.ignoreCamera
+                    }
+                }
+                onToggled: EditorState.setClipIgnoreCamera(EditorState.selectedTrack,
+                                                           EditorState.selectedClip, checked)
             }
 
             WorkspaceLink {
@@ -762,7 +780,7 @@ Item {
                         text: modelData + "°"
                         tooltip: qsTr("Corrects the source's own rotation losslessly — unlike Rotation above, this changes decoding, not just the on-screen box.")
                         selected: {
-                            void root.clipDataRevision
+                            Reactive.dependsOn(root.clipDataRevision)
                             return Number(root.clipData.orientation) === modelData
                         }
                         onClicked: EditorState.setClipOrientation(
@@ -791,7 +809,7 @@ Item {
                 ThemedChip {
                     text: qsTr("Flip H")
                     selected: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return !!root.clipData.flipH
                     }
                     onClicked: EditorState.setClipFlip(
@@ -801,7 +819,7 @@ Item {
                 ThemedChip {
                     text: qsTr("Flip V")
                     selected: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return !!root.clipData.flipV
                     }
                     onClicked: EditorState.setClipFlip(
@@ -824,7 +842,7 @@ Item {
                 tooltip: qsTr("Blurs the clip's keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.")
                 Binding on checked {
                     value: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return root.clipData.motionBlur
                     }
                 }
@@ -845,7 +863,7 @@ Item {
                 Binding on value {
                     when: !shutterSlider.pressed
                     value: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return root.clipData.motionBlurShutter
                     }
                 }
@@ -871,7 +889,7 @@ Item {
                         required property var modelData
                         text: modelData.label
                         selected: {
-                            void root.clipDataRevision
+                            Reactive.dependsOn(root.clipDataRevision)
                             return root.clipData.motionBlurQuality === modelData.id
                         }
                         onClicked: EditorState.setClipMotionBlur(

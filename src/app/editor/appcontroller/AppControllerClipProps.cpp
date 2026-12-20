@@ -1,4 +1,5 @@
 #include "engine/compositor/FrameCompositor.h"
+#include "engine/compositor/ScriptedText.h"
 #include "engine/platform/AndroidUri.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
 #include "core/animation/VelocityEnvelope.h"
@@ -804,6 +805,7 @@ void AppController::setClipTextContent(int trackIndex, int clipIndex, const QStr
     const drift::Project before = m_project;
     clip.textContent = trimmed;
     clip.name = clip.textContent.left(32);
+    settleAutoSizedText(clip);
     pushProjectEdit(before, tr("Text updated"));
     finishEdit(tr("Text updated"));
 }
@@ -875,6 +877,7 @@ void AppController::commitTextEdit(int trackIndex, int clipIndex, const QString 
     if (m_previewDragActive) {
         clip.textContent = trimmed;
         clip.name = trimmed.left(32);
+        settleAutoSizedText(clip);
         m_previewDragDirty = true;
         commitPreviewDrag();
         return;
@@ -886,6 +889,7 @@ void AppController::commitTextEdit(int trackIndex, int clipIndex, const QString 
     const drift::Project before = m_project;
     clip.textContent = trimmed;
     clip.name = trimmed.left(32);
+    settleAutoSizedText(clip);
     pushProjectEdit(before, tr("Text updated"));
     finishEdit(tr("Text updated"));
 }
@@ -1299,6 +1303,46 @@ void AppController::seekToSubtitleCue(int trackIndex, int clipIndex, int cueInde
     setPlayheadSeconds(drift::usToSeconds(clip.timelineStart + clip.subtitleCues.at(cueIndex).startUs));
 }
 
+FrameCompositor::TextEditGeometry AppController::textGeometryAtPlayhead(const drift::Clip &clip) const
+{
+    const QString text = !clip.textScript.isEmpty() ? drift::scriptedTextAt(m_project, clip, m_playheadUs).text
+        : clip.textContent.isEmpty()                ? clip.name
+                                                    : clip.textContent;
+    return FrameCompositor::textEditGeometry(clip, text, m_playheadUs, m_project.width(), m_project.height(), 1.0);
+}
+
+namespace {
+
+void offsetPosition(drift::KeyframeTrack<double> &track, double delta, double fallback)
+{
+    if (qFuzzyIsNull(delta))
+        return;
+    if (track.isEmpty()) {
+        track.setKeyframe(0, fallback + delta);
+        return;
+    }
+    for (const drift::TimeUs time : track.keyframes().keys())
+        track.keyframeRef(time)->value += delta;
+}
+
+} // namespace
+
+// Makes the frame of a text clip that hugs its text the box drawn at the playhead, without moving it.
+// The frame is the clip's pivot, and what other clips and tools measure it by.
+void AppController::settleAutoSizedText(drift::Clip &clip)
+{
+    if (clip.type != drift::ClipType::Text || clip.textLayoutMode != drift::TextLayoutMode::AutoSize)
+        return;
+    const QRectF box = textGeometryAtPlayhead(clip).boundsRect;
+    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip.timelineStart);
+    const auto layout = drift::clipLayoutAt(clip, relative, QSizeF(m_project.width(), m_project.height()));
+    clip.frameW = qMax(1.0, box.width() / qMax(1e-6, qAbs(layout.scaleX)));
+    clip.frameH = qMax(1.0, box.height() / qMax(1e-6, qAbs(layout.scaleY)));
+    const QPointF moved = box.center() - textGeometryAtPlayhead(clip).boundsRect.center();
+    offsetPosition(clip.positionX, moved.x(), m_project.width() * 0.5);
+    offsetPosition(clip.positionY, moved.y(), m_project.height() * 0.5);
+}
+
 void AppController::setTextLayoutMode(int trackIndex, int clipIndex, const QString &mode)
 {
     drift::Clip *clip = textClipAt(trackIndex, clipIndex);
@@ -1312,9 +1356,7 @@ void AppController::setTextLayoutMode(int trackIndex, int clipIndex, const QStri
 
     const drift::Project before = m_project;
     const auto baselineOnCanvas = [&]() {
-        const QString text = clip->textContent.isEmpty() ? clip->name : clip->textContent;
-        const auto geometry = FrameCompositor::textEditGeometry(*clip, text, m_playheadUs,
-                                                                m_project.width(), m_project.height(), 1.0);
+        const auto geometry = textGeometryAtPlayhead(*clip);
         const auto *paragraph = geometry.set ? geometry.set->paragraph.get() : nullptr;
         const double baseline = paragraph && !paragraph->lineBaseline.isEmpty()
             ? paragraph->lineBaseline.first() : 0.0;
@@ -1323,19 +1365,12 @@ void AppController::setTextLayoutMode(int trackIndex, int clipIndex, const QStri
         transform.translate(center.x(), center.y());
         transform.rotate(geometry.rotation);
         transform.translate(-center.x(), -center.y());
-        return transform.map(geometry.layoutRect.topLeft() + QPointF(0.0, baseline));
+        const double alignedEdge = clip->textStyle.align == drift::TextAlign::Left    ? 0.0
+                                   : clip->textStyle.align == drift::TextAlign::Right ? geometry.layoutRect.width()
+                                                                                      : geometry.layoutRect.width() * 0.5;
+        return transform.map(geometry.layoutRect.topLeft() + QPointF(alignedEdge, baseline));
     };
     const QPointF beforeBaseline = baselineOnCanvas();
-    const auto offset = [](drift::KeyframeTrack<double> &track, double delta, double fallback) {
-        if (qFuzzyIsNull(delta))
-            return;
-        if (track.isEmpty()) {
-            track.setKeyframe(0, fallback + delta);
-            return;
-        }
-        for (const drift::TimeUs time : track.keyframes().keys())
-            track.keyframeRef(time)->value += delta;
-    };
     if (upgradeBounds && clip->textStyle.boxEnabled) {
         const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip->timelineStart);
         const auto layout = drift::clipLayoutAt(*clip, relative, QSizeF(m_project.width(), m_project.height()));
@@ -1348,16 +1383,20 @@ void AppController::setTextLayoutMode(int trackIndex, int clipIndex, const QStri
         const double bottom = qMax(0.0, clip->textStyle.boxPaddingInsets().bottom());
         clip->frameW = qMax(1.0, clip->frameW + (left + right) * contentScale / sx);
         clip->frameH = qMax(1.0, clip->frameH + (top + bottom) * contentScale / sy);
-        offset(clip->positionX, (right - left) * 0.5 * contentScale, m_project.width() * 0.5);
-        offset(clip->positionY, (bottom - top) * 0.5 * contentScale, m_project.height() * 0.5);
+        offsetPosition(clip->positionX, (right - left) * 0.5 * contentScale, m_project.width() * 0.5);
+        offsetPosition(clip->positionY, (bottom - top) * 0.5 * contentScale, m_project.height() * 0.5);
     }
     clip->textPaddingInsideBounds = true;
-    if (modeChanged)
+    if (modeChanged && clip->textLayoutMode == drift::TextLayoutMode::AutoSize) {
+        settleAutoSizedText(*clip);
+    } else if (modeChanged && next != drift::TextLayoutMode::AutoSize) {
         clip->frameH = textAutoHeight(trackIndex, clipIndex, clip->frameW);
+    }
     clip->textLayoutMode = next;
+    settleAutoSizedText(*clip);
     const QPointF correction = beforeBaseline - baselineOnCanvas();
-    offset(clip->positionX, correction.x(), m_project.width() * 0.5);
-    offset(clip->positionY, correction.y(), m_project.height() * 0.5);
+    offsetPosition(clip->positionX, correction.x(), m_project.width() * 0.5);
+    offsetPosition(clip->positionY, correction.y(), m_project.height() * 0.5);
     pushProjectEdit(before, tr("Change text box mode"));
     finishEdit(tr("Text box mode updated"));
 }
@@ -1393,6 +1432,7 @@ void AppController::patchTextStyle(int trackIndex, int clipIndex, const QVariant
     const bool wasSolid = s.solid3d.enabled;
     applyTextStylePatch(s, m);
     tiltNewSolidText(*clip, wasSolid);
+    settleAutoSizedText(*clip);
     pushProjectEdit(before, tr("Edit text style"));
     finishEdit(tr("Text style updated"));
 }
@@ -1461,6 +1501,7 @@ void AppController::previewPatchTextStyle(int trackIndex, int clipIndex, const Q
         return;
     beginImplicitPreviewDrag(tr("Edit text style"));
     applyTextStylePatch(clip->textStyle, m);
+    settleAutoSizedText(*clip);
     emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("style.*")});
 }
 
@@ -1653,18 +1694,7 @@ void AppController::applyTextStylePatch(drift::TextStyle &s, const QVariantMap &
     applyLegacyTextAnimationPatch(&s.animation, QStringLiteral("animIn"), m.value(QStringLiteral("animIn")).toMap());
     applyLegacyTextAnimationPatch(&s.animation, QStringLiteral("animOut"), m.value(QStringLiteral("animOut")).toMap());
 
-    // A hand-edited style is no longer the pack it came from, so the picker stops showing one as
-    // selected. Alignment and wrapping are layout, not look, and leave the pack intact.
-    static const QSet<QString> kLayoutOnlyKeys = {QStringLiteral("align"), QStringLiteral("valign"),
-                                                  QStringLiteral("wordWrap"), QStringLiteral("scroll"),
-                                                  QStringLiteral("scrollEnterOffscreen"),
-                                                  QStringLiteral("scrollExitOffscreen")};
-    for (auto it = m.constBegin(); it != m.constEnd(); ++it) {
-        if (!kLayoutOnlyKeys.contains(it.key())) {
-            s.packId.clear();
-            break;
-        }
-    }
+    // Keep the originating preset so the inspector can show changes and update matching clips.
 }
 
 namespace {
@@ -1699,10 +1729,12 @@ void AppController::applyTextPreset(int trackIndex, int clipIndex, const QString
     const drift::TextStyle old = clip.textStyle;
     clip.textStyle = preset->style;
     clip.textStyle.packId = presetId;
+    clip.textStyle.presetStyleFingerprint = drift::textPresetStyleFingerprint(clip.textStyle);
     clip.textStyle.scroll = old.scroll;
     clip.textStyle.scrollEnterOffscreen = old.scrollEnterOffscreen;
     clip.textStyle.scrollExitOffscreen = old.scrollExitOffscreen;
     tiltNewSolidText(clip, old.solid3d.enabled);
+    settleAutoSizedText(clip);
     // May insert a lane, which invalidates `clip`.
     const QStringList missing = replaceStyleEffects(clip.id, preset->effects);
     pushProjectEdit(before, tr("Apply text preset"));
@@ -1771,6 +1803,7 @@ QString AppController::saveTextStyleAsPreset(int trackIndex, int clipIndex, cons
     // instead of continuing to read "Custom".
     const drift::Project before = m_project;
     clip.textStyle.packId = presetId;
+    clip.textStyle.presetStyleFingerprint = drift::textPresetStyleFingerprint(clip.textStyle);
     pushProjectEdit(before, tr("Save text style"));
     finishEdit(tr("Text style saved"));
     return presetId;
@@ -1997,6 +2030,11 @@ void AppController::previewSetTextRect(int trackIndex, int clipIndex, double pos
     wrote = writeKeyframeValue(clip.positionX, relative, posX, m_autoKeyEnabled, false) || wrote;
     wrote = writeKeyframeValue(clip.positionY, relative, posY, m_autoKeyEnabled, false) || wrote;
 
+    // A width of the user's own is one to wrap at.
+    if (clip.textLayoutMode == drift::TextLayoutMode::AutoSize) {
+        clip.textLayoutMode = drift::TextLayoutMode::AutoHeight;
+        wrote = true;
+    }
     const double nextW = qMax(1.0, frameW);
     const double nextH = qMax(1.0, frameH);
     if (clip.frameW != nextW || clip.frameH != nextH) {
@@ -2031,6 +2069,184 @@ double AppController::textAutoHeight(int trackIndex, int clipIndex, double width
     const double sy = qMax(1e-6, qAbs(layout.scaleY));
     return drift::text::naturalTextBoxSize(renderedText, style, qMax(1.0, widthPixels) * sx,
         clip.textPaddingInsideBounds, qMin(sx, sy), drift::text::wordMarksFromRoles(clip.textWordRoles)).height() / sy;
+}
+
+namespace {
+
+bool usesTextPreset(const drift::Clip &clip, const QString &presetId)
+{
+    return (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle)
+           && clip.textStyle.packId == presetId;
+}
+
+void copySavedLook(drift::Clip &clip, const drift::TextStyle &look, const QString &fingerprint)
+{
+    drift::TextStyle next = look;
+    next.packId = clip.textStyle.packId;
+    next.presetStyleFingerprint = fingerprint;
+    next.keyframes = clip.textStyle.keyframes;
+    next.scroll = clip.textStyle.scroll;
+    next.scrollEnterOffscreen = clip.textStyle.scrollEnterOffscreen;
+    next.scrollExitOffscreen = clip.textStyle.scrollExitOffscreen;
+    clip.textStyle = std::move(next);
+}
+
+struct PresetTargetCounts
+{
+    int update = 0;
+    int local = 0;
+};
+
+PresetTargetCounts applyLookToReferences(drift::Project &project, const drift::TextPreset &previous,
+                                        const drift::TextStyle &look, const QString &sourceId,
+                                        bool skipLocalChanges)
+{
+    const QString previousFingerprint = drift::textPresetStyleFingerprint(previous.style);
+    const QString nextFingerprint = drift::textPresetStyleFingerprint(look);
+    PresetTargetCounts counts;
+    project.forEachTrackList([&](QList<drift::Track> &tracks) {
+        for (drift::Track &track : tracks) {
+            for (drift::Clip &clip : track.clips) {
+                if (clip.id == sourceId || !usesTextPreset(clip, previous.id))
+                    continue;
+                const auto state = drift::textPresetReferenceState(clip.textStyle, previous,
+                                                                  previousFingerprint);
+                if (skipLocalChanges && state == drift::TextPresetReferenceState::Modified) {
+                    ++counts.local;
+                    continue;
+                }
+                if (drift::textPresetStyleFingerprint(clip.textStyle) == nextFingerprint)
+                    continue;
+                copySavedLook(clip, look, nextFingerprint);
+                ++counts.update;
+            }
+        }
+    });
+    return counts;
+}
+
+} // namespace
+
+QVariantMap AppController::textPresetStatus(int trackIndex, int clipIndex) const
+{
+    const drift::Clip *clip = textClipAt(trackIndex, clipIndex);
+    if (!clip)
+        return {};
+    const auto preset = drift::textPresetForId(clip->textStyle.packId);
+    if (!preset)
+        return {};
+    const auto state = drift::textPresetReferenceState(clip->textStyle, *preset,
+                                                      drift::textPresetStyleFingerprint(preset->style));
+    return {{QStringLiteral("id"), preset->id},
+            {QStringLiteral("label"), preset->label},
+            {QStringLiteral("hasOrigin"), true},
+            {QStringLiteral("isUser"), drift::isUserTextPresetId(preset->id)},
+            {QStringLiteral("modified"), state == drift::TextPresetReferenceState::Modified},
+            {QStringLiteral("outdated"), state == drift::TextPresetReferenceState::Outdated}};
+}
+
+QVariantMap AppController::textPresetTargets(const QString &id, int trackIndex, int clipIndex) const
+{
+    const auto preset = drift::TextPresetStore::instance().presetForId(id);
+    if (!preset)
+        return {};
+    const drift::Clip *source = textClipAt(trackIndex, clipIndex);
+    const QString oldFingerprint = drift::textPresetStyleFingerprint(preset->style);
+    const QString nextFingerprint = source ? drift::textPresetStyleFingerprint(source->textStyle)
+                                          : oldFingerprint;
+    PresetTargetCounts counts;
+    m_project.forEachTrackList([&](const QList<drift::Track> &tracks) {
+        for (const drift::Track &track : tracks) {
+            for (const drift::Clip &clip : track.clips) {
+                if (&clip == source || !usesTextPreset(clip, id))
+                    continue;
+                const auto state = drift::textPresetReferenceState(clip.textStyle, *preset, oldFingerprint);
+                if (state == drift::TextPresetReferenceState::Modified)
+                    ++counts.local;
+                else if (drift::textPresetStyleFingerprint(clip.textStyle) != nextFingerprint)
+                    ++counts.update;
+            }
+        }
+    });
+    return {{QStringLiteral("label"), preset->label},
+            {QStringLiteral("matchingCount"), counts.update},
+            {QStringLiteral("modifiedCount"), counts.local}};
+}
+
+QVariantMap AppController::applySavedTextPreset(const QString &id, bool skipLocalChanges)
+{
+    const auto preset = drift::TextPresetStore::instance().presetForId(id);
+    if (!preset)
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("This is not a saved style")}};
+    const drift::Project before = m_project;
+    const auto counts = applyLookToReferences(m_project, *preset, preset->style, {}, skipLocalChanges);
+    if (counts.update > 0) {
+        pushProjectEdit(before, tr("Apply saved text style"));
+        finishEdit(tr("Text style applied"));
+    }
+    return {{QStringLiteral("ok"), true},
+            {QStringLiteral("updatedCount"), counts.update},
+            {QStringLiteral("preservedCount"), counts.local}};
+}
+
+bool AppController::refreshTextStyle(int trackIndex, int clipIndex, bool resetLocalChanges)
+{
+    drift::Clip *clip = textClipAt(trackIndex, clipIndex);
+    if (!clip)
+        return false;
+    const auto preset = drift::textPresetForId(clip->textStyle.packId);
+    if (!preset)
+        return false;
+    const QString latest = drift::textPresetStyleFingerprint(preset->style);
+    const auto state = drift::textPresetReferenceState(clip->textStyle, *preset, latest);
+    if (state == drift::TextPresetReferenceState::Current
+        || (!resetLocalChanges && state == drift::TextPresetReferenceState::Modified))
+        return false;
+
+    const drift::Project before = m_project;
+    // The snapshot shares the track storage; get a writable pointer after copying it.
+    clip = textClipAt(trackIndex, clipIndex);
+    copySavedLook(*clip, preset->style, latest);
+    pushProjectEdit(before, resetLocalChanges ? tr("Reset to saved text style") : tr("Update text style"));
+    finishEdit(tr("Text style applied"));
+    return true;
+}
+
+QVariantMap AppController::updateTextStylePreset(int trackIndex, int clipIndex, const QString &scope)
+{
+    if (scope != QLatin1String("matching") && scope != QLatin1String("all")
+        && scope != QLatin1String("preset"))
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("Unknown update scope")}};
+    const drift::Clip *source = textClipAt(trackIndex, clipIndex);
+    if (!source)
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("No text element selected")}};
+
+    const QString sourceId = source->id;
+    const QString presetId = source->textStyle.packId;
+    const auto previous = drift::TextPresetStore::instance().presetForId(presetId);
+    if (!previous)
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("This is not a saved style")}};
+
+    const drift::TextStyle savedStyle = drift::savedTextPresetStyle(source->textStyle);
+    if (!drift::TextPresetStore::instance().update(presetId, savedStyle)) {
+        setLastMessage(tr("Could not update the text style"), QStringLiteral("error"));
+        return {{QStringLiteral("ok"), false},
+                {QStringLiteral("error"), tr("Could not update the text style")}};
+    }
+
+    const drift::Project before = m_project;
+    textClipAt(trackIndex, clipIndex)->textStyle.presetStyleFingerprint
+        = drift::textPresetStyleFingerprint(savedStyle);
+    const auto counts = scope == QLatin1String("preset")
+        ? PresetTargetCounts{}
+        : applyLookToReferences(m_project, *previous, savedStyle, sourceId, scope == QLatin1String("matching"));
+
+    emit userTextPresetsChanged();
+    pushProjectEdit(before, tr("Update text style"));
+    finishEdit(tr("Text style updated"));
+    return {{QStringLiteral("ok"), true},
+            {QStringLiteral("updatedCount"), counts.update},
+            {QStringLiteral("preservedCount"), counts.local}};
 }
 
 void AppController::setClipBlendMode(int trackIndex, int clipIndex, const QString &mode)
@@ -2363,6 +2579,21 @@ void AppController::setClipDepthOcclude(int trackIndex, int clipIndex, bool enab
     clip.depthOcclude = enabled;
     pushProjectEdit(before, enabled ? tr("Enable depth occlusion") : tr("Disable depth occlusion"));
     finishEdit(enabled ? tr("Clip is occluded by depth") : tr("Clip uses track order"));
+}
+
+void AppController::setClipIgnoreCamera(int trackIndex, int clipIndex, bool enabled)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return;
+    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+    // Adjustment clips draw no pixels of their own, so there is nothing for the camera to move.
+    if (clip.type == drift::ClipType::Audio || clip.type == drift::ClipType::Adjustment
+        || clip.ignoreCamera == enabled)
+        return;
+    const drift::Project before = m_project;
+    clip.ignoreCamera = enabled;
+    pushProjectEdit(before, enabled ? tr("Ignore camera") : tr("Follow camera"));
+    finishEdit(enabled ? tr("Clip ignores the camera") : tr("Clip follows the camera"));
 }
 
 void AppController::setClipMotionBlur(int trackIndex, int clipIndex, bool enabled, double shutterAngle,

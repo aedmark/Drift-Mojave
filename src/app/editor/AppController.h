@@ -1695,6 +1695,11 @@ public:
     Q_INVOKABLE int titleTemplateSelectionCount() const;
     Q_INVOKABLE bool deleteUserTitleTemplate(const QString &templateId);
     Q_INVOKABLE QString saveTextStyleAsPreset(int trackIndex, int clipIndex, const QString &label);
+    Q_INVOKABLE QVariantMap textPresetStatus(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE QVariantMap textPresetTargets(const QString &id, int trackIndex, int clipIndex) const;
+    Q_INVOKABLE QVariantMap applySavedTextPreset(const QString &id, bool skipLocalChanges);
+    Q_INVOKABLE bool refreshTextStyle(int trackIndex, int clipIndex, bool resetLocalChanges);
+    Q_INVOKABLE QVariantMap updateTextStylePreset(int trackIndex, int clipIndex, const QString &scope);
     Q_INVOKABLE bool renameUserTextPreset(const QString &presetId, const QString &label);
     Q_INVOKABLE bool deleteUserTextPreset(const QString &presetId);
     Q_INVOKABLE bool exportUserTextPreset(const QString &presetId, const QUrl &fileUrl);
@@ -1755,6 +1760,7 @@ public:
     // Per-clip opt-in: let depth decide what covers this clip instead of the track order. Needs
     // the 3D switch on and a Normal blend mode; does nothing otherwise.
     Q_INVOKABLE void setClipDepthOcclude(int trackIndex, int clipIndex, bool enabled);
+    Q_INVOKABLE void setClipIgnoreCamera(int trackIndex, int clipIndex, bool enabled);
     Q_INVOKABLE void setClipMotionBlur(int trackIndex, int clipIndex, bool enabled, double shutterAngle,
                                        const QString &quality);
     // Stereo balance, -1..+1. previewSet* coalesces a slider drag into one undo entry the way
@@ -3739,6 +3745,8 @@ protected:
     InlineTextEdit m_inlineEdit;
     drift::Clip *inlineEditClip();
     const drift::Clip *inlineEditClip() const;
+    FrameCompositor::TextEditGeometry textGeometryAtPlayhead(const drift::Clip &clip) const;
+    void settleAutoSizedText(drift::Clip &clip);
     // The clip's laid-out block, and block-local render px -> canvas project px.
     bool inlineEditLayout(FrameCompositor::TextEditGeometry *geometry, QTransform *toCanvas, double *scale) const;
     int inlineRenderedPos(int modelPos) const;
@@ -3759,6 +3767,7 @@ protected:
         drift::TimeUs playheadUs = 0;
     } m_transitionPreview;
     drift::Clip *textClipAt(int trackIndex, int clipIndex);
+    const drift::Clip *textClipAt(int trackIndex, int clipIndex) const;
     // A text, subtitle or shape clip: anything that carries a shading stack.
     drift::Clip *styledClipAt(int trackIndex, int clipIndex, bool textOnly = false);
     static void applyTextStylePatch(drift::TextStyle &style, const QVariantMap &patch);

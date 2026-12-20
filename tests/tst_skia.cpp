@@ -304,6 +304,12 @@ private slots:
     void splatClipDrawsAtCentre();
     void restoresGlState();
     void rasterizeMatchesGpu();
+    void fragmentWipeMatchesGpu();
+    void fragmentWipeCutsStackedExtrude();
+    void tightLineHeightKeepsDescenders();
+    void spokenWordGrowthReservesGaps();
+    void spokenWordGrowthReservesArabicGaps();
+    void fragmentWipeCutsEmoji();
     void cacheServesStaticPainters();
     void compositorRendersVectorLayer();
     void sceneUnchangedAfterSkiaUse();
@@ -2068,6 +2074,229 @@ void SkiaTest::wipeMaskRevealsBottomUp()
     QVERIFY2(h.count > f.count * 0.2 && h.count < f.count * 0.8, qPrintable(describe(h, f)));
     // Bottom revealed first: the half-revealed ink sits lower than the whole block's.
     QVERIFY2(centroidY(half) > centroidY(full) + 5.0, qPrintable(QStringLiteral("%1 vs %2").arg(centroidY(half)).arg(centroidY(full))));
+}
+
+// Word and line wipes, on the GPU too and at a size whose glyphs take Ganesh's other path renderers.
+void SkiaTest::fragmentWipeMatchesGpu()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    if (!GpuEffectExecutor::instance().isAvailable())
+        QSKIP("GL unavailable");
+    for (const double size : {40.0, 100.0, 180.0}) {
+        TextStyle style;
+        style.fontFamily = QStringLiteral("Inter");
+        style.pixelSize = size;
+        style.wordWrap = false;
+        TextAnimator wipe;
+        TextRangeSelector sel;
+        sel.driver = TextSelectorDriver::Stagger;
+        sel.domain = TextSelectorDomain::Words;
+        sel.staggerUs = 0;
+        sel.durationUs = secondsToUs(1.0);
+        sel.ease.kind = TextEaseKind::Linear;
+        wipe.selectors = {sel};
+        wipe.props.wipe.enabled = true;
+        wipe.props.wipe.angleDeg = 0.0;
+        style.animation.in.animators = {wipe};
+        const QString text = QStringLiteral("Wipe go");
+        const auto painted = skia::makeTextPainter(animatedClip(style, text, secondsToUs(3.0)), text,
+                                                   QRectF(0, 0, size * 5.0, size * 1.6), 1.0, -1, secondsToUs(0.4));
+        QVERIFY(painted.painter);
+        const auto mass = [](const QImage &image) {
+            double sum = 0.0;
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    sum += qAlpha(image.pixel(x, y)) / 255.0;
+            return sum;
+        };
+        const double cpu = mass(skia::SkiaRuntime::rasterize(*painted.painter));
+        QImage gpuImage;
+        gl::runtime().exec([&] {
+            gl::GlRuntime &rt = gl::runtime();
+            auto *sk = skia::SkiaRuntime::acquire(rt);
+            QVERIFY(sk);
+            gl::GlTarget target = sk->paintToTarget(rt, rt.functions(), *painted.painter);
+            QVERIFY(target.isValid());
+            gpuImage = readStraight(rt.functions(), target);
+            rt.releaseTarget(std::move(target));
+        });
+        const double gpu = mass(gpuImage);
+        QVERIFY2(cpu > 50.0 && qAbs(gpu - cpu) < cpu * 0.03,
+                 qPrintable(QStringLiteral("%1 px: cpu %2 gpu %3").arg(size).arg(cpu).arg(gpu)));
+    }
+}
+
+// The stepped extrusion is wiped with its word, not shown whole from the first frame.
+void SkiaTest::fragmentWipeCutsStackedExtrude()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Inter");
+    style.pixelSize = 80;
+    TextShadingLayer extrude;
+    extrude.kind = TextLayerKind::Extrude;
+    extrude.width = 14.0;
+    extrude.extrudeSteps = 12;
+    extrude.extrudeAngle = 45.0;
+    extrude.paint.color = Qt::red;
+    style.layers.prepend(extrude);
+    TextAnimator wipe;
+    TextRangeSelector sel;
+    sel.driver = TextSelectorDriver::Stagger;
+    sel.domain = TextSelectorDomain::Words;
+    sel.staggerUs = 0;
+    sel.durationUs = secondsToUs(1.0);
+    sel.ease.kind = TextEaseKind::Linear;
+    wipe.selectors = {sel};
+    wipe.props.wipe.enabled = true;
+    wipe.props.wipe.angleDeg = 0.0;
+    style.animation.in.animators = {wipe};
+    const QString text = QStringLiteral("HHHH");
+    const Clip clip = animatedClip(style, text, secondsToUs(3.0));
+    const QRectF layout(0, 0, 500, 140);
+    const int full = inkOf(skiaTextAt(clip, text, layout, 1.0, secondsToUs(2.0))).count;
+    const int half = inkOf(skiaTextAt(clip, text, layout, 1.0, secondsToUs(0.5))).count;
+    QVERIFY(full > 1000);
+    QCOMPARE(inkOf(skiaTextAt(clip, text, layout, 1.0, 0)).count, 0);
+    QVERIFY2(half > full / 5 && half < full * 4 / 5, qPrintable(QStringLiteral("%1 of %2").arg(half).arg(full)));
+}
+
+void SkiaTest::tightLineHeightKeepsDescenders()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    const auto inkHeight = [](double lineHeight) {
+        TextStyle style;
+        style.fontFamily = QStringLiteral("Inter");
+        style.pixelSize = 80;
+        style.lineHeight = lineHeight;
+        const QString text = QStringLiteral("gypq");
+        const double height = text::naturalTextSize(text, style, 400.0).height();
+        return inkOf(skiaText(textClip(style, text), text, QRectF(0, 0, 400, height), 1.0, -1, nullptr)).bbox.height();
+    };
+    const int loose = inkHeight(1.2);
+    QVERIFY(loose > 40);
+    QVERIFY2(qAbs(inkHeight(0.6) - loose) <= 1, qPrintable(QStringLiteral("%1 vs %2").arg(inkHeight(0.6)).arg(loose)));
+}
+
+// The spoken word is enlarged over the layout, so the layout leaves the room it grows into.
+// Right to left and cursive: the gap after a word is on its left, and the letters stay joined.
+void SkiaTest::spokenWordGrowthReservesArabicGaps()
+{
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Noto Sans Arabic");
+    style.pixelSize = 60;
+    style.wordWrap = false;
+    style.accent.rule = WordAccentRule::Karaoke;
+    const QString text = QString::fromUtf8("\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 \u062c\u0645\u064a\u0639\u0627");
+    const auto layoutOf = [&](const TextStyle &s) {
+        return text::layoutStyledText(text, s, 1.0, 900.0, 100.0, text::WordSplit::Whole);
+    };
+    const text::TextLayoutResult first = layoutOf(style);
+    if (text::unresolvedGlyphs(*first.paragraph) > 0)
+        QSKIP("No Arabic font");
+    const QList<text::StyledWord> plain = first.words;
+    QCOMPARE(plain.size(), 3);
+    style.accent.sizeScale = 1.4;
+    const QList<text::StyledWord> roomy = layoutOf(style).words;
+    QCOMPARE(roomy.size(), 3);
+    for (int i = 0; i + 1 < roomy.size(); ++i) {
+        const QRectF a = roomy.at(i).cellRect, b = roomy.at(i + 1).cellRect;
+        QVERIFY(qAbs(a.width() - plain.at(i).cellRect.width()) < 1.0);
+        const double space = plain.at(i).cellRect.left() - plain.at(i + 1).cellRect.right();
+        const double left = a.left() - b.right() - qMax(a.width(), b.width()) * 0.2;
+        QVERIFY2(left > space * 0.45, qPrintable(QStringLiteral("gap %1: %2 of %3").arg(i).arg(left).arg(space)));
+    }
+}
+
+void SkiaTest::fragmentWipeCutsEmoji()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    const QString text = QString::fromUtf8("\xF0\x9F\x98\x80");
+    const QRectF layout(0, 0, 200, 120);
+    TextStyle base;
+    base.fontFamily = QStringLiteral("Inter");
+    base.pixelSize = 72;
+    if (text::unresolvedGlyphs(*text::layoutStyledText(text, base, 1.0, 200.0, 120.0, text::WordSplit::Whole).paragraph) > 0)
+        QSKIP("No colour emoji font");
+    const auto mass = [](const QImage &image) {
+        double sum = 0.0;
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+                sum += qAlpha(image.pixel(x, y)) / 255.0;
+        return sum;
+    };
+    for (const TextSelectorDomain domain : {TextSelectorDomain::Words, TextSelectorDomain::Lines}) {
+        for (const bool outlined : {false, true}) {
+            TextStyle style = base;
+            if (outlined)
+                style.layers = {strokeLayer(6.0, QColor(0, 255, 0)), solidFillLayer(Qt::white)};
+            TextAnimator wipe;
+            TextRangeSelector sel;
+            sel.driver = TextSelectorDriver::Stagger;
+            sel.domain = domain;
+            sel.staggerUs = 0;
+            sel.durationUs = secondsToUs(1.0);
+            sel.ease.kind = TextEaseKind::Linear;
+            wipe.selectors = {sel};
+            wipe.props.wipe.enabled = true;
+            wipe.props.wipe.angleDeg = 0.0;
+            style.animation.in.animators = {wipe};
+            const Clip clip = animatedClip(style, text, secondsToUs(3.0));
+            const double full = mass(skiaTextAt(clip, text, layout, 1.0, secondsToUs(2.0)));
+            const double half = mass(skiaTextAt(clip, text, layout, 1.0, secondsToUs(0.5)));
+            QVERIFY(full > 1000.0);
+            QVERIFY(mass(skiaTextAt(clip, text, layout, 1.0, 0)) < full * 0.01);
+            QVERIFY2(half > full * 0.3 && half < full * 0.7, qPrintable(QStringLiteral("%1 of %2").arg(half).arg(full)));
+            if (!GpuEffectExecutor::instance().isAvailable())
+                continue;
+            const auto painted = skia::makeTextPainter(clip, text, layout, 1.0, -1, secondsToUs(0.5));
+            QVERIFY(painted.painter);
+            QImage gpuImage;
+            gl::runtime().exec([&] {
+                gl::GlRuntime &rt = gl::runtime();
+                auto *sk = skia::SkiaRuntime::acquire(rt);
+                QVERIFY(sk);
+                gl::GlTarget target = sk->paintToTarget(rt, rt.functions(), *painted.painter);
+                QVERIFY(target.isValid());
+                gpuImage = readStraight(rt.functions(), target);
+                rt.releaseTarget(std::move(target));
+            });
+            QVERIFY2(qAbs(mass(gpuImage) - half) < half * 0.05,
+                     qPrintable(QStringLiteral("cpu %1 gpu %2").arg(half).arg(mass(gpuImage))));
+        }
+    }
+}
+
+void SkiaTest::spokenWordGrowthReservesGaps()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Inter");
+    style.pixelSize = 60;
+    style.wordWrap = false;
+    style.accent.rule = WordAccentRule::Karaoke;
+    const QString text = QStringLiteral("Sing along with me");
+    const auto wordsOf = [&](const TextStyle &s) {
+        return text::layoutStyledText(text, s, 1.0, 900.0, 100.0, text::WordSplit::Whole).words;
+    };
+    const QList<text::StyledWord> plain = wordsOf(style);
+    QCOMPARE(plain.size(), 4);
+    style.accent.sizeScale = 1.2;
+    QCOMPARE(text::spokenWordGrowth(style), 1.2);
+    const QList<text::StyledWord> roomy = wordsOf(style);
+    QCOMPARE(roomy.size(), 4);
+    for (int i = 0; i + 1 < roomy.size(); ++i) {
+        const QRectF a = roomy.at(i).cellRect, b = roomy.at(i + 1).cellRect;
+        QVERIFY(qAbs(a.width() - plain.at(i).cellRect.width()) < 1.0);
+        const double space = plain.at(i + 1).cellRect.left() - plain.at(i).cellRect.right();
+        const double left = b.left() - a.right() - qMax(a.width(), b.width()) * 0.1;
+        QVERIFY2(left > space * 0.45, qPrintable(QStringLiteral("gap %1: %2 of %3").arg(i).arg(left).arg(space)));
+    }
 }
 
 // The typewriter caret appears after the last typed character and blinks.

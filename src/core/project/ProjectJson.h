@@ -19,6 +19,15 @@
 #include <string>
 #include <vector>
 
+// Instantiating Glaze for these types costs seconds per translation unit. They are instantiated
+// once, in Clip.cpp and Track.cpp.
+namespace drift::json {
+extern template Expected<drift::Clip> read<drift::Clip>(QByteArrayView);
+extern template QByteArray write<drift::Clip>(const drift::Clip &, bool);
+extern template Expected<drift::Track> read<drift::Track>(QByteArrayView);
+extern template QByteArray write<drift::Track>(const drift::Track &, bool);
+} // namespace drift::json
+
 namespace drift {
 
 // One asset as it is saved: the asset and, when the project keeps one, its transcript nested in it.
@@ -446,6 +455,7 @@ struct glz::meta<drift::Clip>
         "generatedBy", DRIFT_JSON_SKIP_IF(T, generatedBy, self.generatedBy.isEmpty()),
         "hiddenInLane", DRIFT_JSON_SKIP_IF(T, hiddenInLane, !self.hiddenInLane),
         "id", &T::id,
+        "ignoreCamera", DRIFT_JSON_SKIP_IF(T, ignoreCamera, !self.ignoreCamera),
         "invertPhase", DRIFT_JSON_SKIP_IF(T, invertPhase, !self.invertPhase),
         "label", DRIFT_JSON_SKIP_IF(T, label, self.label.isEmpty()),
         "layer3d", DRIFT_JSON_SKIP_IF(T, layer3d, !self.layer3d),

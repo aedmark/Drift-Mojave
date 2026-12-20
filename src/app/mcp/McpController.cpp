@@ -808,6 +808,16 @@ QVariantMap McpController::compactClip(int trackIndex, int clipIndex, bool inclu
                                                       {QStringLiteral("y"), box.y()},
                                                       {QStringLiteral("w"), box.width()},
                                                       {QStringLiteral("h"), box.height()}});
+        if (clip.type == drift::ClipType::Text) {
+            const auto geometry = m_app->textGeometryAtPlayhead(clip);
+            if (geometry.set) {
+                const QRectF ink = geometry.set->ink.translated(geometry.layoutRect.topLeft());
+                out.insert(QStringLiteral("textBounds"), QVariantMap{{QStringLiteral("x"), qRound(ink.x())},
+                                                                     {QStringLiteral("y"), qRound(ink.y())},
+                                                                     {QStringLiteral("w"), qRound(ink.width())},
+                                                                     {QStringLiteral("h"), qRound(ink.height())}});
+            }
+        }
         if (!clip.anchorX.isEmpty())
             out.insert(QStringLiteral("anchorX"), layout.anchorX);
         if (!clip.anchorY.isEmpty())
@@ -823,6 +833,8 @@ QVariantMap McpController::compactClip(int trackIndex, int clipIndex, bool inclu
                                {QStringLiteral("shutter_angle"), clip.motionBlur.shutterAngle},
                                {QStringLiteral("quality"), drift::motionBlurQualityToString(clip.motionBlur.quality)}});
     }
+    if (clip.ignoreCamera)
+        out.insert(QStringLiteral("ignoreCamera"), true);
     if (clip.layer3d) {
         out.insert(QStringLiteral("layer3d"), true);
         if (clip.depthOcclude)
@@ -988,7 +1000,7 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                     if (!fullClip.kind.isEmpty()) {
                         const QVariantMap canvas = compactClip(t, c, true);
                         QVariantMap transform;
-                        for (const char *key : {"positionX", "positionY", "scaleX", "scaleY", "frameW", "frameH", "box",
+                        for (const char *key : {"positionX", "positionY", "scaleX", "scaleY", "frameW", "frameH", "box", "textBounds",
                                                 "rotation", "opacity", "layer3d", "rotationX",
                                                 "rotationY", "z", "perspective", "anchorX", "anchorY",
                                                 "anchorZ"}) {
@@ -1300,6 +1312,14 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         return std::unexpected(QStringLiteral("motion blur is not available on this clip type"));
     }
 
+    const bool solidClip = clip.type == drift::ClipType::Model3d || clip.type == drift::ClipType::Procedural;
+    // Checked before any write so a refused call leaves the other fields untouched.
+    if (solidClip && patch.contains(QStringLiteral("layer3d")) && !patch.value(QStringLiteral("layer3d")).toBool())
+        return std::unexpected(QStringLiteral("model and procedural clips are always 3D layers"));
+    // Same refusals as setClipIgnoreCamera: adjustment clips draw no pixels of their own.
+    if (patch.contains(QStringLiteral("ignoreCamera")) && clip.type == drift::ClipType::Adjustment)
+        return std::unexpected(QStringLiteral("ignore_camera is not available on adjustment clips"));
+
     const drift::Project before = m_app->m_project;
     // Inside the clip by the check above whenever the write keys; a constant write ignores it.
     const drift::TimeUs relative = qBound<drift::TimeUs>(0, atUs - clip.timelineStart, clip.timelineDuration);
@@ -1331,6 +1351,11 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         any = any || clip.depthOcclude != enable;
         clip.depthOcclude = enable && clip.layer3d;
     }
+    if (patch.contains(QStringLiteral("ignoreCamera"))) {
+        const bool enable = patch.value(QStringLiteral("ignoreCamera")).toBool();
+        any = any || clip.ignoreCamera != enable;
+        clip.ignoreCamera = enable;
+    }
     if (blurPatch) {
         drift::ClipMotionBlur next = clip.motionBlur;
         if (patch.contains(QStringLiteral("motionBlur")))
@@ -1342,6 +1367,11 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         any = any || !(clip.motionBlur == next);
         clip.motionBlur = next;
     }
+    // Asking for what is already so is a success with no undo step: ignore_camera as it stands, or
+    // layer3d:true on a model or procedural clip.
+    if (!any && (patch.contains(QStringLiteral("ignoreCamera"))
+                 || (solidClip && patch.contains(QStringLiteral("layer3d")))))
+        return {};
     if (!any)
         return std::unexpected(QString());
 

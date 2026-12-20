@@ -26,7 +26,7 @@ Item {
 
     readonly property bool hasClip: EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
     readonly property clipView clipData: {
-        void EditorState.selectedClipData
+        Reactive.dependsOn(EditorState.selectedClipData)
         return EditorState.selectedClipData
     }
 
@@ -170,9 +170,9 @@ Item {
     // One entry per animated property of the clip — the chip row's model, hidden curves included.
     // [{ prop, label, color, points, enabled, shown, valueMin, valueMax }, ...]
     readonly property var allSeries: {
-        void EditorState.selectedClipData
-        void EditorState.tracksRevision
-        void EditorState.keyframeGraphHiddenProperties
+        Reactive.dependsOn(EditorState.selectedClipData)
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(EditorState.keyframeGraphHiddenProperties)
         if (!hasClip)
             return []
         const out = []
@@ -569,7 +569,7 @@ Item {
         viewWidth: viewport.width
         viewHeight: graph.height
         playhead: EditorState.playheadSeconds
-        fps: Math.max(1, EditorState.projectFile.projectFps())
+        fps: Math.max(1, EditorState.projectFile.projectFps)
         curveEditing: root.curveEditing
         doubleClickKey: "remove"
         timelineSnap: true

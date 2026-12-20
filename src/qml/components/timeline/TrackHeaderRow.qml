@@ -60,7 +60,7 @@ Item {
     // On desktop the lanes sit below the parent's own content, or collapse into ribbons along
     // the top. The compact (phone) header keeps them as full strips at the top.
     readonly property var trackClipsModel: {
-        const dep = column.tracks.length
+        Reactive.dependsOn(column.tracks.length)
         return EditorState.clipsModel(index)
     }
     readonly property var trackAdjustmentLanes: trackClipsModel ? trackClipsModel.adjustmentLanes : []
@@ -112,7 +112,7 @@ Item {
     readonly property bool wantMic: trackType === "audio"
                                     && column.tracks[index].isAdjustmentLane !== true
     readonly property int laneChannels: {
-        const dep = column.tracks.length
+        Reactive.dependsOn(column.tracks.length)
         return EditorState.trackMaxChannelCount(index)
     }
     readonly property bool wantLanes: (trackType === "audio" || (trackType === "video" && trackWaveform))

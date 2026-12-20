@@ -17,7 +17,7 @@ Item {
     // poked by hand — the same dance the properties inspectors do.
     property int clipDataRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
 
@@ -38,7 +38,7 @@ Item {
 
     property int favoritesTick: 0
     readonly property var masks: {
-        void favoritesTick
+        Reactive.dependsOn(favoritesTick)
         const all = EditorState.maskCatalog()
         const fav = all.filter(m => EditorState.isAssetFavorite("masks", m.id))
         return fav.concat(all.filter(m => !EditorState.isAssetFavorite("masks", m.id)))

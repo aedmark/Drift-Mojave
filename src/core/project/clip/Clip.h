@@ -104,7 +104,8 @@ struct ClipMotionBlur
     bool operator==(const ClipMotionBlur &) const = default;
 };
 
-enum class TextLayoutMode { FixedBox, AutoHeight };
+// AutoHeight wraps at the frame width; AutoSize never wraps, its box hugs the text.
+enum class TextLayoutMode { FixedBox, AutoHeight, AutoSize };
 QString textLayoutModeToString(TextLayoutMode mode);
 TextLayoutMode textLayoutModeFromString(const QString &mode);
 struct Clip
@@ -318,6 +319,9 @@ struct Clip
     // draws over it if its track is higher, which is what keeps the usual compositing rules
     // intact for everything else on the timeline.
     bool depthOcclude = false;
+    // The scene camera does not move this clip, so it stays put as the camera moves. Transform
+    // layers still apply. Works on flat clips too, which the camera otherwise shifts and scales.
+    bool ignoreCamera = false;
     ClipMotionBlur motionBlur;
     // Camera clips only (see engine/render3d/scene/SceneCamera3d.h): the camera turns to face its
     // point of interest, which is stored in anchorX/Y/Z. The rotation tracks then offset that aim.

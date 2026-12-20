@@ -12,7 +12,7 @@ Item {
     property int clipDataRevision: 0
     property int liveRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: clipData.id !== ""
@@ -25,21 +25,19 @@ Item {
                                       && clipKind !== "adjustment" && clipKind !== "audio"
     readonly property bool blendIsNormal: !hasSelection || (clipData.blendMode || "normal") === "normal"
     readonly property bool projectHasCamera: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.preview.projectHasCamera()
     }
     readonly property int canvasW: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectWidth())
+        return Math.max(1, EditorState.projectFile.projectWidth)
     }
     readonly property int canvasH: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectHeight())
+        return Math.max(1, EditorState.projectFile.projectHeight)
     }
 
     function valueAt(key, def) {
-        void clipDataRevision
-        void liveRevision
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(liveRevision)
         return EditorState.propertyValueAt(EditorState.selectedTrack, EditorState.selectedClip, key,
                                            EditorState.inspectorPlayheadSeconds, def)
     }
@@ -53,16 +51,16 @@ Item {
                                         valueAt("z", 0) + anchorNow[2]]
     readonly property var rotationNow: [valueAt("rotationX", 0), valueAt("rotationY", 0), valueAt("rotation", 0)]
     readonly property real scaleNow: {
-        void clipDataRevision
-        void liveRevision
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(liveRevision)
         return valueAt("scaleX", 1)
     }
     readonly property real depthScaleNow: valueAt("model3d.modelScaleZ", clipData.model3d.modelScaleZ || 1)
     readonly property previewSelectionPositions positions: {
-        void clipDataRevision
-        void liveRevision
-        void EditorState.inspectorPlayheadSeconds
-        void EditorState.tracksRevision
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(liveRevision)
+        Reactive.dependsOn(EditorState.inspectorPlayheadSeconds)
+        Reactive.dependsOn(EditorState.tracksRevision)
         return is3d ? EditorState.preview.selectionPositions() : ({})
     }
 
@@ -192,7 +190,7 @@ Item {
                 glyph: Theme.icons.chevronLeft
                 tooltip: qsTr("Previous %1 keyframe").arg(group.title)
                 enabled: {
-                    void root.clipDataRevision
+                    Reactive.dependsOn(root.clipDataRevision)
                     return root.prevKeyTime(group.keyNames, EditorState.inspectorPlayheadSeconds) >= 0
                 }
                 onClicked: root.jumpToKey(group.keyNames, root.prevKeyTime(group.keyNames, EditorState.playheadSeconds))
@@ -205,7 +203,7 @@ Item {
                 buttonSize: 24
                 iconSize: 16
                 active: {
-                    void root.clipDataRevision
+                    Reactive.dependsOn(root.clipDataRevision)
                     return root.keyedAt(group.keyNames)
                 }
                 glyph: active ? Theme.icons.diamondMinus : Theme.icons.diamondPlus
@@ -223,7 +221,7 @@ Item {
                 glyph: Theme.icons.chevronRight
                 tooltip: qsTr("Next %1 keyframe").arg(group.title)
                 enabled: {
-                    void root.clipDataRevision
+                    Reactive.dependsOn(root.clipDataRevision)
                     return root.nextKeyTime(group.keyNames, EditorState.inspectorPlayheadSeconds) >= 0
                 }
                 onClicked: root.jumpToKey(group.keyNames, root.nextKeyTime(group.keyNames, EditorState.playheadSeconds))
@@ -471,7 +469,7 @@ Item {
                 }
                 Binding on checked {
                     value: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return root.clipData.depthOcclude
                     }
                 }

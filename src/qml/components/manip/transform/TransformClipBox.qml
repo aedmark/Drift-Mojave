@@ -53,14 +53,16 @@ Item {
     }
     // A member of the multi-selection: outlined as selected, moved through the group frame.
     readonly property bool inGroup: manip.groupMode && !isTransform
-                                    && EditorState.selectionContains(box.track, box.clip)
+                                    && (Reactive.dependsOn(EditorState.selectionRevision),
+                                        EditorState.selectionContains(box.track, box.clip))
     // Dragged with the 3D group gizmo: the model is not rebuilt mid-drag, so it would hang behind.
     readonly property bool movedByGroupGizmo: manip.groupDragging && box.layer3d === true && !isTransform
-                                              && EditorState.selectionContains(box.track, box.clip)
+                                              && (Reactive.dependsOn(EditorState.selectionRevision),
+                                                  EditorState.selectionContains(box.track, box.clip))
     visible: (!isTransform || selected) && !childOfMovingLayer && !movedByGroupGizmo
     enabled: visible
     readonly property bool isText: box.kind === "text"
-    readonly property bool autoHeightText: isText && box.textLayoutMode === "autoHeight"
+    readonly property bool autoHeightText: isText && box.textLayoutMode !== "fixedBox"
     // The gizmo's live pose while it drags this clip: the model is not rebuilt mid-drag.
     readonly property var gizmoPose: manip.gizmoLive && manip.gizmoLive.track === box.track
                                      && manip.gizmoLive.clip === box.clip ? manip.gizmoLive : null
@@ -119,7 +121,7 @@ Item {
     rotation: usesPose ? 0 : layoutRotation
     transform: Matrix4x4 {
         id: poseTransform
-        matrix: (void EditorState.preview.viewRevision, handle.usesPose)
+        matrix: (Reactive.dependsOn(EditorState.preview.viewRevision), handle.usesPose)
                 ? EditorState.preview.clipPoseMatrix({
                                                          "canvasWidth": handle.box.canvasWidth,
                                                          "canvasHeight": handle.box.canvasHeight,

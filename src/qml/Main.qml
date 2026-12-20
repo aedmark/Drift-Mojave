@@ -344,7 +344,7 @@ EditorWindow {
     // The workspace actually on screen: the active one, or its portrait alternative when
     // the layout preference (or the canvas, in auto) asks for portrait.
     effectiveWorkspaceId: {
-        Workspaces.workspaces
+        Reactive.dependsOn(Workspaces.workspaces)
         const active = Workspaces.activeId
         const alternative = Workspaces.workspace(active).portraitAlternative
         if (alternative && window.workspaceLayout === "portrait"
@@ -406,7 +406,7 @@ EditorWindow {
         const canvas = LayoutPresets.makeCanvas(EditorState.preferences.whatYouMake)
         if (!canvas)
             return false
-        EditorState.projectFile.setProjectSetup(canvas.width, canvas.height, EditorState.projectFile.projectFps())
+        EditorState.projectFile.setProjectSetup(canvas.width, canvas.height, EditorState.projectFile.projectFps)
         EditorState.markProjectLayoutChosen()
         return true
     }

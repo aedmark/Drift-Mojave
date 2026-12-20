@@ -15,12 +15,12 @@ PanelFrame {
     property bool shown: false
 
     readonly property list<sceneCameraEntry> cameras: {
-        void EditorState.tracksRevision
-        void EditorState.inspectorPlayheadSeconds
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(EditorState.inspectorPlayheadSeconds)
         return EditorState.preview.sceneCameras()
     }
     readonly property bool hasCameraTrack: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.hasCameraTrack()
     }
 
@@ -99,7 +99,7 @@ PanelFrame {
                         id: row
                         required property sceneCameraEntry modelData
                         readonly property bool selected: {
-                            void EditorState.selectionRevision
+                            Reactive.dependsOn(EditorState.selectionRevision)
                             return EditorState.selectedTrack === row.modelData.track
                                    && EditorState.selectedClip === row.modelData.clip
                         }

@@ -82,7 +82,7 @@ struct glz::json_schema<drift::mcp::SetTextArgs>
     schema track = drift::mcp::kClipRefTrack;
     schema index = drift::mcp::kClipRefIndex;
     schema text{.description = "New content"};
-    schema layoutMode{.description = "Text box sizing (autoHeight or fixedBox)"};
+    schema layoutMode{.description = "Text box sizing: autoSize (the box hugs the text, which never wraps), autoHeight (wraps at the box width) or fixedBox"};
     schema wordRoles{.description = "{word index: role}; role -1 returns the word to the accent rule (text clips)"};
     schema style{.description = "Partial TextStyle patch, free-form: only the keys given change. Keys as in inspect clip.textStyle: "
                               "fontFamily, fontWeight (1-1000), pixelSize (8-800), layers (the whole shading stack, replaced as "
@@ -252,6 +252,31 @@ struct glz::json_schema<drift::mcp::ApplyUserTextPresetArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::UpdateTextPresetArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema scope{.description = "matching (default), preset, or all"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::ApplySavedTextPresetArgs>
+{
+    schema preset{.description = "Saved preset id from list_user_text_presets"};
+    schema skipLocalChanges{.description = "Skip elements with local style edits (default true)"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::RefreshTextStyleArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema resetLocalChanges{.description = "Discard local style edits and apply the latest saved style (default false)"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::SaveTextPresetArgs>
 {
     schema clip = drift::mcp::kClipRefClip;
@@ -356,7 +381,8 @@ void addTextOps(QList<RegisteredOp> &ops)
         .when = "Change caption copy or style",
         .description = "Set text content and/or a partial style patch. Only supplied style keys change; omitted "
                        "ones keep their current value. wordRoles gives single words of a text clip a role from the "
-                       "style's palette (style.roles: 0 base, 1 active, 2-4 emphasis), so one title can mix looks.",
+                       "style's palette (style.roles: 0 base, 1 active, 2-4 emphasis), so one title can mix looks. "
+                       "style.animation follows set_text_animation: changing a control the preset locks fails bad_args.",
     }));
     ops.append(makeOp<&McpDispatcher::opListTextPresets>({
         .name = "list_text_presets",
@@ -454,8 +480,8 @@ void addTextOps(QList<RegisteredOp> &ops)
         .description = "Set one of the three animation slots. `preset` picks a preset (a different id resets the "
                        "params to its defaults unless keepControls is true; \"none\" clears). `duration`, "
                        "`stagger`, `unit`, `order`, `ease` and `params` then fine-tune it — check the preset's "
-                       "flags from list_text_animations first: unitLocked/orderLocked/easeLocked/durationLocked "
-                       "mean that control is ignored. `animators` installs an inline AE-style animator tree "
+                       "flags from list_text_animations first: changing a control the preset locks (unitLocked, "
+                       "orderLocked, easeLocked, staggerLocked, durationLocked) fails bad_args. `animators` installs an inline AE-style animator tree "
                        "instead of a preset (expert). Loop slots take `period` (0 = one pass over the whole clip: "
                        "hold motion like tracking-drift) and `amount`. `preset` may be an \"anim:<packageId>\" GLSL "
                        "package from list_text_animations. Fails type_mismatch on a non-text clip.",
@@ -530,6 +556,26 @@ void addTextOps(QList<RegisteredOp> &ops)
         .when = "Apply a saved text style",
         .description = "Apply a user-saved text style from list_user_text_presets.",
     }));
+    ops.append(makeOp<&McpDispatcher::opUpdateTextPreset>({
+        .name = "update_text_preset",
+        .toolbox = "text",
+        .when = "Update an existing saved text style",
+        .description = "Update the source user preset from this clip. Matching skips local edits on other references; preset updates only the library; all also updates locally modified references.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opApplySavedTextPreset>({
+        .name = "apply_saved_text_preset",
+        .toolbox = "text",
+        .when = "Refresh text elements referencing a saved style",
+        .description = "Apply the latest saved style to text elements that reference it in the current project. Local style edits are skipped by default.",
+    }));
+
+    ops.append(makeOp<&McpDispatcher::opRefreshTextStyle>({
+        .name = "refresh_text_style",
+        .toolbox = "text",
+        .when = "Update or reset one text element to its saved style",
+        .description = "Update one text element to the latest version of its referenced style, with an explicit option to reset local edits.",
+    }));
+
     ops.append(makeOp<&McpDispatcher::opSaveTextPreset>({
         .name = "save_text_preset",
         .toolbox = "text",

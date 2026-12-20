@@ -13,6 +13,8 @@
 #include "app/jobs/render/BakeController.h"
 #include "app/jobs/render/BakeFingerprint.h"
 #include "core/base/CacheRoot.h"
+#include "engine/compositor/FrameCompositor.h"
+#include "engine/compositor/GpuCompositor.h"
 #include "engine/encode/bake/BakeFile.h"
 #include <QUuid>
 #include "core/project/Transcript.h"
@@ -117,6 +119,12 @@ class McpTest : public QObject
     Q_OBJECT
 
 private slots:
+    void initTestCase()
+    {
+        // Warm GlRuntime on the GUI thread once so background workers in tests never block waiting
+        // for a queued GUI-thread offscreen surface creation while the test thread joins them.
+        (void)GpuCompositor::isAvailable();
+    }
     void catalogListsToolboxes();
     void sceneToolboxExposesSchemas();
     void sceneOpsRequireAnalysisFirst();
@@ -219,6 +227,8 @@ private slots:
     void textResultRoundsNumbers();
     void validateRejectsWrongType();
     void setTransformWrites3dPose();
+    void setTransformIgnoreCamera();
+    void setTransformLayer3dOnAlways3dClips();
     void clipCropRoundTrip();
     void setClipCropFitsStraighten();
     void validateEnumAndRange();
@@ -384,6 +394,7 @@ private slots:
     void setMaskKeepsTheAspectLock();
     void setTransitionKindRejectsUnknownId();
     void textOpsRejectWrongClipKindAndUnknownPreset();
+    void addAdjustmentLayerCoversTheCanvas();
     void shapeOpsRejectUnknownKindAndWrongClip();
     void applyTextLookSameLookMergesParams();
     void paintDiscoveryOpsListPresets();
@@ -5227,7 +5238,7 @@ void McpTest::waitIdleWaitsForBackgroundWork()
     QCOMPARE(batched.value(QStringLiteral("failed")).toObject().value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
 
     // Access being turned off ends the wait at once (the transport waits for this call).
-    QTimer::singleShot(100, state.mcp(), [&] { emit state.mcp()->transportStopping(); });
+    QTimer::singleShot(0, state.mcp(), [&] { emit state.mcp()->transportStopping(); });
     reply = waitIdle({{QStringLiteral("timeout"), 30}});
     QCOMPARE(reply.value(QStringLiteral("idle")).toBool(), false);
     QVERIFY(reply.value(QStringLiteral("waited")).toDouble() < 5.0);
@@ -5296,7 +5307,7 @@ void McpTest::transportStopAndRotateDuringAWait()
     // Once the call is under way: from inside its wait, the stop has to be deferred.
     QMetaObject::Connection started = connect(state.mcp(), &McpController::toolCallStarted, state.mcp(), [&] {
         QObject::disconnect(started);
-        QTimer::singleShot(100, state.mcp(), [&] { state.mcp()->setEnabled(false); });
+        QTimer::singleShot(0, state.mcp(), [&] { state.mcp()->setEnabled(false); });
     });
     first->start();
     // Joined however the test ends: the thread writes to locals.
@@ -5322,7 +5333,7 @@ void McpTest::transportStopAndRotateDuringAWait()
                              request("Bearer " + oldToken.toUtf8(), waitCall, true), &replies, &finished);
     started = connect(state.mcp(), &McpController::toolCallStarted, state.mcp(), [&] {
         QObject::disconnect(started);
-        QTimer::singleShot(100, state.mcp(), [&] { state.mcp()->rotateToken(); });
+        QTimer::singleShot(0, state.mcp(), [&] { state.mcp()->rotateToken(); });
     });
     second->start();
     const auto joinSecond = qScopeGuard([&] {
@@ -6652,7 +6663,8 @@ bool writeVideoToneGapTone(const QString &path)
                       QStringLiteral("-filter_complex"),
                       QStringLiteral("[1:a]volume=8[a];[3:a]volume=8[b];[a][2:a][b]concat=n=3:v=0:a=1[out]"),
                       QStringLiteral("-map"), QStringLiteral("0:v"), QStringLiteral("-map"), QStringLiteral("[out]"),
-                      QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+                      QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-preset"),
+                      QStringLiteral("ultrafast"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
                       QStringLiteral("-c:a"), QStringLiteral("aac"), path});
 }
 
@@ -6809,8 +6821,9 @@ void McpTest::refreshInFlightAcrossProjectReplaceIsDropped()
     QVERIFY(library.startRefreshProbe(0));
 
     QTRY_VERIFY_WITH_TIMEOUT(!library.isImportPending(assetId), 15000);
-    // Let a late first probe land, had it not been dropped.
-    QTest::qWait(200);
+    // Run the first probe to completion and deliver its result, had it not been dropped.
+    QTRY_VERIFY_WITH_TIMEOUT(library.backgroundJobsIdle(), 30000);
+    QCoreApplication::processEvents();
     QCOMPARE(state.project()->asset(assetId)->name, QStringLiteral("Custom"));
     QVERIFY(!library.isRefreshPending(assetId));
 }
@@ -6838,7 +6851,8 @@ void McpTest::replaceInFlightAcrossProjectReplaceIsDropped()
     QVERIFY(library.startReplaceProbe(0, other));
     library.setProject(state.project(), true);
     QVERIFY(!library.isImportPending(assetId));
-    QTest::qWait(500);
+    QTRY_VERIFY_WITH_TIMEOUT(library.backgroundJobsIdle(), 30000);
+    QCoreApplication::processEvents();
     QCOMPARE(probed.count(), 0);
     QCOMPARE(state.project()->asset(assetId)->path, QFileInfo(path).absoluteFilePath());
 }
@@ -11568,6 +11582,94 @@ void McpTest::clipCropRoundTrip()
              QStringLiteral("type_mismatch"));
 }
 
+void McpTest::setTransformIgnoreCamera()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clip = addTextClip(dispatcher);
+    QVERIFY(!clip.isEmpty());
+    const auto flag = [&]() {
+        const QPair<int, int> loc = state.mcp()->locateClip(clip);
+        return state.project()->tracks().at(loc.first).clips.at(loc.second).ignoreCamera;
+    };
+
+    // A flat clip can ignore the camera; off by default and unreported.
+    QVERIFY(!flag());
+    const QJsonObject on = dispatcher.applyOne(
+        QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("ignore_camera"), true}});
+    QVERIFY2(on.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(on).toJson(QJsonDocument::Compact)));
+    QVERIFY(on.value(QStringLiteral("ignore_camera")).toBool());
+    QVERIFY(!on.value(QStringLiteral("layer3d")).toBool());
+    QVERIFY(flag());
+    const QPair<int, int> loc = state.mcp()->locateClip(clip);
+    QVERIFY(state.clipAt(loc.first, loc.second).ignoreCamera);
+    const QJsonObject detail = dispatcher.inspect({{QStringLiteral("clips"), true}, {QStringLiteral("detail"), true}});
+    QVERIFY2(QJsonDocument(detail).toJson(QJsonDocument::Compact).contains("\"ignoreCamera\":true"),
+             qPrintable(QJsonDocument(detail).toJson(QJsonDocument::Compact)));
+
+    // Same value again changes nothing, so there is nothing to refuse or undo.
+    const qsizetype depth = state.undoHistory().size();
+    QVERIFY(dispatcher.applyOne(QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("ignore_camera"), true}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(state.undoHistory().size(), depth);
+
+    state.undo();
+    QVERIFY(!flag());
+    state.redo();
+    QVERIFY(flag());
+
+    const QJsonObject off = dispatcher.applyOne(
+        QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("ignore_camera"), false}});
+    QVERIFY(off.value(QStringLiteral("ok")).toBool());
+    QVERIFY(!off.contains(QStringLiteral("ignore_camera")));
+    QVERIFY(!flag());
+
+    // The setter is one undo step and refuses nothing a visual clip has.
+    state.setClipIgnoreCamera(loc.first, loc.second, true);
+    QVERIFY(flag());
+    state.undo();
+    QVERIFY(!flag());
+
+    // Adjustment clips draw no pixels of their own, camera clips included.
+    const QJsonObject camera = dispatcher.applyOne(QStringLiteral("add_camera"), {});
+    QVERIFY(camera.value(QStringLiteral("ok")).toBool());
+    const QJsonObject refused = dispatcher.applyOne(
+        QStringLiteral("set_transform"),
+        {{QStringLiteral("clip"), camera.value(QStringLiteral("clip")).toString()}, {QStringLiteral("ignore_camera"), true}});
+    QVERIFY(!refused.value(QStringLiteral("ok")).toBool());
+    QVERIFY(QJsonDocument(refused).toJson(QJsonDocument::Compact).contains("ignore_camera is not available"));
+}
+
+void McpTest::setTransformLayer3dOnAlways3dClips()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clip = addTextClip(dispatcher);
+    QVERIFY(!clip.isEmpty());
+    const QPair<int, int> loc = state.mcp()->locateClip(clip);
+    // Stands in for a procedural clip: the refusal depends only on the clip type.
+    state.project()->tracks()[loc.first].clips[loc.second].type = drift::ClipType::Procedural;
+    state.project()->tracks()[loc.first].clips[loc.second].layer3d = true;
+    const auto &stored = state.project()->tracks().at(loc.first).clips.at(loc.second);
+
+    const QJsonObject rejected = dispatcher.applyOne(
+        QStringLiteral("set_transform"),
+        {{QStringLiteral("clip"), clip}, {QStringLiteral("layer3d"), false}, {QStringLiteral("ignore_camera"), true}});
+    QVERIFY(!rejected.value(QStringLiteral("ok")).toBool());
+    QVERIFY2(QJsonDocument(rejected).toJson(QJsonDocument::Compact).contains("model and procedural clips are always 3D layers"),
+             qPrintable(QJsonDocument(rejected).toJson(QJsonDocument::Compact)));
+    QVERIFY(!stored.ignoreCamera);
+    QVERIFY(stored.layer3d);
+
+    const qsizetype depth = state.undoHistory().size();
+    const QJsonObject noop = dispatcher.applyOne(
+        QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("layer3d"), true}});
+    QVERIFY2(noop.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(noop).toJson(QJsonDocument::Compact)));
+    QCOMPARE(state.undoHistory().size(), depth);
+}
+
 void McpTest::setTransformWrites3dPose()
 {
     AssetLibrary library;
@@ -14138,6 +14240,71 @@ void McpTest::setTransitionKindRejectsUnknownId()
     QCOMPARE(good.value(QStringLiteral("kind")).toString(), QStringLiteral("crossfade"));
 }
 
+void McpTest::addAdjustmentLayerCoversTheCanvas()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto add = [&](const QJsonObject &args) { return dispatcher.applyOne(QStringLiteral("add_adjustment_layer"), args); };
+    const auto trackOf = [&](const QJsonObject &reply) { return state.project()->tracks().at(reply.value(QStringLiteral("track")).toInt()); };
+    const QString effect = QStringLiteral("adjust.brightness");
+
+    QVERIFY(dispatcher.applyOne(QStringLiteral("add_shape"), {{QStringLiteral("shape"), QStringLiteral("circle")}, {QStringLiteral("at"), 0.0}})
+                .value(QStringLiteral("ok")).toBool());
+    // A camera track is an adjustment track too, but not one an effect can sit on.
+    QVERIFY(dispatcher.applyOne(QStringLiteral("add_camera"), {}).value(QStringLiteral("ok")).toBool());
+
+    const QJsonObject first = add({{QStringLiteral("effect"), effect}, {QStringLiteral("at"), 0.5}, {QStringLiteral("dur"), 2.0}, {QStringLiteral("name"), QStringLiteral("Grade")}});
+    QVERIFY2(first.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(first).toJson(QJsonDocument::Compact)));
+    QCOMPARE(first.value(QStringLiteral("effectIndex")).toInt(-1), 0);
+    QCOMPARE(trackOf(first).adjustmentScope, drift::AdjustmentScope::AllBelow);
+    const int track = first.value(QStringLiteral("track")).toInt();
+    const drift::Clip layer = trackOf(first).clips.at(first.value(QStringLiteral("index")).toInt());
+    QCOMPARE(layer.name, QStringLiteral("Grade"));
+    QCOMPARE(layer.timelineStart, drift::secondsToUs(0.5));
+    QCOMPARE(layer.timelineDuration, drift::secondsToUs(2.0));
+    QVERIFY(layer.linkedClipId.isEmpty());
+    QCOMPARE(layer.effects.size(), 1);
+
+    const QJsonObject stacked = dispatcher.applyOne(QStringLiteral("add_effect"), {{QStringLiteral("clip"), layer.id}, {QStringLiteral("effect"), effect}});
+    QCOMPARE(stacked.value(QStringLiteral("effectIndex")).toInt(-1), 1);
+    QVERIFY(dispatcher.applyOne(QStringLiteral("remove_effect"), {{QStringLiteral("clip"), layer.id}, {QStringLiteral("index"), 1}})
+                .value(QStringLiteral("ok")).toBool());
+
+    // The corner is bare background, outside every clip's frame.
+    if (GpuCompositor::isAvailable()) {
+        drift::Project shown = *state.project();
+        drift::Background grey = shown.background();
+        grey.color = QColor(100, 100, 100);
+        shown.setBackground(grey);
+        shown.tracks()[track].clips[0].effects[0].parameters.insert(QStringLiteral("brightness"), 0.4);
+        FrameCompositor compositor;
+        compositor.setProject(&shown);
+        const int before = qGray(compositor.compositeAt(drift::secondsToUs(0.1)).pixel(2, 2));
+        const int after = qGray(compositor.compositeAt(drift::secondsToUs(1.0)).pixel(2, 2));
+        QVERIFY2(before == 100 && after > 130, qPrintable(QStringLiteral("%1 -> %2").arg(before).arg(after)));
+    }
+
+    // Room on the named track, or a refusal that changes nothing; without one, a track of its own.
+    const auto refused = [&](const QJsonObject &args) {
+        const qsizetype tracks = state.project()->tracks().size();
+        const QString error = add(args).value(QStringLiteral("error")).toString();
+        return state.project()->tracks().size() == tracks ? error : QStringLiteral("changed the project");
+    };
+    QCOMPARE(refused({{QStringLiteral("track"), track}, {QStringLiteral("at"), 1.0}}), QStringLiteral("bad_args"));
+    QCOMPARE(refused({{QStringLiteral("track"), 99}, {QStringLiteral("at"), 1.0}}), QStringLiteral("bad_args"));
+    QCOMPARE(refused({{QStringLiteral("effect"), QStringLiteral("no-such-effect")}}), QStringLiteral("not_found"));
+    QCOMPARE(refused({{QStringLiteral("seconds"), 1.0}}), QStringLiteral("bad_args"));
+    const QJsonObject after = add({{QStringLiteral("track"), track}, {QStringLiteral("at"), 5.0}, {QStringLiteral("dur"), 1.0}});
+    QCOMPARE(after.value(QStringLiteral("track")).toInt(-1), track);
+    QVERIFY(!after.contains(QStringLiteral("effectIndex")));
+    state.project()->tracks()[track].locked = true;
+    QCOMPARE(refused({{QStringLiteral("track"), track}, {QStringLiteral("at"), 8.0}}), QStringLiteral("bad_args"));
+    const QJsonObject other = add({{QStringLiteral("at"), 8.0}, {QStringLiteral("dur"), 1.0}});
+    QVERIFY(other.value(QStringLiteral("ok")).toBool());
+    QVERIFY(!trackOf(other).locked);
+}
+
 void McpTest::textOpsRejectWrongClipKindAndUnknownPreset()
 {
     AssetLibrary library;
@@ -14173,6 +14340,102 @@ void McpTest::textOpsRejectWrongClipKindAndUnknownPreset()
                                      onShape("set_text", {{QStringLiteral("text"), QStringLiteral("x")}}),
                                      onShape("apply_text_style_to_all", {})})
         QCOMPARE(reply.value(QStringLiteral("error")).toString(), QStringLiteral("type_mismatch"));
+
+    // A control the preset locks is refused by name, whether the preset comes with the call or is
+    // already in the slot; wipe takes any unit.
+    const auto animate = [&](QJsonObject args) {
+        args.insert(QStringLiteral("clip"), textId);
+        args.insert(QStringLiteral("which"), QStringLiteral("in"));
+        return dispatcher.applyOne(QStringLiteral("set_text_animation"), args);
+    };
+    QVERIFY(animate({{QStringLiteral("preset"), QStringLiteral("wipe")}, {QStringLiteral("unit"), QStringLiteral("line")}})
+                .value(QStringLiteral("ok")).toBool());
+    for (const QJsonObject &args : {QJsonObject{{QStringLiteral("preset"), QStringLiteral("stamp")}, {QStringLiteral("unit"), QStringLiteral("word")}},
+                                    QJsonObject{{QStringLiteral("preset"), QStringLiteral("stamp")}},
+                                    QJsonObject{{QStringLiteral("unit"), QStringLiteral("word")}}}) {
+        const QJsonObject reply = animate(args);
+        const bool locked = args.contains(QStringLiteral("unit"));
+        QCOMPARE(reply.value(QStringLiteral("ok")).toBool(), !locked);
+        if (locked) {
+            QCOMPARE(reply.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+            QVERIFY(reply.value(QStringLiteral("detail")).toString().contains(QStringLiteral("locks unit")));
+        }
+    }
+
+    // set_text.style.animation is held to the same locks, before any of the call lands, and so are the
+    // slot's params. The style inspect reports goes back in unchanged.
+    const auto restyle = [&](const QJsonObject &slot) {
+        return dispatcher.applyOne(QStringLiteral("set_text"),
+                                   {{QStringLiteral("clip"), textId}, {QStringLiteral("text"), QStringLiteral("changed")},
+                                    {QStringLiteral("style"), QJsonObject{{QStringLiteral("animation"), QJsonObject{{QStringLiteral("in"), slot}}}}}});
+    };
+    const auto content = [&] {
+        for (const drift::Track &track : state.project()->tracks())
+            for (const drift::Clip &clip : track.clips)
+                if (clip.id == textId)
+                    return clip.textContent;
+        return QString();
+    };
+    for (const QJsonObject &slot : {QJsonObject{{QStringLiteral("unit"), QStringLiteral("word")}},
+                                    QJsonObject{{QStringLiteral("preset"), QStringLiteral("zoom-out")}, {QStringLiteral("unit"), QStringLiteral("line")}},
+                                    QJsonObject{{QStringLiteral("params"), QJsonObject{{QStringLiteral("unit"), QJsonObject{{QStringLiteral("type"), QStringLiteral("text")}, {QStringLiteral("value"), QStringLiteral("word")}}}}}}}) {
+        const QJsonObject reply = restyle(slot);
+        QCOMPARE(reply.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+        QVERIFY(reply.value(QStringLiteral("detail")).toString().contains(QStringLiteral("locks unit")));
+        QCOMPARE(content(), QStringLiteral("t"));
+    }
+    const QJsonObject reported = inspectRow(dispatcher, textId).value(QStringLiteral("textStyle")).toObject()
+                                     .value(QStringLiteral("animation")).toObject().value(QStringLiteral("in")).toObject();
+    QCOMPARE(reported.value(QStringLiteral("preset")).toString(), QStringLiteral("stamp"));
+    const QJsonObject back = restyle(reported);
+    QVERIFY2(back.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(back).toJson(QJsonDocument::Compact)));
+    QCOMPARE(content(), QStringLiteral("changed"));
+    QVERIFY(restyle({{QStringLiteral("preset"), QStringLiteral("wipe")}, {QStringLiteral("unit"), QStringLiteral("word")}})
+                .value(QStringLiteral("ok")).toBool());
+
+    // keepControls carries the controls the new preset takes and leaves the locked ones behind.
+    const auto slotIn = [&] {
+        for (const drift::Track &track : state.project()->tracks())
+            for (const drift::Clip &clip : track.clips)
+                if (clip.id == textId)
+                    return clip.textStyle.animation.in;
+        return drift::TextAnimationSlot{};
+    };
+    QVERIFY(animate({{QStringLiteral("duration"), 0.7}}).value(QStringLiteral("ok")).toBool());
+    QVERIFY(animate({{QStringLiteral("preset"), QStringLiteral("stamp")}, {QStringLiteral("keepControls"), true}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(slotIn().presetId, QStringLiteral("stamp"));
+    QVERIFY(!slotIn().params.contains(QStringLiteral("unit")));
+    QCOMPARE(slotIn().params.value(QStringLiteral("duration")).scalar, 0.7);
+
+    // The flat animIn / animOut spelling is held to the locks too, by its kind or by the slot's preset.
+    const auto legacy = [&](const char *key, const QJsonObject &slot) {
+        return dispatcher.applyOne(QStringLiteral("set_text"), {{QStringLiteral("clip"), textId},
+                                                                 {QStringLiteral("style"), QJsonObject{{QLatin1String(key), slot}}}});
+    };
+    for (const QJsonObject &reply : {legacy("animIn", {{QStringLiteral("unit"), QStringLiteral("word")}}),
+                                     legacy("animIn", {{QStringLiteral("kind"), QStringLiteral("typewriter")}, {QStringLiteral("duration"), 2.0}}),
+                                     legacy("animOut", {{QStringLiteral("kind"), QStringLiteral("bounce")}, {QStringLiteral("ease"), QStringLiteral("linear")}})}) {
+        QCOMPARE(reply.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+        QVERIFY(reply.value(QStringLiteral("detail")).toString().contains(QStringLiteral("locks")));
+    }
+    QCOMPARE(slotIn().presetId, QStringLiteral("stamp"));
+    QVERIFY(legacy("animIn", {{QStringLiteral("kind"), QStringLiteral("typewriter")}, {QStringLiteral("unit"), QStringLiteral("word")}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(slotIn().presetId, QStringLiteral("typewriter"));
+
+    // autoSize hugs the text, and inspect says where the drawn text is.
+    QCOMPARE(dispatcher.applyOne(QStringLiteral("set_text"), {{QStringLiteral("clip"), textId}, {QStringLiteral("layoutMode"), QStringLiteral("hug")}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    const double wide = inspectRow(dispatcher, textId).value(QStringLiteral("transform")).toObject().value(QStringLiteral("frameW")).toDouble();
+    QVERIFY(dispatcher.applyOne(QStringLiteral("set_text"), {{QStringLiteral("clip"), textId}, {QStringLiteral("layoutMode"), QStringLiteral("autoSize")}})
+                .value(QStringLiteral("ok")).toBool());
+    const QJsonObject sized = inspectRow(dispatcher, textId);
+    QCOMPARE(sized.value(QStringLiteral("textLayoutMode")).toString(), QStringLiteral("autoSize"));
+    const QJsonObject placed = sized.value(QStringLiteral("transform")).toObject();
+    const QJsonObject bounds = placed.value(QStringLiteral("textBounds")).toObject();
+    QVERIFY2(placed.value(QStringLiteral("frameW")).toDouble() < wide, qPrintable(QJsonDocument(placed).toJson(QJsonDocument::Compact)));
+    QVERIFY(bounds.value(QStringLiteral("w")).toDouble() > 0.0 && bounds.value(QStringLiteral("h")).toDouble() > 0.0);
 
     // list_text_presets says enough to pick a pack without applying it.
     const QJsonObject presets = dispatcher.applyOne(QStringLiteral("list_text_presets"), {{QStringLiteral("q"), QStringLiteral("hormozi")}});
@@ -15181,7 +15444,8 @@ void McpTest::proxySuggestionFollowsThePreference()
     const QString cancelledId = dispatcher.applyOne(QStringLiteral("import_media"), {{QStringLiteral("paths"), QJsonArray{cancelled}}})
                                     .value(QStringLiteral("assets")).toArray().first().toObject().value(QStringLiteral("id")).toString();
     library.cancelProxies();
-    QTest::qWait(500);
+    QTRY_VERIFY_WITH_TIMEOUT(library.backgroundJobsIdle(), 30000);
+    QCoreApplication::processEvents();
     QCOMPARE(library.proxyState(cancelledId), QStringLiteral("none"));
 
     // A clip whose generated proxy is already on disk: found, not encoded again.
@@ -15202,7 +15466,7 @@ void McpTest::proxySuggestionFollowsThePreference()
     const QString preparedId = imported.value(QStringLiteral("assets")).toArray().first().toObject()
                                    .value(QStringLiteral("id")).toString();
     QTRY_COMPARE(library.proxyState(preparedId), QStringLiteral("ready"));
-    QTest::qWait(200);
+    QTRY_VERIFY_WITH_TIMEOUT(library.pendingProbeCount() == 0 && library.pendingProxyCount() == 0, 15000);
     QCOMPARE(library.proxyState(preparedId), QStringLiteral("ready"));
     QCOMPARE(QFileInfo(existingProxy).lastModified(), proxyTime);
     QFile::remove(existingProxy);
@@ -15849,7 +16113,8 @@ void McpTest::bakeStaleBadgeFollowsSourcesAndSetup()
         QVERIFY(f.open(QIODevice::ReadWrite));
         QVERIFY(f.setFileTime(QDateTime::currentDateTime().addSecs(5), QFileDevice::FileModificationTime));
     }
-    QTest::qWait(500);
+    // Nothing watches the file: no debounced re-check is scheduled until the app-state signal.
+    QVERIFY(!state.bakes()->staleCheckPending());
     QCOMPARE(state.bakes()->staleCount(), 0);
     emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
     QTRY_COMPARE_WITH_TIMEOUT(state.bakes()->staleCount(), 1, 3000);

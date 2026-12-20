@@ -23,8 +23,8 @@ ThemedDialog {
     }
 
     function timecode(seconds) {
-        void EditorState.tracksRevision
-        const fps = Math.max(1, EditorState.projectFile.projectFps())
+        Reactive.dependsOn(EditorState.tracksRevision)
+        const fps = Math.max(1, EditorState.projectFile.projectFps)
         const frames = Math.round(seconds * fps)
         const h = Math.floor(frames / (fps * 3600))
         const m = Math.floor(frames / (fps * 60)) % 60
@@ -172,6 +172,7 @@ ThemedDialog {
                 horizontalAlignment: Text.AlignHCenter
                 size: "sm"
                 text: {
+                    Reactive.dependsOn(EditorState.keymap.chords)
                     const inKeys = EditorState.shortcutFor("markIn")
                     const outKeys = EditorState.shortcutFor("markOut")
                     const i = inKeys.length > 0 ? Theme.shortcutDisplay(inKeys) : qsTr("I")

@@ -26,7 +26,6 @@
 #include "include/core/SkCanvas.h"
 #include "include/core/SkColorFilter.h"
 #include "include/core/SkImage.h"
-#include "include/core/SkMaskFilter.h"
 #include "include/core/SkMatrix.h"
 #include "include/core/SkPaint.h"
 #include "include/core/SkPathBuilder.h"
@@ -37,7 +36,6 @@
 #include "include/core/SkTextBlob.h"
 #include "include/effects/SkGradient.h"
 #include "include/effects/SkImageFilters.h"
-#include "include/effects/SkShaderMaskFilter.h"
 
 namespace drift::skia {
 
@@ -288,7 +286,7 @@ public:
           m_grouping(request.anchorGrouping),
           m_alignment(request.anchorAlignment), m_activeWord(request.activeWordIndex), m_fx(std::move(fx)),
           m_pass(request.fillPass), m_layerFrom(request.layerFrom), m_layerTo(request.layerTo),
-          m_frameRect(QPointF(0, 0), request.layoutRect.size()), m_grains(std::move(grains))
+          m_frameRect(request.frameBackgroundOffset, request.layoutRect.size()), m_grains(std::move(grains))
     {
         m_style.keyframes.clear();
         for (int r = 0; r < kWordRoleCount; ++r)
@@ -702,13 +700,14 @@ private:
         applyShadingPaint(paint, tp, box, m_timeSec, alpha, m_frame.block.wipeProgress, m_frameRate);
     }
 
-    void applyFragmentWipe(SkPaint &paint, int i) const
+    // A clip shader, not a mask filter: Ganesh drops SkShaderMaskFilter on some glyph paths. It holds
+    // until drawPiece restores the canvas.
+    void applyFragmentWipe(SkCanvas &canvas, int i) const
     {
         const textanim::FragmentProps &p = props(i);
         if (p.wipeProgress < 0.0)
             return;
-        paint.setMaskFilter(SkShaderMaskFilter::Make(
-            wipeShader(m_pieces.at(i).cellRect, p.wipeAngle, p.wipeProgress, p.wipeSoftness)));
+        canvas.clipShader(wipeShader(m_pieces.at(i).cellRect, p.wipeAngle, p.wipeProgress, p.wipeSoftness));
     }
 
     // One layer of the stack over the given pieces. Pieces are bucketed by their own blur so
@@ -759,9 +758,9 @@ private:
         switch (layer.kind) {
         case TextLayerKind::Fill:
             layerPaint(paint, layer, i, alpha);
-            applyFragmentWipe(paint, i);
+            applyFragmentWipe(canvas, i);
             if (piece.emoji) {
-                drawEmoji(canvas, piece, paint.getMaskFilter() ? &paint : nullptr);
+                drawEmoji(canvas, piece, nullptr);
             } else {
                 paint.setPathEffect(fillPathEffectFor(layer, m_scale, m_timeSec, m_frameRate));
                 canvas.drawPath(piece.glyphs, paint);
@@ -774,7 +773,7 @@ private:
             if (width <= 0.0)
                 break;
             layerPaint(paint, layer, i, alpha);
-            applyFragmentWipe(paint, i);
+            applyFragmentWipe(canvas, i);
             if (piece.emoji) {
                 // The bitmap's alpha, dilated by the stroke width and tinted: the same ring an
                 // outlined glyph gets.
@@ -809,7 +808,7 @@ private:
             // Shadows and glows are silhouettes: the glyph grown by the stroke, in the layer's colour.
             const double glowAlpha = layer.kind == TextLayerKind::Glow ? qMin(1.0, alpha * p.glow) : alpha;
             paint.setColor(toSkColor(withAlpha(layer.paint.color, glowAlpha)));
-            applyFragmentWipe(paint, i);
+            applyFragmentWipe(canvas, i);
             if (piece.emoji) {
                 SkPaint silhouette;
                 sk_sp<SkImageFilter> dilate =
@@ -841,13 +840,19 @@ private:
                 if (!localSweep(i, layer.extrudeAngle, length, &sweep))
                     break;
                 applyLongShadowPaint(paint, layer, piece.glyphs.getBounds(), sweep, alpha);
-                applyFragmentWipe(paint, i);
+                applyFragmentWipe(canvas, i);
                 canvas.drawPath(sweptGlyphs(i, sweep), paint);
                 break;
             }
             const int steps = qMax(1, layer.extrudeSteps);
             const double rad = qDegreesToRadians(layer.extrudeAngle);
             const double depth = layer.width * m_scale;
+            // The copies overlap, so the wipe cuts them as one: copy by copy its soft edge would add up.
+            const bool wiped = p.wipeProgress >= 0.0;
+            if (wiped) {
+                applyFragmentWipe(canvas, i);
+                canvas.saveLayer(nullptr, nullptr);
+            }
             for (int k = steps; k >= 1; --k) {
                 const double f = double(k) / steps;
                 QColor c = layer.paint.color.darker(100 + int(layer.extrudeDarken * 100.0 * f));
@@ -857,6 +862,8 @@ private:
                 canvas.drawPath(piece.glyphs, paint);
                 canvas.restore();
             }
+            if (wiped)
+                canvas.restore();
             break;
         }
         }
@@ -1385,6 +1392,12 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
                             + env.maxGrow * qMax(request.layoutRect.width(), request.layoutRect.height()) * 0.5
                             + env.maxExtraPx;
     double bleed = (text::bleedFor(style) + style.pixelSize * (maxWordScale - 1.0)) * scale + envelope;
+    // Under a tight line height the last line's descenders hang below the block the layout measured.
+    if (const auto &paragraph = request.set->paragraph; paragraph && !paragraph->lineBaseline.isEmpty()) {
+        bleed += qMax(0.0, paragraph->lineBaseline.last() + paragraph->lineDescent.last()
+                               - (paragraph->blockTop + paragraph->naturalHeight));
+    }
+    bleed += qMax(qAbs(request.frameBackgroundOffset.x()), qAbs(request.frameBackgroundOffset.y()));
     const double worldScale = request.worldScale > 0.0 ? request.worldScale : scale;
     bool longShadow = false;
     for (const TextShadingLayer &layer : style.layers) {
@@ -1416,6 +1429,7 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
     const auto keyFor = [&](const TextPaintRequest &r) {
         return cacheable ? qHashMulti(request.set->key, text::styleHash(style), imageW, imageH, qRound(scale * 1000.0),
                                       request.frame.poseHash, activeWord, fx.hash, static_cast<int>(r.fillPass),
+                                      r.frameBackgroundOffset.x(), r.frameBackgroundOffset.y(),
                                       longShadow ? qRound(worldScale * 1000.0) : 0,
                                       longShadow ? qRound(request.clipRotationDeg * 100.0) : 0, r.layerFrom, r.layerTo)
                          : 0;

@@ -4,6 +4,7 @@
 #include "engine/packages/audio/AudioEffectCatalog.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "core/base/CacheRoot.h"
+#include "core/edit/TimelineOps.h"
 #include "app/editor/PreferencesController.h"
 #include "app/editor/keymap/KeymapPresets.h"
 #include "app/editor/sessions/SpeedCurveController.h"
@@ -16,6 +17,7 @@
 #include "app/mcp/McpDetail.h"
 
 #include "core/text/TextStyle.h"
+#include "core/text/animation/TextAnimationPreset.h"
 #include "core/base/Time.h"
 #include "core/animation/Easing.h"
 #include "core/animation/EasingPresetStore.h"
@@ -601,6 +603,8 @@ QJsonObject McpDispatcher::clipFeedback(const ClipRef &ref, const QJsonObject &e
         out.insert(QStringLiteral("layer3d"), true);
     if (clip.value(QStringLiteral("depthOcclude")).toBool())
         out.insert(QStringLiteral("depth_occlude"), true);
+    if (clip.value(QStringLiteral("ignoreCamera")).toBool())
+        out.insert(QStringLiteral("ignore_camera"), true);
     copyNum("rotationX", "rotationX");
     copyNum("rotationY", "rotationY");
     copyNum("z", "z");
@@ -2237,6 +2241,8 @@ QJsonObject McpDispatcher::opSetTransform(const SetTransformArgs &args)
         patch.insert(QStringLiteral("layer3d"), *args.layer3d);
     if (args.depth_occlude)
         patch.insert(QStringLiteral("depthOcclude"), *args.depth_occlude);
+    if (args.ignore_camera)
+        patch.insert(QStringLiteral("ignoreCamera"), *args.ignore_camera);
     if (args.motion_blur)
         patch.insert(QStringLiteral("motionBlur"), *args.motion_blur);
     if (args.shutter_angle)
@@ -2395,8 +2401,28 @@ QJsonObject McpDispatcher::opSetText(const SetTextArgs &args)
     if (args.layoutMode) {
         if (const QJsonObject wrong = requireKind(ref, {QStringLiteral("text")}, "set_text"); !wrong.isEmpty())
             return wrong;
-        if (*args.layoutMode != QLatin1String("autoHeight") && *args.layoutMode != QLatin1String("fixedBox"))
-            return err("bad_args", QStringLiteral("layoutMode must be autoHeight or fixedBox"));
+        if (drift::textLayoutModeToString(drift::textLayoutModeFromString(*args.layoutMode)) != *args.layoutMode)
+            return err("bad_args", QStringLiteral("layoutMode must be autoSize, autoHeight or fixedBox"));
+    }
+    if (args.style) {
+        const QVariantMap animation = args.style->value(QStringLiteral("animation")).toMap();
+        for (const QString &which : {QStringLiteral("in"), QStringLiteral("out"), QStringLiteral("loop")}) {
+            if (const QJsonObject locked = lockedTextAnimationError(ref, which, animation.value(which).toMap()); !locked.isEmpty())
+                return locked;
+        }
+        for (const QString &key : {QStringLiteral("animIn"), QStringLiteral("animOut")}) {
+            QVariantMap patch = args.style->value(key).toMap();
+            QString which = key == QLatin1String("animIn") ? QStringLiteral("in") : QStringLiteral("out");
+            if (patch.contains(QStringLiteral("kind"))) {
+                bool isLoop = false;
+                const QString kind = patch.take(QStringLiteral("kind")).toString();
+                patch.insert(QStringLiteral("preset"), drift::legacyTextAnimationSlot(kind, 0, {}, {}, 0, {}, &isLoop).presetId);
+                if (isLoop)
+                    which = QStringLiteral("loop");
+            }
+            if (const QJsonObject locked = lockedTextAnimationError(ref, which, patch); !locked.isEmpty())
+                return locked;
+        }
     }
     if (args.text)
         m_controller->setClipTextContent(ref.track, ref.clip, *args.text);
@@ -2497,6 +2523,48 @@ QJsonObject McpDispatcher::opAddEffect(const AddEffectArgs &args)
     // effectIndex, not only index: clipFeedback overwrites index with the clip's own position.
     return ok(clipFeedback(ref, effectHost(id, false, {{QStringLiteral("effectIndex"), after - 1},
                                                  {QStringLiteral("effect"), effect}})));
+}
+
+QJsonObject McpDispatcher::opAddAdjustmentLayer(const AddAdjustmentLayerArgs &args)
+{
+    QString effect;
+    if (args.effect) {
+        QStringList nearest;
+        effect = resolveCatalogId(*args.effect, catalogIds(drift::json::toVariantList(m_controller->effectCatalog())), &nearest);
+        if (effect.isEmpty())
+            return unknownCatalogId("effect", *args.effect, nearest, "list_effects");
+        if (const auto fits = m_controller->effectFitsTrack(-1, effect); !fits)
+            return err("bad_args", fits.error());
+    }
+    const double at = args.at.value_or(m_controller->playheadSeconds());
+    const double dur = args.dur.value_or(drift::usToSeconds(drift::imageClipDurationUs()));
+    if (args.track) {
+        const QList<drift::Track> &tracks = m_controller->project()->tracks();
+        if (*args.track < 0 || *args.track >= tracks.size() || !tracks.at(*args.track).isAdjustment()
+            || tracks.at(*args.track).adjustmentScope != drift::AdjustmentScope::AllBelow)
+            return err("bad_args", QStringLiteral("track %1 is not a standalone adjustment track").arg(*args.track));
+        const drift::Track &track = tracks.at(*args.track);
+        if (track.locked)
+            return err("bad_args", QStringLiteral("Track %1 is locked").arg(*args.track));
+        for (const drift::Clip &clip : track.clips) {
+            if (drift::secondsToUs(at) < clip.timelineEnd() && drift::secondsToUs(at + dur) > clip.timelineStart)
+                return err("bad_args", QStringLiteral("%1 is in the way on track %2").arg(clip.id).arg(*args.track));
+        }
+    }
+    const QSet<QString> before = clipIdSet(m_controller);
+    m_controller->addAdjustmentClipWithEffect(effect, args.track.value_or(-1), at, dur);
+    const QString id = findNewClipId(before, clipIdSet(m_controller));
+    if (id.isEmpty())
+        return err("failed", QStringLiteral("Could not add the adjustment layer"));
+    ClipRef ref = resolveClip(ClipRefArgs{.clip = id, .track = {}, .index = {}});
+    moveClipToRequested(ref, at);
+    ref = resolveClip(ClipRefArgs{.clip = id, .track = {}, .index = {}});
+    if (args.name)
+        m_controller->setClipName(ref.track, ref.clip, *args.name);
+    QJsonObject extra;
+    if (!effect.isEmpty())
+        extra = {{QStringLiteral("effectIndex"), 0}, {QStringLiteral("effect"), effect}};
+    return ok(clipFeedback(ref, extra));
 }
 
 QJsonObject McpDispatcher::opRemoveEffect(const RemoveEffectArgs &args)

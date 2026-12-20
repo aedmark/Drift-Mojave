@@ -10,12 +10,12 @@ Item {
 
     readonly property var timeView: panel.timeView
     readonly property keyframeSpan span: {
-        void panel.selection.revision
+        Reactive.dependsOn(panel.selection.revision)
         return panel.selection.span()
     }
     readonly property bool active: span.present && span.end - span.start > 1e-4
-    readonly property real spanLeft: active ? timeView.xFor(span.start) : 0
-    readonly property real spanRight: active ? timeView.xFor(span.end) : 0
+    readonly property real spanLeft: active ? span.start * timeView.pxPerSecond - timeView.contentX : 0
+    readonly property real spanRight: active ? span.end * timeView.pxPerSecond - timeView.contentX : 0
 
     function begin(mouse, fromRight) {
         interaction.beginStretch(fromRight, mouse.modifiers, mouse.source === Qt.MouseEventNotSynthesized ? DragSession.Mouse : DragSession.Touch)

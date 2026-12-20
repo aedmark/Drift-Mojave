@@ -196,7 +196,9 @@ private slots:
     void compositeClipSpeedRetimesToFit();
     void importedMediaIsCentredAndResetsToItsFit();
     void fitClipToFrameFitsAndFills();
+    void autoSizedTextHugsItsText();
     void transformTogetherWrapsTheSelection();
+    void previewBoxFollowsIgnoreCameraAndTiltedParents();
     void transformLayerParentsPreviewBoxes();
     void transformSpanOptionsAndValidation();
     void transformLayerEntryPoints();
@@ -229,6 +231,7 @@ private slots:
     void channelCountIsKnownBeforeAnythingDecodes();
     void separateAudioCarriesAudioEffectsAndSpeedCurve();
     void addTextClip();
+    void savedTextStyleRefreshesReferences();
     void inlineTextEditCommitsOneUndoStepAndCancelRestores();
     void audioAdjustmentTrackArrivesWithAClip();
     void dropShapeOnNewTrackIsOneUndo();
@@ -365,6 +368,7 @@ private slots:
     void interchangeEntryPointsAndImport();
     void projectSetupOnPristineProjectStaysClean();
     void projectFpsCanChangeAfterSetup();
+    void projectSetupAnnouncesEveryChange();
     void darkModePreferencePersistsAcrossSessions();
     void uiScalePersistsAcrossSessions();
     void uiLanguagePersistsAcrossSessions();
@@ -852,6 +856,106 @@ void EditorStateTest::audioAdjustmentTrackArrivesWithAClip()
     state.undo();
     for (const drift::Track &t : state.project()->tracks())
         QVERIFY(!t.isAdjustment());
+}
+
+void EditorStateTest::savedTextStyleRefreshesReferences()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    auto &store = drift::TextPresetStore::instance();
+    store.reload();
+    const auto restore = qScopeGuard([&] {
+        QStandardPaths::setTestModeEnabled(false);
+        store.reload();
+    });
+
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Source"), 0.0);
+    const int track = state.selectedTrack();
+    const int source = state.selectedClip();
+    const QString id = state.saveTextStyleAsPreset(track, source, QStringLiteral("Saved style regression"));
+    QVERIFY(drift::isUserTextPresetId(id));
+    const auto removePreset = qScopeGuard([&] { store.remove(id); });
+
+    state.addTextClip(QStringLiteral("Older look A"), 6.0, id, track);
+    const int older = state.selectedClip();
+    state.addTextClip(QStringLiteral("Older look B"), 12.0, id, track);
+    const int gallery = state.selectedClip();
+    state.addTextClip(QStringLiteral("Locally edited"), 18.0, id, track);
+    const int local = state.selectedClip();
+    state.addTextClip(QStringLiteral("Unrelated"), 24.0, {}, track);
+    const int unrelated = state.selectedClip();
+
+    auto style = [&](int index) { return state.clipAt(track, index).textStyle; };
+    auto setSize = [&](int index, int size) {
+        auto next = style(index);
+        next.pixelSize = size;
+        state.setTextStyle(track, index, next);
+    };
+    const int originalSize = style(source).pixelSize;
+    setSize(local, 121);
+    setSize(source, 91);
+    const QVariantMap saved = state.updateTextStylePreset(track, source, QStringLiteral("preset"));
+    QVERIFY(saved.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(saved.value(QStringLiteral("updatedCount")).toInt(), 0);
+    state.project()->tracks()[track].clips[gallery].textStyle.keyframes[QStringLiteral("pixelSize")]
+        .setKeyframe(0, 75.0);
+    QCOMPARE(style(gallery).pixelSize, originalSize);
+    QCOMPARE(style(local).packId, id);
+
+    const auto reopened = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY(reopened);
+    const auto &olderStyle = reopened->tracks().at(track).clips.at(older).textStyle;
+    QVERIFY(!olderStyle.presetStyleFingerprint.isEmpty());
+    QCOMPARE(olderStyle.presetStyleFingerprint,
+             state.project()->tracks().at(track).clips.at(older).textStyle.presetStyleFingerprint);
+
+    // Elements authored before revision tracking only have the preset id and original look.
+    state.project()->tracks()[track].clips[gallery].textStyle.presetStyleFingerprint.clear();
+    store.reload();
+    QVERIFY(state.textPresetStatus(track, gallery).value(QStringLiteral("outdated")).toBool());
+    QVERIFY(state.textPresetStatus(track, local).value(QStringLiteral("modified")).toBool());
+    const QVariantMap targets = state.textPresetTargets(id, -1, -1);
+    QCOMPARE(targets.value(QStringLiteral("matchingCount")).toInt(), 2);
+    QCOMPARE(targets.value(QStringLiteral("modifiedCount")).toInt(), 1);
+
+    QVERIFY(state.refreshTextStyle(track, older, false));
+    QCOMPARE(style(older).pixelSize, 91);
+    QVERIFY(!state.refreshTextStyle(track, local, false));
+    const QVariantMap applied = state.applySavedTextPreset(id, true);
+    QVERIFY(applied.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(applied.value(QStringLiteral("updatedCount")).toInt(), 1);
+    QCOMPARE(applied.value(QStringLiteral("preservedCount")).toInt(), 1);
+    QCOMPARE(style(gallery).pixelSize, 91);
+    QCOMPARE(style(local).pixelSize, 121);
+    QCOMPARE(style(unrelated).pixelSize, originalSize);
+
+    QVERIFY(state.refreshTextStyle(track, local, true));
+    QCOMPARE(style(local).pixelSize, 91);
+    QVERIFY(!state.textPresetStatus(track, local).value(QStringLiteral("modified")).toBool());
+    QCOMPARE(state.project()->tracks().at(track).clips.at(local).textContent,
+             QStringLiteral("Locally edited"));
+
+    setSize(local, 131);
+    setSize(source, 98);
+    QCOMPARE(state.updateTextStylePreset(track, source, QStringLiteral("matching"))
+                 .value(QStringLiteral("updatedCount")).toInt(), 2);
+    QCOMPARE(style(local).pixelSize, 131);
+    const QVariantMap overwrite = state.applySavedTextPreset(id, false);
+    QCOMPARE(overwrite.value(QStringLiteral("updatedCount")).toInt(), 1);
+    QCOMPARE(style(local).pixelSize, 98);
+    const auto &keys = state.project()->tracks().at(track).clips.at(gallery).textStyle.keyframes;
+    QVERIFY(keys.contains(QStringLiteral("pixelSize")));
+    QCOMPARE(keys.value(QStringLiteral("pixelSize")).evaluateAt(0), 75.0);
+
+    setSize(source, 104);
+    const QString copy = state.saveTextStyleAsPreset(track, source, QStringLiteral("Saved style variant"));
+    QVERIFY(drift::isUserTextPresetId(copy));
+    QVERIFY(copy != id);
+    const auto removeCopy = qScopeGuard([&] { store.remove(copy); });
+    QCOMPARE(style(source).packId, copy);
+    QCOMPARE(store.presetForId(copy)->style.pixelSize, 104);
+    QCOMPARE(store.presetForId(id)->style.pixelSize, 98);
 }
 
 void EditorStateTest::addTextClip()
@@ -1590,6 +1694,80 @@ void EditorStateTest::compositeClipSpeedRetimesToFit()
     state.speedCurve()->end();
 }
 
+void EditorStateTest::autoSizedTextHugsItsText()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->setResolution(1920, 1080);
+    state.addTextClip(QStringLiteral("Several words that wrap onto more than one line"), 0.0);
+    const int t = state.selectedTrack(), c = state.selectedClip();
+    const auto clip = [&]() -> drift::Clip & { return state.project()->tracks()[t].clips[c]; };
+    const auto geometry = [&] { return state.textGeometryAtPlayhead(clip()); };
+    const auto lines = [&] { return geometry().set->paragraph->lineStart.size(); };
+    if (!geometry().set || !geometry().set->paragraph)
+        QSKIP("No text layout");
+    clip().frameW = 500.0;
+
+    for (const drift::TextAlign align : {drift::TextAlign::Left, drift::TextAlign::Center, drift::TextAlign::Right}) {
+        clip().textStyle.align = align;
+        // The edge the text is aligned to, where it lands on the canvas.
+        const auto edge = [&] {
+            const QRectF box = geometry().boundsRect;
+            const double x = align == drift::TextAlign::Left    ? box.left()
+                             : align == drift::TextAlign::Right ? box.right()
+                                                                : box.center().x();
+            QTransform turn;
+            turn.translate(box.center().x(), box.center().y());
+            turn.rotate(geometry().rotation);
+            turn.translate(-box.center().x(), -box.center().y());
+            return turn.map(QPointF(x, box.center().y()));
+        };
+        for (const double rotation : {0.0, 90.0}) {
+            clip().rotation = {};
+            if (rotation != 0.0)
+                clip().rotation.setKeyframe(0, rotation);
+            state.setTextLayoutMode(t, c, QStringLiteral("autoHeight"));
+            clip().frameW = 500.0;
+            QVERIFY(lines() > 1);
+            const QPointF wrapped = edge();
+            state.setTextLayoutMode(t, c, QStringLiteral("autoSize"));
+            QCOMPARE(lines(), 1);
+            QVERIFY(clip().frameW > 500.0);
+            QVERIFY(qAbs(clip().frameW - geometry().boundsRect.width()) < 0.01);
+            // Across the lines it is the first baseline that holds; along them, the aligned edge.
+            QVERIFY(rotation == 0.0 ? qAbs(edge().x() - wrapped.x()) < 0.5 : qAbs(edge().y() - wrapped.y()) < 0.5);
+
+            // Longer and shorter text grow and shrink from that edge, and only its own breaks count.
+            const QPointF before = edge();
+            for (const QString &text : {QStringLiteral("Hi"), QStringLiteral("A much longer line than the one it replaces, all on one line")}) {
+                state.setClipTextContent(t, c, text);
+                QCOMPARE(lines(), 1);
+                QVERIFY(QLineF(edge(), before).length() < 0.5);
+                QVERIFY(qAbs(clip().frameW - geometry().boundsRect.width()) < 0.01);
+            }
+            state.setClipTextContent(t, c, QStringLiteral("One\nTwo"));
+            QCOMPARE(lines(), 2);
+            state.setClipTextContent(t, c, QStringLiteral("Several words that wrap onto more than one line"));
+        }
+    }
+
+    // Leaving it keeps the box, and the line.
+    const QRectF hugged = geometry().boundsRect;
+    state.setTextLayoutMode(t, c, QStringLiteral("autoHeight"));
+    QCOMPARE(lines(), 1);
+    QVERIFY(qAbs(geometry().boundsRect.width() - hugged.width()) < 0.01);
+
+    // Dragging a side gives the text a width to wrap at.
+    state.setTextLayoutMode(t, c, QStringLiteral("autoSize"));
+    state.previewSetTextRect(t, c, 960.0, 540.0, 300.0, 200.0);
+    QCOMPARE(clip().textLayoutMode, drift::TextLayoutMode::AutoHeight);
+    QCOMPARE(clip().frameW, 300.0);
+    QVERIFY(lines() > 1);
+    state.commitPreviewDrag();
+    state.undo();
+    QCOMPARE(clip().textLayoutMode, drift::TextLayoutMode::AutoSize);
+}
+
 void EditorStateTest::fitClipToFrameFitsAndFills()
 {
     AssetLibrary library;
@@ -1708,6 +1886,63 @@ drift::PreviewBox previewBoxFor(AppController &state, const QString &name)
 }
 
 } // namespace
+
+void EditorStateTest::previewBoxFollowsIgnoreCameraAndTiltedParents()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpTransformTracks(state);
+    QList<drift::Track> &tracks = state.project()->tracks();
+    const QList<QPointF> still = previewBoxFor(state, QStringLiteral("b")).quad;
+    QCOMPARE(still.size(), 4);
+
+    const int cameraTrack = drift::insertCameraTrack(tracks);
+    state.project()->ensureTrackIds();
+    drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+    camera.positionX.setKeyframe(0, state.project()->width() / 2.0 + 200.0);
+    tracks[cameraTrack].clips.append(camera);
+    drift::normalizeCameraLayers(tracks);
+    const auto clipNamed = [&](const QString &name) -> drift::Clip & {
+        for (drift::Track &track : tracks) {
+            for (drift::Clip &clip : track.clips) {
+                if (clip.name == name)
+                    return clip;
+            }
+        }
+        Q_UNREACHABLE();
+    };
+    QVERIFY(previewBoxFor(state, QStringLiteral("b")).cameraActive);
+    QVERIFY(previewBoxFor(state, QStringLiteral("b")).quad != still);
+    clipNamed(QStringLiteral("b")).ignoreCamera = true;
+    QVERIFY(!previewBoxFor(state, QStringLiteral("b")).cameraActive);
+    QCOMPARE(previewBoxFor(state, QStringLiteral("b")).quad, still);
+
+    // Under a tilted layer a model's box, its pose matrix and its gizmo share one placement.
+    drift::Clip &model = clipNamed(QStringLiteral("b"));
+    model.type = drift::ClipType::Model3d;
+    model.layer3d = true;
+    model.positionZ.setKeyframe(0, 120.0);
+    drift::insertTransformTrack(tracks, 0, QStringLiteral("s2"));
+    drift::Clip tilt = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    tilt.layer3d = true;
+    tilt.rotationY.setKeyframe(0, 35.0);
+    for (drift::Track &track : tracks) {
+        if (track.isTransformLayer())
+            track.clips.append(tilt);
+    }
+    const drift::PreviewBox box = previewBoxFor(state, QStringLiteral("b"));
+    QVERIFY(box.parent3d);
+    QCOMPARE(box.quad.size(), 4);
+    const QVector4D corner = state.preview()
+                                 ->clipPoseMatrix(box, box.x, box.y, box.width, box.height, box.rotation, 1.0, 1.0, 0)
+                                 .map(QVector4D(0.f, 0.f, 0.f, 1.f));
+    // The matrix is relative to the item, which sits at the rect's corner.
+    QMatrix4x4 item;
+    item.translate(float(box.x), float(box.y));
+    const QVector4D placed = item * QVector4D(corner);
+    QVERIFY(QLineF(QPointF(placed.x() / placed.w(), placed.y() / placed.w()), box.quad.first()).length() < 0.1);
+    QVERIFY(state.preview()->gizmoGeometry(box, 1.0, 1.0, 0).valid);
+}
 
 void EditorStateTest::transformTogetherWrapsTheSelection()
 {
@@ -2254,8 +2489,10 @@ void EditorStateTest::replaceInterruptedByNewProjectClearsBusyRow()
     QCOMPARE(finished.count(), 1);
     QCOMPARE(finished.first().at(0).toString(), ids.first());
     QCOMPARE(finished.first().at(1).toBool(), false);
-    // And it stays clear once the dropped probe would have landed.
-    QTest::qWait(500);
+    // And it stays clear once the dropped probe has landed: run it to completion, then deliver
+    // whatever it posted back.
+    QTRY_VERIFY_WITH_TIMEOUT(library.backgroundJobsIdle(), 30000);
+    QCoreApplication::processEvents();
     QVERIFY(state.bin()->replacingAssetId().isEmpty());
 }
 
@@ -2871,7 +3108,9 @@ void EditorStateTest::recoverySnapshotSkipsAnUnchangedProject()
     // Nothing changed since: no rewrite. (The file is removed behind its back to see that.)
     QVERIFY(QFile::remove(recovery));
     state.projectFile()->flushRecoverySnapshot();
-    QTest::qWait(200);
+    // A rewrite would be queued synchronously by the flush.
+    QVERIFY(!state.projectFile()->m_recoveryPromotePending);
+    QVERIFY(!state.projectFile()->m_recoveryWrite.isRunning());
     QVERIFY(!QFileInfo::exists(recovery));
 
     // An edit, or an undo, is a change again.
@@ -4831,28 +5070,37 @@ void EditorStateTest::packagedProjectCarriesDerivedArtifacts()
         matte.write(QByteArray(1024, '\x7f'));
     }
 
-    AssetLibrary library;
-    AppController state(&library);
-    state.addTextClip(QStringLiteral("Masked"), 0.0);
-    state.projectFile()->setProjectMetadata(QStringLiteral("Packaged"), QStringLiteral("Ada"),
-                             QStringLiteral("With a matte"));
-
-    // No QML-facing setter carries a media path; the segmentation job pins it directly.
-    drift::setLinkedMask(*state.project(), 0, 0, drift::fullFrameMediaMask(mattePath));
-
     QTemporaryDir out;
     QVERIFY(out.isValid());
     const QString bundlePath = out.filePath(QStringLiteral("packaged.drift"));
 
-    QSignalSpy finished(state.projectFile(), &ProjectFileController::packageFinished);
-    state.projectFile()->packageProject(QUrl::fromLocalFile(bundlePath));
-    QVERIFY(finished.wait(30000));
-    QVERIFY2(finished.first().at(0).toBool(), qPrintable(finished.first().at(1).toString()));
+    // Close the packaging session and drop any decoder worker for mattePath before sweeping the
+    // file: addTextClip schedules a preview composite on the background compositor thread, which
+    // probes matte.mp4 while the event loop waits for packageFinished. On Windows an open FFmpeg
+    // handle blocks QFile::remove() with ERROR_SHARING_VIOLATION until the worker exits.
+    {
+        AssetLibrary library;
+        AppController state(&library);
+        state.addTextClip(QStringLiteral("Masked"), 0.0);
+        state.projectFile()->setProjectMetadata(QStringLiteral("Packaged"), QStringLiteral("Ada"),
+                                 QStringLiteral("With a matte"));
+
+        // No QML-facing setter carries a media path; the segmentation job pins it directly.
+        drift::setLinkedMask(*state.project(), 0, 0, drift::fullFrameMediaMask(mattePath));
+
+        QSignalSpy finished(state.projectFile(), &ProjectFileController::packageFinished);
+        state.projectFile()->packageProject(QUrl::fromLocalFile(bundlePath));
+        QVERIFY(finished.wait(30000));
+        QVERIFY2(finished.first().at(0).toBool(), qPrintable(finished.first().at(1).toString()));
+    }
+    ClipReaderPool::instance().releasePath(mattePath);
 
     // The matte's own cache is gone, exactly as a sweep would leave it.
-    QVERIFY(QFile::remove(mattePath));
+    QFile matteFile(mattePath);
+    QVERIFY2(matteFile.remove(), qPrintable(matteFile.errorString()));
 
-    state.projectFile()->newProject();
+    AssetLibrary library;
+    AppController state(&library);
     state.projectFile()->loadProject(QUrl::fromLocalFile(bundlePath));
     // Opening a bundle extracts its media on a worker thread and only applies the project
     // document once that finishes, so the timeline below is still the empty new project until
@@ -6408,6 +6656,30 @@ void EditorStateTest::projectSetupOnPristineProjectStaysClean()
     state.undo();
     QCOMPARE(state.projectFile()->projectWidth(), 1080);
     QCOMPARE(state.projectFile()->projectHeight(), 1920);
+}
+
+// The preview canvas takes its shape from these properties, so a size that changes unannounced
+// leaves the frame letterboxed in a canvas of the old shape.
+void EditorStateTest::projectSetupAnnouncesEveryChange()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Titled"), 0.0);
+    QSignalSpy spy(state.projectFile(), &ProjectFileController::projectSetupChanged);
+
+    state.projectFile()->setProjectSetup(1920, 1200, 30);
+    QCOMPARE(spy.count(), 1);
+    state.addTextClip(QStringLiteral("Another"), 5.0);
+    QCOMPARE(spy.count(), 1);
+    state.undo();
+    state.undo();
+    QCOMPARE(state.projectFile()->projectHeight(), 1080);
+    QCOMPARE(spy.count(), 2);
+    state.projectFile()->setProjectFps(60);
+    QCOMPARE(spy.count(), 3);
+    state.projectFile()->newProject();
+    QCOMPARE(state.projectFile()->projectFps(), 30);
+    QCOMPARE(spy.count(), 4);
 }
 
 void EditorStateTest::projectFpsCanChangeAfterSetup()
@@ -12435,7 +12707,8 @@ void EditorStateTest::denoiseAddsCleanedClipOnTrackAbove()
     QCOMPARE(project.tracks().at(sourceTrack).type, drift::TrackType::Audio);
     QCOMPARE(project.tracks().at(sourceTrack + 1).clips.at(0).id, QStringLiteral("src-clip"));
 
-    const drift::Clip &out = project.tracks().at(sourceTrack).clips.at(0);
+    // Value copy: state.undo() below removes this track from project.tracks().
+    const drift::Clip out = project.tracks().at(sourceTrack).clips.at(0);
     QVERIFY(out.id != clip.id);
     QVERIFY(out.name.contains(QStringLiteral("denoised")));
     QCOMPARE(out.type, drift::ClipType::Audio);
@@ -13506,10 +13779,12 @@ void EditorStateTest::shapeUserLibraryRoundTrip()
     QCOMPARE(drift::UserShapeStore::instance().find(id)->name, QStringLiteral("Renamed"));
 
     // An .svg dropped in becomes a library entry and a clip.
-    const QString svgPath = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QStringLiteral("drift-test-tri.svg"));
+    QTemporaryDir svgDir;
+    QVERIFY(svgDir.isValid());
+    const QString svgPath = svgDir.filePath(QStringLiteral("drift-test-tri.svg"));
     {
         QFile f(svgPath);
-        QVERIFY(f.open(QIODevice::WriteOnly));
+        QVERIFY2(f.open(QIODevice::WriteOnly), qPrintable(f.errorString()));
         f.write("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><path d='M0 10 L5 0 L10 10 Z'/></svg>");
     }
     const QString svgId = state.importSvgToLibrary(svgPath);
@@ -13517,7 +13792,6 @@ void EditorStateTest::shapeUserLibraryRoundTrip()
     const ClipRefView ref = state.importSvgAsShapeClip(svgPath, -1, 8.0);
     QVERIFY(ref.track >= 0);
     QCOMPARE(state.importSvgAsShapeClip(QStringLiteral("/nonexistent/x.svg"), -1, 0.0).track, -1);
-    QFile::remove(svgPath);
 
     QVERIFY(state.deleteUserShape(id));
     QVERIFY(state.deleteUserShape(svgId));
@@ -14154,7 +14428,9 @@ void EditorStateTest::proxiesInPreviousFolderAreNotFoundUntilChosenAgain()
     QVERIFY(state.preferences()->setProxyFolder(folderB.path()).isEmpty());
     QTRY_VERIFY_WITH_TIMEOUT(scanned.count() >= 1, 30000);
     QCOMPARE(library.proxyState(id), QStringLiteral("none"));
-    QTest::qWait(300); // a late stale scan would show up here
+    // Every scan has finished, the stale one included: deliver what they posted back.
+    QTRY_VERIFY_WITH_TIMEOUT(library.backgroundJobsIdle(), 30000);
+    QCoreApplication::processEvents();
     QCOMPARE(library.proxyState(id), QStringLiteral("none"));
     QVERIFY(QFileInfo::exists(drift::folderProxyPath(QDir::cleanPath(folderA.path()), source, 360)));
 

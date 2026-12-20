@@ -141,7 +141,10 @@ Item {
         ThemedSwitch {
             id: objectToggle
             text: qsTr("Identify objects")
-            enabled: EditorState.objectDetectionAvailable()
+            enabled: {
+                Reactive.dependsOn(Addons.kindRevision)
+                return EditorState.objectDetectionAvailable()
+            }
             visible: !EditorState.scenes.detecting
             tooltip: enabled
                      ? qsTr("Also label each shot with what is in it. Slower.")
@@ -170,7 +173,7 @@ Item {
                 // is what does that.
                 from: 4
                 to: 60
-                value: 64 - EditorState.scenes.threshold()
+                value: 64 - EditorState.scenes.threshold
                 valueFormatter: function (v) { return Number(64 - v).toFixed(0) }
                 onMoved: EditorState.scenes.setThreshold(64 - value)
             }

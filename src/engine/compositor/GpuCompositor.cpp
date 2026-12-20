@@ -301,8 +301,17 @@ uniform float u_seed;
 uniform float u_invert;
 uniform float u_alphaChannel; // 1 => coverage is the media's alpha, not its luma
 uniform int u_op;             // 0 add, 1 subtract, 2 intersect
+uniform mat3 u_coverMatrix;   // layer uv -> the masks' frame uv
+uniform float u_coverClip;    // 1 => nothing is covered outside the masks' frame
 void main() {
-    vec4 cover = texture(u_cover, v_texCoord);
+    // Not positive where the frame's plane is behind the eye, which only a posed frame reaches.
+    vec3 coverPos = u_coverMatrix * vec3(v_texCoord, 1.0);
+    vec2 coverUv = coverPos.xy / max(coverPos.z, 1e-6);
+    vec4 cover = texture(u_cover, coverUv) * step(1e-6, coverPos.z);
+    if (u_coverClip > 0.5) {
+        vec2 inside = step(vec2(0.0), coverUv) * step(coverUv, vec2(1.0));
+        cover *= inside.x * inside.y;
+    }
     // Parametric coverage is written to all three channels, so .r is the value either way.
     // Media placed over black arrives premultiplied, which leaves .a usable for a cutout PNG.
     float c = mix(cover.r, cover.a, u_alphaChannel);
@@ -590,6 +599,7 @@ void main() {
 }
 )";
 
+#ifdef DRIFT_WITH_SKIA
 // The text so far with a video shown through the coverage matte of one video-filled layer, and the
 // layers above it drawn over that. `base`, `matte` and `above` are Skia's premultiplied rasters of the
 // same size (or the previous step's result); the video is opaque.
@@ -684,6 +694,7 @@ GlTarget applyTextVideoFill(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget b
         base = applyTextVideoFillStep(rt, gl, std::move(base), fill, step);
     return base;
 }
+#endif
 
 // A composed canvas is premultiplied, while every layer target is straight alpha.
 GlTarget unpremultipliedCopy(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &canvas)
@@ -849,10 +860,12 @@ bool chainConsumesMasks(const GpuLayer &layer)
 }
 
 // World -> homogeneous canvas px for a layer that draws itself in place: the scene camera when one
-// is active, otherwise the layer's own eye, through any affine transform-layer parent.
+// is active, otherwise the layer's own eye, or that of the 3D transform layer it sits in.
 QMatrix4x4 layerViewProjection(const GpuLayer &layer, const QSize &canvas)
 {
     const QSizeF canvasF(canvas);
+    if (layer.parent3d)
+        return (layer.viewActive ? layer.viewProj * layer.parentWorld : layer.parentEyeView) * layer.liftWorld;
     QMatrix4x4 view = layer.viewProj;
     if (!layer.viewActive) {
         const double perspective = layer.model3d        ? layer.model3d->pose3d.perspective
@@ -860,7 +873,7 @@ QMatrix4x4 layerViewProjection(const GpuLayer &layer, const QSize &canvas)
                                                       : layer.pose3d.perspective;
         view = drift::clipEyeView(perspective, canvasF);
     }
-    if (layer.hasParent && layer.parent.isAffine())
+    if (layer.hasParent)
         view = view * drift::worldParentFromAffine(layer.parent,
                                                    layer.layoutCanvas.isEmpty() ? canvasF : layer.layoutCanvas);
     return view * layer.liftWorld;
@@ -1422,6 +1435,8 @@ GlTarget promoteMaskMedia(GlRuntime &rt, QOpenGLExtraFunctions *gl, const MaskMe
 // media's rect.
 int soleMediaIndex(const GpuLayer &layer)
 {
+    if (!layer.maskRect.isNull())
+        return -1;
     int found = -1;
     for (int i = 0; i < layer.masks.size(); ++i) {
         const drift::Mask &mask = layer.masks.at(i);
@@ -1575,6 +1590,66 @@ void featherCoverage(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &coverag
     cleanup();
 }
 
+// The uv of a layer drawn at `rect` -> the uv of the masks' frame (GpuLayer::maskRect).
+QTransform maskFrameMatrix(const GpuLayer &layer, const QRectF &rect, double rotation, const QRectF &maskRect,
+                           double maskRotation)
+{
+    const auto uvToCanvas = [&layer](const QRectF &r, double degrees) {
+        QTransform t;
+        t.translate(r.center().x(), r.center().y());
+        t.rotate(degrees);
+        t.scale(layer.flipH ? -r.width() : r.width(), layer.flipV ? -r.height() : r.height());
+        t.translate(-0.5, -0.5);
+        return t;
+    };
+    return uvToCanvas(rect, rotation) * uvToCanvas(maskRect, maskRotation).inverted();
+}
+
+// maskFrameMatrix for a layer drawn in place, whose target is the canvas: the clip's frame seen through
+// the view its geometry was drawn with. A script with its own camera is a flat picture.
+QTransform inPlaceMaskMatrix(const GpuLayer &layer, const QSize &size)
+{
+    const QSizeF canvas = layer.layoutCanvas.isEmpty() ? QSizeF(size) : layer.layoutCanvas;
+    const bool flat = layer.procedural && layer.procedural->ownCamera();
+    QMatrix4x4 quad;
+    if (flat) {
+        quad = drift::flatQuadToCanvas(layer.maskRect, layer.maskRotation, false, false);
+    } else {
+        const drift::ClipPose3d &pose = layer.model3d ? layer.model3d->pose3d : layer.procedural->pose3d;
+        quad = layerViewProjection(layer, size)
+               * drift::clipQuadToWorld(layer.maskRect, layer.maskRotation, false, false, pose, canvas);
+    }
+    const QTransform uvToPx = QTransform(2, 0, 0, 2, -1, -1)
+                              * QTransform(quad(0, 0), quad(1, 0), quad(3, 0), quad(0, 1), quad(1, 1), quad(3, 1),
+                                           quad(0, 3), quad(1, 3), quad(3, 3));
+    bool visible = false;
+    const QTransform pxToUv = uvToPx.inverted(&visible);
+    if (!visible) // edge on: nothing is inside the frame
+        return QTransform(0, 0, 0, 0, 0, 0, 0, 0, 0);
+    const QSizeF px = flat ? canvas : QSizeF(size);
+    return QTransform::fromScale(px.width(), px.height()) * pxToUv;
+}
+
+// Whether the masks' frame sits on the layer the same way in every sample of its motion blur, so one
+// composed mask serves them all.
+bool maskHoldsThroughMotion(const GpuLayer &layer, const GpuMotionPath &path)
+{
+    if (layer.maskRect.isEmpty())
+        return true;
+    const auto matrixAt = [&](int i) {
+        const GpuMotionSample &s = path.samples[size_t(i)];
+        return maskFrameMatrix(layer, s.rect, s.rotation, s.maskRect, s.maskRotation);
+    };
+    const QTransform first = matrixAt(0);
+    for (int i = 1; i < path.count; ++i) {
+        const QTransform m = matrixAt(i);
+        if (qAbs(m.m11() - first.m11()) + qAbs(m.m12() - first.m12()) + qAbs(m.m21() - first.m21())
+                + qAbs(m.m22() - first.m22()) + qAbs(m.dx() - first.dx()) + qAbs(m.dy() - first.dy()) > 1e-4)
+            return false;
+    }
+    return true;
+}
+
 // Folds the whole stack into one coverage target on the GPU. Returns an invalid target when
 // nothing contributes, in which case the layer draws unmasked.
 //
@@ -1595,6 +1670,20 @@ GlTarget composeMaskTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLa
         if (t.isValid())
             rt.releaseTarget(std::move(t));
     };
+
+    const bool ownFrame = !layer.maskRect.isEmpty();
+    const QSize coverSize = ownFrame && !layer.maskSize.isEmpty() ? layer.maskSize : size;
+    QTransform coverMatrix;
+    if (ownFrame && (layer.model3d || layer.procedural)) {
+        coverMatrix = inPlaceMaskMatrix(layer, size);
+    } else if (ownFrame) {
+        // `rect` includes the target's padding, `size` does not.
+        QRectF content = layer.rect;
+        content.setWidth(layer.rect.width() * size.width() / (size.width() + 2 * layer.contentPad.x()));
+        content.setHeight(layer.rect.height() * size.height() / (size.height() + 2 * layer.contentPad.y()));
+        content.moveCenter(layer.rect.center());
+        coverMatrix = maskFrameMatrix(layer, content, layer.rotation, layer.maskRect, layer.maskRotation);
+    }
 
     GlTarget accum;
     bool seeded = false;
@@ -1619,7 +1708,7 @@ GlTarget composeMaskTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLa
             // Place it: the media has its own rect, rotation and fit inside the clip frame, so it
             // goes through the ordinary layer draw into a cleared full-size target rather than
             // being stretched edge to edge by the fold's fullscreen quad.
-            coverage = rt.acquireTarget(size.width(), size.height());
+            coverage = rt.acquireTarget(coverSize.width(), coverSize.height());
             if (!coverage.isValid()) {
                 release(src);
                 continue;
@@ -1635,8 +1724,8 @@ GlTarget composeMaskTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLa
             placed.valid = true;
             placed.opacity = 1.0;
             placed.rotation = mask.rotation;
-            placed.rect = maskMediaRect(mask, media.size(), size);
-            drawLayerOnCanvas(rt, gl, coverage, src, placed, drift::BlendMode::Normal, size);
+            placed.rect = maskMediaRect(mask, media.size(), coverSize);
+            drawLayerOnCanvas(rt, gl, coverage, src, placed, drift::BlendMode::Normal, coverSize);
             release(src);
 
             // A brush fix of this frame goes over the placed coverage: gray where it was painted,
@@ -1645,7 +1734,7 @@ GlTarget composeMaskTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLa
                 const QImage &patch = layer.maskPatch.at(i);
                 GlTarget patchSrc = promoteImageToTargetCached(rt, gl, patch, patch.size());
                 if (patchSrc.isValid()) {
-                    drawLayerOnCanvas(rt, gl, coverage, patchSrc, placed, drift::BlendMode::Normal, size);
+                    drawLayerOnCanvas(rt, gl, coverage, patchSrc, placed, drift::BlendMode::Normal, coverSize);
                     release(patchSrc);
                 }
             }
@@ -1655,10 +1744,10 @@ GlTarget composeMaskTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLa
             drift::Mask flat = mask;
             flat.feather = 0.0;
             flat.invert = false;
-            const GLuint tex = maskTexture(rt, gl, {flat}, size);
+            const GLuint tex = maskTexture(rt, gl, {flat}, coverSize);
             if (!tex)
                 continue;
-            coverage = rt.acquireTarget(size.width(), size.height());
+            coverage = rt.acquireTarget(coverSize.width(), coverSize.height());
             if (!coverage.isValid())
                 continue;
             if (!blitTextureToTarget(rt, gl, tex, coverage)) {
@@ -1670,7 +1759,7 @@ GlTarget composeMaskTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLa
             continue;
 
         if (mask.feather > 0.0)
-            featherCoverage(rt, gl, coverage, mask.feather, size);
+            featherCoverage(rt, gl, coverage, mask.feather, coverSize);
 
         GlTarget next = rt.acquireTarget(size.width(), size.height());
         if (!next.isValid()) {
@@ -1692,6 +1781,10 @@ GlTarget composeMaskTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLa
                                   ? 1.f
                                   : 0.f);
         fold->setUniformValue("u_op", int(mask.op));
+        fold->setUniformValue("u_coverMatrix", coverMatrix);
+        // Bars and Split run on past the frame's edges.
+        const bool endless = mask.shape == drift::MaskShape::Bars || mask.shape == drift::MaskShape::Split;
+        fold->setUniformValue("u_coverClip", ownFrame && !endless ? 1.f : 0.f);
         gl->glActiveTexture(GL_TEXTURE0);
         gl->glBindTexture(GL_TEXTURE_2D, accum.isValid() ? accum.texture() : 0);
         gl->glActiveTexture(GL_TEXTURE1);
@@ -2150,6 +2243,8 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
         // fewer, evenly spread samples keep the rounding from banding the sum.
         const int count = floatSum ? path.count : qMin(path.count, 8);
         GpuLayer posed = base;
+        // A mask that stays put while the layer moves falls differently on it in every sample.
+        const bool sharesMask = maskHoldsThroughMotion(layer, path);
         GlTarget mask;
         LayerSampling sampling;
         for (int k = 0; k < count; ++k) {
@@ -2163,8 +2258,10 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
             posed.viewProj = sample.viewProj;
             posed.viewActive = sample.viewActive;
             posed.opacity = sample.opacity / count;
+            posed.maskRect = sample.maskRect;
+            posed.maskRotation = sample.maskRotation;
             drawLayerOnCanvas(rt, gl, isolated, source, posed, drift::BlendMode::Normal, canvasSize, nullptr,
-                              CanvasWrite::Add, 0u, ViewPass::None, &mask, &sampling);
+                              CanvasWrite::Add, 0u, ViewPass::None, sharesMask ? &mask : nullptr, &sampling);
         }
         if (mask.isValid())
             rt.releaseTarget(std::move(mask));

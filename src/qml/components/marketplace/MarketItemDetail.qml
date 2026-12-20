@@ -37,12 +37,12 @@ Rectangle {
     readonly property list<marketVariant> variants: item.variants
     property string variantId: ""
     readonly property string installState: {
-        void MarketInstall.revision
+        Reactive.dependsOn(MarketInstall.revision)
         return item.id ? MarketInstall.installState(item, variantId) : "none"
     }
     readonly property bool installing: installState === "installing"
     readonly property downloadJob job: {
-        void Downloads.revision
+        Reactive.dependsOn(Downloads.revision)
         const jobs = Downloads.jobs
         const ids = [item.source + "/" + item.id, "sfx:" + item.id, "drift-asset:" + item.id]
         for (let i = 0; i < jobs.length; ++i) {

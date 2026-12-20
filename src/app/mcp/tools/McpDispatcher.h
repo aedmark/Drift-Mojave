@@ -122,6 +122,8 @@ private:
     QString clipKind(const ClipRef &ref) const;
     // type_mismatch unless the clip's kind is one of `kinds`; empty when it is.
     QJsonObject requireKind(const ClipRef &ref, const QStringList &kinds, const char *what) const;
+    // bad_args when an animation slot patch changes a control its preset locks; empty when it does not.
+    QJsonObject lockedTextAnimationError(const ClipRef &ref, const QString &which, const QVariantMap &patch) const;
     int resolveAsset(const QJsonValue &value) const;
     // A bin folder by id, then by unique name. "" (or a missing value) is the bin root. False
     // when nothing matches or the name is ambiguous.
@@ -198,6 +200,7 @@ private:
     QJsonObject opListTransitions(const ListTransitionsArgs &args) const;
     QJsonObject opListAnimations(const ListAnimationsArgs &args) const;
     QJsonObject opAddEffect(const AddEffectArgs &args);
+    QJsonObject opAddAdjustmentLayer(const AddAdjustmentLayerArgs &args);
     QJsonObject opRemoveEffect(const RemoveEffectArgs &args);
     QJsonObject opCopyEffects(const CopyEffectsArgs &args);
     QJsonObject opRemoveAllEffects(const RemoveAllEffectsArgs &args);
@@ -411,6 +414,9 @@ private:
     QJsonObject opApplyTextPreset(const ApplyTextPresetArgs &args);
     QJsonObject opApplyUserTextPreset(const ApplyUserTextPresetArgs &args);
     QJsonObject opListUserTextPresets(const ListUserTextPresetsArgs &args);
+    QJsonObject opUpdateTextPreset(const UpdateTextPresetArgs &args);
+    QJsonObject opApplySavedTextPreset(const ApplySavedTextPresetArgs &args);
+    QJsonObject opRefreshTextStyle(const RefreshTextStyleArgs &args);
     QJsonObject opSaveTextPreset(const SaveTextPresetArgs &args);
     QJsonObject opRenameUserTextPreset(const RenameUserTextPresetArgs &args);
     QJsonObject opDeleteUserTextPreset(const DeleteUserTextPresetArgs &args);

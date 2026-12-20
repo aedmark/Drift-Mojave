@@ -18,12 +18,15 @@ Item {
 
     property string section: "builtin"
 
-    readonly property list<textPresetView> presets: EditorState.textPresets()
+    readonly property list<textPresetView> presets: {
+        Reactive.dependsOn(Addons.kindRevision)
+        return EditorState.textPresets()
+    }
     // A list from an invokable is not reactive, so the section is refreshed by poking
     // this counter from the controller's signal.
     property int userPresetsTick: 0
     readonly property list<textPresetView> userPresets: {
-        void root.userPresetsTick
+        Reactive.dependsOn(root.userPresetsTick)
         return EditorState.userTextPresets()
     }
 
@@ -176,7 +179,7 @@ Item {
     // counter from the controller's signal.
     property int templatesTick: 0
     readonly property var titleTemplates: {
-        void root.templatesTick
+        Reactive.dependsOn(root.templatesTick)
         return EditorState.titleTemplates()
     }
     readonly property var recentTemplates: {
@@ -196,7 +199,7 @@ Item {
         { id: "end-card", label: qsTr("End cards") }
     ]
     readonly property int selectedTemplateClips: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.titleTemplateSelectionCount()
     }
 
@@ -313,6 +316,10 @@ Item {
             onExportRequested: (preset) => root.exportStyle(preset)
             onRenameRequested: (preset) => renameDialog.openFor(preset)
             onDeleteRequested: (preset) => deleteDialog.openFor(preset)
+            onUpdateReferencesRequested: (preset) => {
+                applyStyleDialog.presetId = preset.id
+                applyStyleDialog.openFor(EditorState.textPresetTargets(preset.id, -1, -1))
+            }
         }
     }
 
@@ -327,6 +334,13 @@ Item {
         hint: qsTr("Style some text, then use “Save style…” in the properties Text tab to keep it here.")
         actionText: qsTr("Import")
         onActionTriggered: root.importStyle()
+    }
+
+    SavedTextStyleDialog {
+        id: applyStyleDialog
+        property string presetId: ""
+        onConfirmed: skipLocalChanges =>
+            EditorState.applySavedTextPreset(presetId, skipLocalChanges)
     }
 
     NameDialog {

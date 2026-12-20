@@ -4,6 +4,7 @@
 
 #include "core/base/Json.h"
 
+#include <QCryptographicHash>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
@@ -33,6 +34,7 @@ struct TextPresetRecord
     QString sampleText;
     json::Generic style;
     std::optional<std::vector<TextPresetEffect>> effects;
+    std::optional<std::vector<QString>> earlierStyleFingerprints;
 };
 
 struct TextPresetFile
@@ -45,7 +47,11 @@ namespace {
 
 TextPresetRecord presetToRecord(const TextPreset &preset)
 {
-    TextPresetRecord record{preset.id, preset.label, preset.sampleText, json::toGeneric(preset.style), std::nullopt};
+    TextPresetRecord record{preset.id, preset.label, preset.sampleText, json::toGeneric(preset.style),
+                            std::nullopt, std::nullopt};
+    if (!preset.earlierStyleFingerprints.isEmpty())
+        record.earlierStyleFingerprints = std::vector<QString>(preset.earlierStyleFingerprints.begin(),
+                                                              preset.earlierStyleFingerprints.end());
     if (!preset.effects.isEmpty())
         record.effects = std::vector<TextPresetEffect>(preset.effects.begin(), preset.effects.end());
     return record;
@@ -78,8 +84,11 @@ TextPreset presetFromRecord(const TextPresetRecord &record, bool keepId)
     }
     // A saved pack is the style itself; a stale packId pointing at whatever clip it came from
     // would make the picker claim the wrong parent pack.
-    preset.style.packId.clear();
-    preset.style.keyframes.clear();
+    preset.style = savedTextPresetStyle(std::move(preset.style));
+    if (keepId && record.earlierStyleFingerprints) {
+        for (const QString &fingerprint : *record.earlierStyleFingerprints)
+            preset.earlierStyleFingerprints.append(fingerprint);
+    }
     return preset;
 }
 
@@ -88,11 +97,65 @@ QString mintId()
     return kIdPrefix + QUuid::createUuid().toString(QUuid::WithoutBraces);
 }
 
+// Drops every field still at its default, recursing into objects, so a field added by a later
+// version leaves the fingerprints of existing looks unchanged. Array elements are kept whole.
+void pruneDefaults(json::Generic &value, const json::Generic &defaults)
+{
+    auto *fields = value.get_if<json::Generic::object_t>();
+    const auto *base = defaults.get_if<json::Generic::object_t>();
+    if (!fields || !base)
+        return;
+    for (auto it = fields->begin(); it != fields->end();) {
+        const auto match = base->find(it->first);
+        if (match != base->end()) {
+            if (json::writeGeneric(it->second) == json::writeGeneric(match->second)) {
+                it = fields->erase(it);
+                continue;
+            }
+            pruneDefaults(it->second, match->second);
+        }
+        ++it;
+    }
+}
+
 } // namespace
 
 bool isUserTextPresetId(const QString &id)
 {
     return id.startsWith(kIdPrefix);
+}
+
+TextStyle savedTextPresetStyle(TextStyle style)
+{
+    style.packId.clear();
+    style.presetStyleFingerprint.clear();
+    style.keyframes.clear();
+    return style;
+}
+
+QString textPresetStyleFingerprint(const TextStyle &style)
+{
+    TextStyle look = savedTextPresetStyle(style);
+    look.scroll = TextScroll::None;
+    look.scrollEnterOffscreen = false;
+    look.scrollExitOffscreen = false;
+    static const json::Generic defaults = json::toGeneric(TextStyle{});
+    json::Generic encoded = json::toGeneric(look);
+    pruneDefaults(encoded, defaults);
+    // Keys keep the glz::meta field order, so equal looks always encode to the same bytes.
+    return QString::fromLatin1(QCryptographicHash::hash(json::writeGeneric(encoded), QCryptographicHash::Sha256).toHex());
+}
+
+TextPresetReferenceState textPresetReferenceState(const TextStyle &style, const TextPreset &preset,
+                                                  const QString &latestFingerprint)
+{
+    const QString fingerprint = textPresetStyleFingerprint(style);
+    if (fingerprint == latestFingerprint)
+        return TextPresetReferenceState::Current;
+    const bool followsSavedLook = style.presetStyleFingerprint.isEmpty()
+        ? preset.earlierStyleFingerprints.contains(fingerprint)
+        : style.presetStyleFingerprint == fingerprint;
+    return followsSavedLook ? TextPresetReferenceState::Outdated : TextPresetReferenceState::Modified;
 }
 
 TextPresetStore &TextPresetStore::instance()
@@ -188,11 +251,8 @@ QString TextPresetStore::add(const QString &label, const TextStyle &style,
     preset.builtIn = false;
     preset.id = mintId();
     preset.label = trimmed;
-    preset.style = style;
+    preset.style = savedTextPresetStyle(style);
     preset.effects = effects;
-    preset.style.packId.clear();
-    // A pack is a look, not a motion: keys belong to the clip they were authored on.
-    preset.style.keyframes.clear();
     preset.sampleText = sampleText.trimmed().isEmpty() ? trimmed : sampleText.trimmed();
 
     m_presets.prepend(preset);
@@ -201,6 +261,30 @@ QString TextPresetStore::add(const QString &label, const TextStyle &style,
         return {};
     }
     return preset.id;
+}
+
+bool TextPresetStore::update(const QString &id, const TextStyle &style)
+{
+    QMutexLocker locker(&m_mutex);
+    ensureLoaded();
+    for (TextPreset &preset : m_presets) {
+        if (preset.id != id)
+            continue;
+        const TextStyle next = savedTextPresetStyle(style);
+        const QString earlier = textPresetStyleFingerprint(preset.style);
+        if (earlier == textPresetStyleFingerprint(next))
+            return true;
+        const TextPreset previous = preset;
+        if (!preset.earlierStyleFingerprints.contains(earlier))
+            preset.earlierStyleFingerprints.append(earlier);
+        preset.style = next;
+        if (!save()) {
+            preset = previous;
+            return false;
+        }
+        return true;
+    }
+    return false;
 }
 
 bool TextPresetStore::rename(const QString &id, const QString &label)

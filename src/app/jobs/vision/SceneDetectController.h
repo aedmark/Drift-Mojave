@@ -34,6 +34,7 @@ class SceneDetectController : public QObject
     Q_PROPERTY(bool detecting READ detecting NOTIFY detectingChanged FINAL)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
+    Q_PROPERTY(double threshold READ threshold NOTIFY thresholdChanged FINAL)
 
 public:
     explicit SceneDetectController(AppController *app, QObject *parent = nullptr);
@@ -82,7 +83,7 @@ public:
     Q_INVOKABLE void splitAtScenes(int trackIndex, int clipIndex);
     Q_INVOKABLE void addMarkersAtScenes();
     // Sensitivity, persisted in QSettings so a scan does not forget it between sessions.
-    Q_INVOKABLE double threshold() const;
+    double threshold() const;
     Q_INVOKABLE void setThreshold(double threshold);
 
     // Places named timeline markers ("Scene 1", "Scene 2", ...) at every detected scene start
@@ -117,6 +118,7 @@ signals:
     void detectingChanged();
     void progressChanged();
     void statusChanged();
+    void thresholdChanged();
     void finished(bool ok, const QString &message);
 
 private:
