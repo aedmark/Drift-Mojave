@@ -3151,6 +3151,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Waveform zoom in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waveform zoom out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset waveform zoom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Zoom timeline to fit project</source>
         <translation>Adatta zoom della timeline al progetto</translation>
     </message>
@@ -38792,6 +38804,14 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <message>
         <source>When you trim or delete, later clips shift to close or open the gap.</source>
         <translation>Quando ritagli o elimini, le clip successive si spostano per chiudere o aprire lo spazio.</translation>
+    </message>
+    <message>
+        <source>WF ×%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waveform vertical zoom (%1×). Does not affect audio gain. Click to reset, or use Shift+Up / Shift+Down.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Toggle audio mixer strip</source>
