@@ -1305,6 +1305,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/project/ProjectBundle.cpp
     src/engine/project/ProjectDependencies.h
     src/engine/project/ProjectDependencies.cpp
+    src/engine/project/ProjectArchiver.h
+    src/engine/project/ProjectArchiver.cpp
     src/engine/projdir/ProjectLsp.h
     src/engine/projdir/ProjectLsp.cpp
     src/engine/projdir/ProjectScripts.h
@@ -3332,6 +3334,7 @@ qt_add_qml_module(drift
         src/qml/components/dialogs/MetadataExportDialog.qml
         src/qml/components/dialogs/ExportProgressDialog.qml
         src/qml/components/dialogs/CollectMediaDialog.qml
+        src/qml/components/dialogs/CollectArchiveDialog.qml
         src/qml/components/dialogs/MediaFxDialog.qml
         src/qml/components/dialogs/BeatCutDialog.qml
         src/qml/components/dialogs/ImageSequenceDialog.qml

@@ -800,7 +800,8 @@ static bool allowedInAtomic(const QString &tool)
         // background work that lands later, and probes
         QStringLiteral("generate_subtitles"), QStringLiteral("set_clip_reverse"), QStringLiteral("stabilize_clip"),
         QStringLiteral("auto_reframe"), QStringLiteral("detect_scenes"), QStringLiteral("replace_asset"),
-        QStringLiteral("refresh_asset"), QStringLiteral("package_project"), QStringLiteral("set_asset_rotation"),
+        QStringLiteral("refresh_asset"), QStringLiteral("package_project"), QStringLiteral("archive_project"),
+        QStringLiteral("set_asset_rotation"),
         QStringLiteral("set_pdf_options"),
         // stored analyses and settings outside the project
         QStringLiteral("clear_beat_analysis"), QStringLiteral("set_scene_threshold"), QStringLiteral("clear_scenes"),

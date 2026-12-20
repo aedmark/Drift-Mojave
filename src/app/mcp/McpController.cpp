@@ -1089,6 +1089,11 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                         QJsonObject{{QStringLiteral("active"), true},
                                     {QStringLiteral("progress"), m_app->projectFile()->packageProgress()}});
         }
+        if (m_app->projectFile()->archivingProject()) {
+            jobs.insert(QStringLiteral("archive"),
+                        QJsonObject{{QStringLiteral("active"), true},
+                                    {QStringLiteral("progress"), m_app->projectFile()->archiveProgress()}});
+        }
         if (m_app->subtitleGenerating()) {
             jobs.insert(QStringLiteral("subtitleGen"),
                         QJsonObject{{QStringLiteral("active"), true},

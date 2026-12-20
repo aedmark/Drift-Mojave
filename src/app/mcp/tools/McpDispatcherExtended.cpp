@@ -4230,6 +4230,26 @@ QJsonObject McpDispatcher::opCancelPackage(const ProjectNoArgs &)
     return ok({{QStringLiteral("cancelled"), true}});
 }
 
+QJsonObject McpDispatcher::opArchiveProject(const ArchiveProjectArgs &args)
+{
+    const QString folder = localPath(args.folder);
+    if (folder.isEmpty())
+        return err("bad_args", QStringLiteral("folder required"));
+    const bool onlyUsed = args.onlyUsedMedia.value_or(true);
+    const bool includeDerived = args.includeDerived.value_or(true);
+    const bool trimMedia = args.trimMedia.value_or(false);
+    const double handleSeconds = qMax(0.0, args.trimHandleSeconds.value_or(2.0));
+    m_controller->projectFile()->archiveProjectToFolder(
+        QUrl::fromLocalFile(folder), onlyUsed, includeDerived, trimMedia, handleSeconds);
+    return ok({{QStringLiteral("started"), true}, {QStringLiteral("folder"), folder}});
+}
+
+QJsonObject McpDispatcher::opCancelArchive(const ProjectNoArgs &)
+{
+    m_controller->projectFile()->cancelArchiveProject();
+    return ok({{QStringLiteral("cancelled"), true}});
+}
+
 QJsonObject McpDispatcher::opCancelExport(const ProjectNoArgs &)
 {
     m_controller->cancelExport();

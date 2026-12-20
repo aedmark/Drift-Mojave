@@ -28,6 +28,7 @@
 #include "engine/packages/animations/AnimationCatalog.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/encode/export/Exporter.h"
+#include "engine/project/ProjectArchiver.h"
 #include "engine/project/ProjectDependencies.h"
 #include "engine/face/tracking/FaceTrack.h"
 #include "engine/encode/writers/MatteWriter.h"
@@ -128,6 +129,8 @@ ProjectFileController::~ProjectFileController()
 {
     m_queuedSaves.clear();
     m_saveWrite.waitForFinished();
+    m_archiveCancel = 1;
+    m_archiveFuture.waitForFinished();
 }
 
 void ProjectFileController::setAutosaveIntervalSeconds(int seconds)
@@ -1482,18 +1485,9 @@ void ProjectFileController::cancelPackage()
     m_packageCancel = 1;
 }
 
-void ProjectFileController::collectMediaToFolder(const QUrl &folder, bool move)
+QHash<QString, QString> ProjectFileController::buildMediaSubfolders(
+    const QList<drift::bundle::MediaEntry> &media) const
 {
-    const QString dest = folder.toLocalFile();
-    if (dest.isEmpty() || !QFileInfo(dest).isDir()) {
-        m_app->setLastMessage(tr("That folder isn’t valid"), QStringLiteral("error"));
-        return;
-    }
-    if (m_collectingMedia)
-        return;
-
-    // Built here, on the GUI thread, for the same reason packageProject builds its request here.
-    const QList<drift::bundle::MediaEntry> media = drift::bundle::collectMedia(m_app->m_project, false);
     QHash<QString, QString> subfolders;
     for (const drift::bundle::MediaEntry &entry : media) {
         if (!entry.resourceOf.isEmpty())
@@ -1510,6 +1504,22 @@ void ProjectFileController::collectMediaToFolder(const QUrl &folder, bool move)
             folderName = QStringLiteral("Images");
         subfolders.insert(entry.originalPath, folderName);
     }
+    return subfolders;
+}
+
+void ProjectFileController::collectMediaToFolder(const QUrl &folder, bool move)
+{
+    const QString dest = folder.toLocalFile();
+    if (dest.isEmpty() || !QFileInfo(dest).isDir()) {
+        m_app->setLastMessage(tr("That folder isn’t valid"), QStringLiteral("error"));
+        return;
+    }
+    if (m_collectingMedia)
+        return;
+
+    // Built here, on the GUI thread, for the same reason packageProject builds its request here.
+    const QList<drift::bundle::MediaEntry> media = drift::bundle::collectMedia(m_app->m_project, false);
+    const QHash<QString, QString> subfolders = buildMediaSubfolders(media);
 
     m_collectMediaCancel = 0;
     m_collectingMedia = true;
@@ -1590,6 +1600,208 @@ void ProjectFileController::collectMediaToFolder(const QUrl &folder, bool move)
 void ProjectFileController::cancelCollectMedia()
 {
     m_collectMediaCancel = 1;
+}
+
+QVariantMap ProjectFileController::estimateArchive(bool onlyUsedMedia,
+                                                   bool includeDerived,
+                                                   bool trimMedia,
+                                                   double trimHandleSeconds) const
+{
+    const drift::archive::ArchiveOptions options{
+        .onlyUsedMedia = onlyUsedMedia,
+        .includeDerived = includeDerived,
+        .trimMedia = trimMedia,
+        .trimHandleSeconds = qMax(0.0, trimHandleSeconds),
+    };
+    const drift::Project archived = drift::archive::buildArchivedProject(m_app->m_project, onlyUsedMedia);
+    const QHash<QString, QString> subfolders =
+        buildMediaSubfolders(drift::bundle::collectMedia(archived, false));
+    const drift::archive::ArchiveEstimate est =
+        drift::archive::estimateArchive(m_app->m_project, options, subfolders);
+    return {
+        {QStringLiteral("fileCount"), est.fileCount},
+        {QStringLiteral("totalBytes"), est.totalBytes},
+        {QStringLiteral("missingCount"), est.missingCount},
+        {QStringLiteral("trimmableCount"), est.trimmableCount},
+    };
+}
+
+void ProjectFileController::archiveProjectToFolder(const QUrl &folder,
+                                                   bool onlyUsedMedia,
+                                                   bool includeDerived,
+                                                   bool trimMedia,
+                                                   double trimHandleSeconds)
+{
+    QString dest = folder.isLocalFile() ? folder.toLocalFile() : folder.toString();
+    dest = dest.trimmed();
+    if (dest.isEmpty() || !QDir().mkpath(dest)) {
+        const QString err = tr("That archive folder isn’t valid");
+        m_lastArchiveResult = {
+            {QStringLiteral("ok"), false},
+            {QStringLiteral("outputDir"), dest},
+            {QStringLiteral("error"), err},
+        };
+        m_app->setLastMessage(err, QStringLiteral("error"));
+        emit archiveFinished(false, m_lastArchiveResult);
+        return;
+    }
+    if (m_archivingProject)
+        return;
+
+    const drift::archive::ArchiveOptions options{
+        .onlyUsedMedia = onlyUsedMedia,
+        .includeDerived = includeDerived,
+        .trimMedia = trimMedia,
+        .trimHandleSeconds = qMax(0.0, trimHandleSeconds),
+    };
+
+    drift::Project archived = drift::archive::buildArchivedProject(m_app->m_project, onlyUsedMedia);
+    const QHash<QString, QString> subfolders =
+        buildMediaSubfolders(drift::bundle::collectMedia(archived, false));
+
+    m_archiveCancel = 0;
+    m_archivingProject = true;
+    m_archiveProgress = 0.0;
+    m_lastArchiveResult.clear();
+    emit archivingProjectChanged();
+    emit archiveProgressChanged();
+
+    m_archiveFuture = QtConcurrent::run([this, archived = std::move(archived), options, subfolders, dest]() mutable {
+        Exporter::BackgroundHold hold(QStringLiteral("Archiving project"));
+        const drift::bundle::ProgressFn progress = [this](qint64 done, qint64 total) {
+            if (m_archiveCancel.loadRelaxed())
+                return false;
+            const double fraction = total > 0 ? double(done) / double(total) : 0.0;
+            QMetaObject::invokeMethod(
+                this,
+                [this, fraction]() {
+                    m_archiveProgress = fraction;
+                    emit archiveProgressChanged();
+                },
+                Qt::QueuedConnection);
+            return true;
+        };
+
+        const auto collected =
+            drift::archive::collectArchiveMedia(archived, options, subfolders, dest, progress);
+        QVariantMap result{
+            {QStringLiteral("ok"), false},
+            {QStringLiteral("outputDir"), dest},
+            {QStringLiteral("projectFilePath"), QString{}},
+            {QStringLiteral("copiedCount"), 0},
+            {QStringLiteral("trimmedCount"), 0},
+            {QStringLiteral("skippedCount"), 0},
+            {QStringLiteral("writtenBytes"), qint64(0)},
+            {QStringLiteral("error"), QString{}},
+        };
+
+        bool ok = collected.has_value();
+        QString error;
+        if (!ok) {
+            error = collected.error();
+        } else {
+            drift::archive::applyTrimOffsets(archived, collected->trimOffsetsUs,
+                                             collected->trimmedDurationsUs);
+            remapPaths(archived, collected->pathRemap);
+            const QString projectFilePath =
+                QDir(dest).filePath(drift::archive::sanitizedProjectFileName(archived.name()));
+            QString saveErr;
+            if (!saveStandaloneProjectBundle(archived, projectFilePath, /*embedSource=*/false, &saveErr)) {
+                ok = false;
+                error = saveErr.isEmpty() ? tr("Could not write archived project file") : saveErr;
+            } else {
+                result.insert(QStringLiteral("projectFilePath"), projectFilePath);
+                result.insert(QStringLiteral("copiedCount"), collected->copiedCount);
+                result.insert(QStringLiteral("trimmedCount"), collected->trimmedCount);
+                result.insert(QStringLiteral("skippedCount"), collected->skippedCount);
+                result.insert(QStringLiteral("writtenBytes"), collected->writtenBytes);
+            }
+        }
+        result.insert(QStringLiteral("ok"), ok);
+        result.insert(QStringLiteral("error"), error);
+
+        QMetaObject::invokeMethod(
+            this,
+            [this, ok, result, error]() {
+                m_archivingProject = false;
+                m_archiveProgress = ok ? 1.0 : 0.0;
+                m_lastArchiveResult = result;
+                emit archiveProgressChanged();
+                emit archivingProjectChanged();
+                emit archiveFinished(ok, result);
+                if (!ok) {
+                    m_app->setLastMessage(error, QStringLiteral("error"));
+                } else {
+                    const int copied = result.value(QStringLiteral("copiedCount")).toInt();
+                    const int trimmed = result.value(QStringLiteral("trimmedCount")).toInt();
+                    const int skipped = result.value(QStringLiteral("skippedCount")).toInt();
+                    QString msg = trimmed > 0
+                                      ? tr("Archived project (%1 copied, %2 trimmed)").arg(copied).arg(trimmed)
+                                      : tr("Archived project (%1 file(s))").arg(copied);
+                    if (skipped > 0)
+                        msg += QLatin1Char(' ') + tr("(%1 missing skipped)").arg(skipped);
+                    m_app->setLastMessage(msg, skipped > 0 ? QStringLiteral("warning")
+                                                           : QStringLiteral("success"));
+                }
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void ProjectFileController::cancelArchiveProject()
+{
+    m_archiveCancel = 1;
+}
+
+void ProjectFileController::waitForArchive()
+{
+    while (m_archiveFuture.isRunning() || m_archivingProject)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+}
+
+int ProjectFileController::autoRelinkArchiveSiblings(const QString &projectFile)
+{
+    const QFileInfo projectInfo(projectFile);
+    if (!projectInfo.isFile())
+        return 0;
+    const QDir projectDir(projectInfo.absolutePath());
+    static const QStringList kSubdirs{
+        QStringLiteral("Video"),
+        QStringLiteral("Audio"),
+        QStringLiteral("Images"),
+        QStringLiteral("Derived"),
+        QStringLiteral("Other"),
+        QStringLiteral(""),
+    };
+
+    QHash<QString, QString> siblingRemap;
+    for (const auto &asset : m_app->m_project.assets()) {
+        if (asset.path.isEmpty() || m_embeddedSources.contains(asset.path)
+            || siblingRemap.contains(asset.path))
+            continue;
+        if (QFileInfo::exists(asset.path))
+            continue;
+        const QString fileName = QFileInfo(asset.path).fileName();
+        if (fileName.isEmpty())
+            continue;
+        for (const QString &sub : kSubdirs) {
+            const QString candidate =
+                sub.isEmpty() ? projectDir.filePath(fileName)
+                              : projectDir.filePath(sub + QLatin1Char('/') + fileName);
+            const QFileInfo info(candidate);
+            if (info.isFile()) {
+                siblingRemap.insert(asset.path, info.absoluteFilePath());
+                break;
+            }
+        }
+    }
+    if (siblingRemap.isEmpty())
+        return 0;
+    remapProjectPaths(siblingRemap);
+    if (m_app->m_assetLibrary)
+        m_app->m_assetLibrary->setProject(&m_app->m_project);
+    m_app->notifyTracksChanged();
+    return int(siblingRemap.size());
 }
 
 void ProjectFileController::loadProject(const QUrl &url)
@@ -2040,6 +2252,7 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
     // upgrades the picker's one-shot grant to a persistable read+write one on the way.
     const QString location = projectLocation(url);
     const int relinked = autoRelinkCoLocatedProRes(location);
+    const int siblingRelinked = autoRelinkArchiveSiblings(location);
     setCurrentProjectPath(location);
     addRecentProject(location);
     deleteRecoveryFile();
@@ -2049,6 +2262,11 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
         missing > 0 ? tr("Project loaded, but %n media file(s) could not be found", nullptr, missing)
                     : tr("Project loaded"),
         relinked);
+    if (siblingRelinked > 0) {
+        setDirty(true);
+        message += QStringLiteral(". ")
+            + tr("Relinked %n archived media file(s)", nullptr, siblingRelinked);
+    }
     if (!m_lastImportedFonts.isEmpty())
         message += QLatin1Char(' ') + tr("Added fonts from the project: %1.").arg(m_lastImportedFonts.join(QStringLiteral(", ")));
     m_app->setLastMessage(message, missing > 0 ? QStringLiteral("warning") : QStringLiteral("success"));

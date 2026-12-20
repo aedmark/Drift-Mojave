@@ -225,6 +225,10 @@ Item {
             EditorState.projectFile.packageProject(url)
     }
 
+    function archiveProject() {
+        collectArchiveDialogLoader.ensure().openDialog()
+    }
+
     // The start screen offers these too, so they work before any project is open. The language
     // chooser here is the header's own, not Main's first-launch one, whose close resumes startup.
     function openAgentAccess() {
@@ -372,6 +376,11 @@ Item {
     }
 
     LazyLoader {
+        id: collectArchiveDialogLoader
+        sourceComponent: Component { CollectArchiveDialog { } }
+    }
+
+    LazyLoader {
         id: languageChooserDialogLoader
         sourceComponent: Component { LanguageChooserDialog { } }
     }
@@ -452,6 +461,7 @@ Item {
                 onExportRequested: root.exportVideo()
                 onRenderQueueRequested: root.openRenderQueue()
                 onPackageRequested: root.packageProject()
+                onArchiveRequested: root.archiveProject()
                 onSaveJsonRequested: root.saveProjectJson()
                 onOpenJsonRequested: root.openProjectJson()
                 onExportInterchangeRequested: root.exportTimelineInterchange()

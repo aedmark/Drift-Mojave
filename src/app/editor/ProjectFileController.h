@@ -178,6 +178,8 @@ class ProjectFileController : public QObject
     Q_PROPERTY(double packageProgress READ packageProgress NOTIFY packageProgressChanged FINAL)
     Q_PROPERTY(bool collectingMedia READ collectingMedia NOTIFY collectingMediaChanged FINAL)
     Q_PROPERTY(double collectMediaProgress READ collectMediaProgress NOTIFY collectMediaProgressChanged FINAL)
+    Q_PROPERTY(bool archivingProject READ archivingProject NOTIFY archivingProjectChanged FINAL)
+    Q_PROPERTY(double archiveProgress READ archiveProgress NOTIFY archiveProgressChanged FINAL)
     // True from the moment loadProject()/loadProjectJson()/restoreAutosave() is called — by the header,
     // the start screen, an external open, or a startup restore — until projectLoadFinished
     // fires. Tracked here rather than by each QML call site so a load kicked off from C++
@@ -236,6 +238,8 @@ public:
     double packageProgress() const { return m_packageProgress; }
     bool collectingMedia() const { return m_collectingMedia; }
     double collectMediaProgress() const { return m_collectMediaProgress; }
+    bool archivingProject() const { return m_archivingProject; }
+    double archiveProgress() const { return m_archiveProgress; }
     bool projectLoadPending() const { return m_projectLoadPending; }
     // What the last project open reported about fonts: families imported from the bundle, and
     // families still unavailable ({family, clips, addonId, addonName}).
@@ -351,6 +355,20 @@ public:
     // it clears it; a copy is one undoable edit.
     Q_INVOKABLE void collectMediaToFolder(const QUrl &folder, bool move);
     Q_INVOKABLE void cancelCollectMedia();
+    // Non-destructive folder archive: writes a self-contained <Project>.drift plus categorized
+    // media subfolders (Video/Audio/Images/Derived/Other) without modifying the open project.
+    Q_INVOKABLE QVariantMap estimateArchive(bool onlyUsedMedia = true,
+                                            bool includeDerived = true,
+                                            bool trimMedia = false,
+                                            double trimHandleSeconds = 2.0) const;
+    Q_INVOKABLE void archiveProjectToFolder(const QUrl &folder,
+                                              bool onlyUsedMedia = true,
+                                              bool includeDerived = true,
+                                              bool trimMedia = false,
+                                              double trimHandleSeconds = 2.0);
+    Q_INVOKABLE void cancelArchiveProject();
+    Q_INVOKABLE QVariantMap lastArchiveResult() const { return m_lastArchiveResult; }
+    void waitForArchive();
     Q_INVOKABLE void loadProject(const QUrl &url);
     // silent skips the "New project" status message — used by Close Project, which
     // reuses this reset but reports its own "Project closed" message instead; setting
@@ -418,6 +436,9 @@ signals:
     void packageFinished(bool ok, const QString &message);
     void collectingMediaChanged();
     void collectMediaProgressChanged();
+    void archivingProjectChanged();
+    void archiveProgressChanged();
+    void archiveFinished(bool ok, const QVariantMap &result);
     // Save completion when saveProject took the Android streaming path (see saveProject). Never
     // emitted on desktop or for a plain, synchronous save — setLastMessage already covers those.
     void projectSaved(bool ok);
@@ -522,6 +543,8 @@ private:
     static QString recoveryFilePath();
     QVariantMap buildVegasImportReport(const QString &sourcePath, int autoRemappedProRes = 0) const;
     QString snapshotDirectory(const QString &directoryOverride = QString()) const;
+    QHash<QString, QString> buildMediaSubfolders(const QList<drift::bundle::MediaEntry> &media) const;
+    int autoRelinkArchiveSiblings(const QString &projectFile);
 
     AppController *m_app = nullptr;
 
@@ -537,6 +560,11 @@ private:
     bool m_collectingMedia = false;
     double m_collectMediaProgress = 0.0;
     QAtomicInt m_collectMediaCancel = 0;
+    bool m_archivingProject = false;
+    double m_archiveProgress = 0.0;
+    QAtomicInt m_archiveCancel = 0;
+    QFuture<void> m_archiveFuture;
+    QVariantMap m_lastArchiveResult;
     QStringList m_lastImportedFonts;
     QVariantList m_lastMissingFonts;
     QList<drift::bundle::AddonRef> m_bundleAddons;

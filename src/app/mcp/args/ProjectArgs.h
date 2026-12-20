@@ -197,6 +197,15 @@ struct PackageProjectArgs
     QString path;
 };
 
+struct ArchiveProjectArgs
+{
+    QString folder;
+    std::optional<bool> onlyUsedMedia;
+    std::optional<bool> includeDerived;
+    std::optional<bool> trimMedia;
+    std::optional<double> trimHandleSeconds;
+};
+
 struct ApplyCanvasCropArgs
 {
     double x{};

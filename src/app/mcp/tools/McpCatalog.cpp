@@ -290,6 +290,7 @@ QString agentGuideText()
         "inspect({detail:true}) except export:\n"
         "- export_video      -> export.{active,progress}      (or export_status)\n"
         "- package_project   -> jobs.package.{active,progress}\n"
+        "- archive_project   -> jobs.archive.{active,progress}\n"
         "- generate_subtitles-> jobs.subtitleGen.{active,progress,status}\n"
         "- detect_scenes     -> jobs.sceneDetect.{active,progress,status}\n"
         "- set_clip_reverse  -> jobs.reverseRender.{active,progress,status}\n"

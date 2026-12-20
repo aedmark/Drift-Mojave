@@ -57,6 +57,11 @@ Platform.MenuBar {
             enabled: !menuBar.appWindow.showStartScreen
             onTriggered: menuBar.header.packageProject()
         }
+        Platform.MenuItem {
+            text: qsTr("Collect && &Archive…")
+            enabled: !menuBar.appWindow.showStartScreen
+            onTriggered: menuBar.header.archiveProject()
+        }
         Platform.MenuSeparator {}
         Platform.MenuItem {
             text: qsTr("&Close Project")

@@ -375,6 +375,7 @@ private slots:
     void invertTimelineScrollPersistsAcrossSessions();
     void waveformZoomStepsClampsAndPersists();
     void mixerAudioFxBypassTogglesAndUndoes();
+    void collectAndArchiveProjectAndRelinkMovedFolder();
     void decodeModePickerListsOnlyWorkingBackends();
     void decodeModePickerMarksOffGpuBackends();
     void exportFrameRatePersistsAcrossSessions();
@@ -7075,6 +7076,95 @@ void EditorStateTest::mixerAudioFxBypassTogglesAndUndoes()
     QVERIFY(!state.project()->audioBuses().at(0).audioEffects.at(0).enabled);
     state.toggleBusAudioFxBypass(busId);
     QVERIFY(state.project()->audioBuses().at(0).audioEffects.at(0).enabled);
+}
+
+void EditorStateTest::collectAndArchiveProjectAndRelinkMovedFolder()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+
+    const QString usedPath = temp.filePath(QStringLiteral("used.png"));
+    const QString unusedPath = temp.filePath(QStringLiteral("unused.png"));
+    QImage img(16, 16, QImage::Format_RGBA8888);
+    img.fill(Qt::red);
+    QVERIFY(img.save(usedPath, "PNG"));
+    img.fill(Qt::blue);
+    QVERIFY(img.save(unusedPath, "PNG"));
+
+    AssetLibrary library;
+    AppController state(&library);
+    state.projectFile()->setProjectName(QStringLiteral("ArchiveTest"));
+
+    drift::MediaAsset usedAsset;
+    usedAsset.kind = drift::MediaKind::Image;
+    usedAsset.path = usedPath;
+    usedAsset.name = QStringLiteral("used.png");
+    usedAsset.width = 16;
+    usedAsset.height = 16;
+    usedAsset.durationUs = 3 * drift::kUsPerSecond;
+    const QString usedId = state.project()->addAsset(usedAsset);
+
+    drift::MediaAsset unusedAsset;
+    unusedAsset.kind = drift::MediaKind::Image;
+    unusedAsset.path = unusedPath;
+    unusedAsset.name = QStringLiteral("unused.png");
+    unusedAsset.width = 16;
+    unusedAsset.height = 16;
+    unusedAsset.durationUs = 3 * drift::kUsPerSecond;
+    const QString unusedId = state.project()->addAsset(unusedAsset);
+
+    state.addTrack(QStringLiteral("video"));
+    const int videoTrack = state.project()->tracks().size() - 1;
+    drift::Clip clip;
+    clip.id = QStringLiteral("clip_used");
+    clip.assetId = usedId;
+    clip.type = drift::ClipType::Image;
+    clip.path = usedPath;
+    clip.name = QStringLiteral("used.png");
+    clip.timelineStart = 0;
+    clip.timelineDuration = 3 * drift::kUsPerSecond;
+    clip.srcIn = 0;
+    clip.srcOut = 3 * drift::kUsPerSecond;
+    state.project()->tracks()[videoTrack].clips.append(clip);
+    library.syncToProject();
+
+    const QVariantMap est = state.projectFile()->estimateArchive(true, true, false, 2.0);
+    QCOMPARE(est.value(QStringLiteral("fileCount")).toInt(), 1);
+    QCOMPARE(est.value(QStringLiteral("missingCount")).toInt(), 0);
+
+    const QString archiveDir = temp.filePath(QStringLiteral("archive"));
+    state.projectFile()->archiveProjectToFolder(QUrl::fromLocalFile(archiveDir), true, true, false, 2.0);
+    state.projectFile()->waitForArchive();
+
+    const QVariantMap result = state.projectFile()->lastArchiveResult();
+    QVERIFY2(result.value(QStringLiteral("ok")).toBool(),
+             qPrintable(result.value(QStringLiteral("error")).toString()));
+    const QString archivedDrift = result.value(QStringLiteral("projectFilePath")).toString();
+    QVERIFY(QFileInfo::exists(archivedDrift));
+    QVERIFY(QFileInfo::exists(QDir(archiveDir).filePath(QStringLiteral("Images/used.png"))));
+    QVERIFY(!QFileInfo::exists(QDir(archiveDir).filePath(QStringLiteral("Images/unused.png"))));
+
+    // Open working project must remain untouched.
+    QVERIFY(state.project()->asset(usedId) != nullptr);
+    QVERIFY(state.project()->asset(unusedId) != nullptr);
+    QCOMPARE(state.project()->asset(usedId)->path, usedPath);
+    QCOMPARE(state.project()->asset(unusedId)->path, unusedPath);
+
+    // Move archive folder, delete original media, verify sibling auto-relink.
+    const QString movedDir = temp.filePath(QStringLiteral("moved_archive"));
+    QVERIFY(QDir().rename(archiveDir, movedDir));
+    QVERIFY(QFile::remove(usedPath));
+
+    AssetLibrary reopenedLibrary;
+    AppController reopened(&reopenedLibrary);
+    const QString movedDrift = QDir(movedDir).filePath(QFileInfo(archivedDrift).fileName());
+    reopened.projectFile()->loadProject(QUrl::fromLocalFile(movedDrift));
+    QTRY_VERIFY(!reopened.projectFile()->projectLoadPending());
+    QCOMPARE(reopenedLibrary.missingCount(), 0);
+    QVERIFY(reopened.project()->asset(usedId) != nullptr);
+    QCOMPARE(reopened.project()->asset(usedId)->path,
+             QDir(movedDir).filePath(QStringLiteral("Images/used.png")));
+    QVERIFY(reopened.project()->asset(unusedId) == nullptr);
 }
 
 void EditorStateTest::fitSourceFrameToStraightenInvokable()

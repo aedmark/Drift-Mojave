@@ -291,11 +291,11 @@ Status: **Shipped in `v2.6.0`**
 
 ## Tier 18 — Editing Ergonomics, Live EQ & Project Archiving (`v2.7.0`)
 
-Status: **Planned**
+Status: **Implemented (ready for `v2.7.0`)**
 
 1. **VEGAS Waveform Zoom (`Shift+Up`/`Down`)**:
-   - Vertical audio waveform amplification on timeline tracks without altering clip gain, making quiet dialogue cuts easier to spot.
+   - Vertical audio waveform amplification (`0.25x`–`16.0x` in `√2` steps, `Shift+Up`/`Down`, clickable `WF` pill, MCP UI prefs) without altering clip gain.
 2. **Live EQ Curve & Mixer FX Bypass**:
-   - Real-time frequency response curve visualization in the EQ inspector and one-click per-track/bus FX bypass toggles on mixer strips.
+   - Interactive 3-band RBJ biquad magnitude curve with draggable handles (`0.0 dB` snap, double-click reset) in the EQ inspector and right-click `FX` button bypass toggles on track, bus, and Master mixer strips.
 3. **Project Packager ("Collect & Archive")**:
-   - Export a self-contained folder or archive containing full or trimmed media alongside the `.drift` project for clean local-to-NAS handoffs.
+   - Non-destructive folder archive (`File -> Collect & Archive…`, `archive_project` / `cancel_archive` MCP tools) writing `<Project>.drift` next to categorized media subfolders (`Video/`, `Audio/`, `Images/`, `Derived/`, `Other/`), with used-media-only pruning, optional lossless stream-copy trimming with handles (automatic full-copy fallback), and sibling auto-relink when moved.

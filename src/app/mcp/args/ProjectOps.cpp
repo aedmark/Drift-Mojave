@@ -239,6 +239,16 @@ struct glz::json_schema<drift::mcp::PackageProjectArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::ArchiveProjectArgs>
+{
+    schema folder{.description = "Absolute destination folder path"};
+    schema onlyUsedMedia{.description = "Exclude unused media bin assets (default true)"};
+    schema includeDerived{.description = "Include derived mattes, face tracks, depth maps, and stabilized renders (default true)"};
+    schema trimMedia{.description = "Losslessly stream-copy used clip ranges with handles; falls back to full copy when needed (default false)"};
+    schema trimHandleSeconds{.description = "Seconds of handle padding around trimmed clip ranges (default 2.0)"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::ApplyCanvasCropArgs>
 {
     schema x{.description = "Left pixels"};
@@ -534,6 +544,22 @@ void addProjectOps(QList<RegisteredOp> &ops)
         .when = "Abort a running package_project",
         .description = "Cancel an in-flight package job. Returns ok even when nothing was running; confirm with "
                        "inspect({detail:true}).jobs.package.active.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opArchiveProject>({
+        .name = "archive_project",
+        .toolbox = "project",
+        .when = "Collect and archive project to folder",
+        .description = "Write a self-contained folder containing <Project>.drift and categorized media subfolders "
+                       "(Video/Audio/Images/Derived/Other) without modifying the open project. Async: returns "
+                       "{started:true, folder} immediately — poll "
+                       "inspect({detail:true}).jobs.archive.{active,progress} until active is false.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opCancelArchive>({
+        .name = "cancel_archive",
+        .toolbox = "project",
+        .when = "Abort a running archive_project",
+        .description = "Cancel an in-flight archive job. Returns ok even when nothing was running; confirm with "
+                       "inspect({detail:true}).jobs.archive.active.",
     }));
     ops.append(makeOp<&McpDispatcher::opCancelExport>({
         .name = "cancel_export",

@@ -472,6 +472,8 @@ private:
     QJsonObject opCloseProject(const ProjectNoArgs &);
     QJsonObject opPackageProject(const PackageProjectArgs &args);
     QJsonObject opCancelPackage(const ProjectNoArgs &);
+    QJsonObject opArchiveProject(const ArchiveProjectArgs &args);
+    QJsonObject opCancelArchive(const ProjectNoArgs &);
     QJsonObject opCancelExport(const ProjectNoArgs &);
     QJsonObject opApplyCanvasCrop(const ApplyCanvasCropArgs &args);
     QJsonObject opListExportPresets(const ProjectNoArgs &);

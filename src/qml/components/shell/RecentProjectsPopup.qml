@@ -19,6 +19,7 @@ Popup {
     signal exportRequested()
     signal renderQueueRequested()
     signal packageRequested()
+    signal archiveRequested()
     signal saveJsonRequested()
     signal openJsonRequested()
     signal exportInterchangeRequested()
@@ -256,6 +257,13 @@ Popup {
             glyph: Theme.icons.packageIcon
             text: qsTr("Save with media…")
             onTriggered: root.packageRequested()
+        }
+
+        RecentProjectsActionRow {
+            popup: root
+            glyph: Theme.icons.packageIcon
+            text: qsTr("Collect & Archive…")
+            onTriggered: root.archiveRequested()
         }
 
         RecentProjectsActionRow {
