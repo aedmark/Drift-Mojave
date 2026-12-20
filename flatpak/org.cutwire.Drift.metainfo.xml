@@ -89,6 +89,18 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="2.7.0" date="2026-12-20">
+      <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.7.0</url>
+      <description>
+        <p>Drift Mojave 2.7.0 delivers VEGAS-style waveform zoom, an interactive EQ curve with mixer FX bypass, and non-destructive project archiving:</p>
+        <ul>
+          <li>VEGAS Waveform Zoom (Shift+Up/Down): vertical audio waveform amplification from 0.25x to 16.0x without altering clip gain, with a clickable WF toolbar pill and MCP UI preferences</li>
+          <li>Live interactive 3-band EQ frequency response curve with draggable handles (0.0 dB snap, double-click reset) and right-click FX bypass toggles on track, bus, and Master mixer strips</li>
+          <li>Project Packager ("Collect &amp; Archive"): non-destructive folder archive (File -&gt; Collect &amp; Archive…, archive_project / cancel_archive MCP tools) writing the .drift project next to categorized Video/Audio/Images/Derived/Other subfolders, with used-media-only pruning, optional lossless stream-copy trimming with handles (automatic full-copy fallback), and sibling auto-relink when moved</li>
+          <li>Synced 55 upstream engine and UI fixes (98fa54ba), fixed the Windows Server 2025 backdrop test, and silenced Homebrew Qt #include_next warnings on macOS Clang</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.6.0" date="2026-12-19">
       <url type="details">https://github.com/aedmark/Drift-Mojave/releases/tag/v2.6.0</url>
       <description>
