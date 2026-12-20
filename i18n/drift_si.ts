@@ -11484,6 +11484,121 @@
     </message>
 </context>
 <context>
+    <name>CollectArchiveDialog</name>
+    <message>
+        <source>0.5 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>2 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>5 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>10 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Archiving project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Collect &amp; Archive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Collect &amp; Archive to Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>GB</source>
+        <translation type="unfinished">GB</translation>
+    </message>
+    <message>
+        <source>MB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>KB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>B</source>
+        <translation type="unfinished">B</translation>
+    </message>
+    <message>
+        <source>%1 files · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 trimmable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying media and writing standalone .drift archive…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose destination folder…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation type="unfinished">පිරික්සන්න…</translation>
+    </message>
+    <message>
+        <source>Used media only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exclude unused media bin items from the archived project and folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Include derived files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Include mattes, face tracks, depth maps, and stabilized files.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Trim media with handles (lossless)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stream-copy only used clip ranges with handles; falls back to full copy when needed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Handles</source>
+        <translation type="unfinished">හැඬල</translation>
+    </message>
+    <message>
+        <source>%1 missing file(s) will be skipped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Creates Video, Audio, Images, Derived and Other next to the archived .drift copy without changing the open project.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">අවලංගු කරන්න</translation>
+    </message>
+    <message>
+        <source>Archive</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CollectMediaDialog</name>
     <message>
         <source>Collecting media</source>
@@ -18982,6 +19097,10 @@ Select 2+ video clips on the timeline and choose Take → Create Multicamera Tra
         <translation>මාධ්‍ය සමඟ සුරකින්න (&amp;M)…</translation>
     </message>
     <message>
+        <source>Collect &amp;&amp; &amp;Archive…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>&amp;Close Project</source>
         <translation>ව්‍යාපෘතිය වසන්න (&amp;C)</translation>
     </message>
@@ -25597,6 +25716,33 @@ If playback stutters, try another.</source>
         <translation>මාධ්‍ය පිටපත් කරන ලද අතර නැවත සම්බන්ධ කරන ලදී</translation>
     </message>
     <message>
+        <source>That archive folder isn’t valid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not write archived project file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Archived project (%1 copied, %2 trimmed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Archived project (%1 file(s))</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(%1 missing skipped)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Relinked %n archived media file(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
         <source>Added fonts from the project: %1.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -27601,6 +27747,10 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Manage snapshots…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Collect &amp; Archive…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
