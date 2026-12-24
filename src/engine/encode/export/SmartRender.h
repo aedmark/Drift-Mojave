@@ -8,6 +8,7 @@
 #include <QStringList>
 
 #include <cstdint>
+#include <functional>
 
 struct AVCodecContext;
 struct AVFormatContext;
@@ -112,7 +113,9 @@ public:
     bool copySpan(const SmartRenderSpan &span, TimeUs rangeStartUs, AVRational frameRate,
                   AVFormatContext *outFmt, AVStream *vstream,
                   int64_t *maxWrittenDtsInOut, int64_t *copiedFramesOut,
-                  QString *errorOut = nullptr);
+                  QString *errorOut = nullptr,
+                  const std::function<bool(int64_t)> &onCopied = {},
+                  bool *cancelledOut = nullptr);
 
 private:
     AVFormatContext *m_inFmt = nullptr;

@@ -704,10 +704,14 @@ void LongGopPacketCopier::close()
 bool LongGopPacketCopier::copySpan(const SmartRenderSpan &span, TimeUs rangeStartUs,
                                    AVRational frameRate, AVFormatContext *outFmt,
                                    AVStream *vstream, int64_t *maxWrittenDtsInOut,
-                                   int64_t *copiedFramesOut, QString *errorOut)
+                                   int64_t *copiedFramesOut, QString *errorOut,
+                                   const std::function<bool(int64_t)> &onCopied,
+                                   bool *cancelledOut)
 {
     if (copiedFramesOut)
         *copiedFramesOut = 0;
+    if (cancelledOut)
+        *cancelledOut = false;
     if (!outFmt || !vstream || !vstream->codecpar || span.sourcePath.isEmpty()
         || !QFileInfo::exists(span.sourcePath)) {
         return false;
@@ -851,6 +855,11 @@ bool LongGopPacketCopier::copySpan(const SmartRenderSpan &span, TimeUs rangeStar
             return false;
         }
         ++copied;
+        if (onCopied && (copied % 8 == 0) && !onCopied(copied)) {
+            if (cancelledOut)
+                *cancelledOut = true;
+            return false;
+        }
     }
 
     if (copiedFramesOut)

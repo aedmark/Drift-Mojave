@@ -2973,15 +2973,50 @@ Expected<> Exporter::run(const drift::Project &project, const ExportSettings &se
                         fedVideoEncoder = false;
                     }
                     int64_t copiedFrames = 0;
+                    bool spanCancelled = false;
+                    const auto spanProgress = [&](int64_t copiedSoFar) {
+                        if (!onProgress)
+                            return true;
+                        const int64_t pos = qMin<int64_t>(qMax<int64_t>(0, totalFrames - 1),
+                                                          i + copiedSoFar);
+                        if (!onProgress(static_cast<double>(pos) / static_cast<double>(totalFrames))) {
+                            spanCancelled = true;
+                            return false;
+                        }
+                        return true;
+                    };
                     if (longGopCopier.copySpan(smartPlan.spans.at(matchedIdx), rangeStartUs,
                                                frameRate, fmt.get(), vstream, &maxWrittenVideoDts,
-                                               &copiedFrames, &error)
+                                               &copiedFrames, &error, spanProgress, &spanCancelled)
                         && copiedFrames > 0) {
                         longGopSpanDone[matchedIdx] = true;
-                        if (!mixAudioUpToFrame(i + copiedFrames))
-                            goto cleanup;
+                        const int64_t spanEnd = qMin<int64_t>(totalFrames, i + copiedFrames);
+                        const int64_t chunkFrames =
+                            qMax<int64_t>(1, static_cast<int64_t>(std::lround(fpsValue * 0.25)));
+                        for (int64_t end = qMin<int64_t>(spanEnd, i + chunkFrames); ;) {
+                            if (!mixAudioUpToFrame(end))
+                                goto cleanup;
+                            if (onProgress) {
+                                const int64_t pos =
+                                    qMin<int64_t>(qMax<int64_t>(0, totalFrames - 1),
+                                                  qMax<int64_t>(i, end - 1));
+                                if (!onProgress(static_cast<double>(pos) / static_cast<double>(totalFrames))) {
+                                    cancelled = true;
+                                    break;
+                                }
+                            }
+                            if (end >= spanEnd)
+                                break;
+                            end = qMin<int64_t>(spanEnd, end + chunkFrames);
+                        }
+                        if (cancelled)
+                            break;
                         i += copiedFrames - 1;
                         continue;
+                    }
+                    if (spanCancelled) {
+                        cancelled = true;
+                        break;
                     }
                 }
             }
